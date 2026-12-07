@@ -1,0 +1,618 @@
+package com.example.data.local
+
+import android.content.Context
+import com.example.data.firebase.CalendarEvent
+import com.example.data.firebase.EventCategory
+import com.example.data.panchang.JapamalaState
+import com.example.data.panchang.LunarAnniversaryRecord
+import com.example.data.panchang.LunarAnniversaryType
+import com.example.data.panchang.SankalpProfile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+data class SavedLocationAnchor(
+    val latitude: Double,
+    val longitude: Double,
+    val locality: String?
+)
+
+/**
+ * Device-local store supporting full Guest / unauthenticated usage of Bharat Calendar
+ * without any Firestore access until the user optionally chooses to sign in with Google.
+ */
+class GuestCalendarStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _eventsFlow = MutableStateFlow(loadEventsFromPrefs())
+    val eventsFlow: StateFlow<List<CalendarEvent>> = _eventsFlow.asStateFlow()
+
+    private val _lunarAnniversariesFlow = MutableStateFlow(loadLunarAnniversariesFromPrefs())
+    val lunarAnniversariesFlow: StateFlow<List<LunarAnniversaryRecord>> = _lunarAnniversariesFlow.asStateFlow()
+
+    private val _sankalpProfileFlow = MutableStateFlow(loadSankalpProfileFromPrefs())
+    val sankalpProfileFlow: StateFlow<SankalpProfile> = _sankalpProfileFlow.asStateFlow()
+
+    private val _japamalaStateFlow = MutableStateFlow(loadJapamalaStateFromPrefs())
+    val japamalaStateFlow: StateFlow<JapamalaState> = _japamalaStateFlow.asStateFlow()
+
+    fun hasSelectedLanguage(): Boolean = prefs.getBoolean(KEY_HAS_SELECTED_LANGUAGE, false)
+
+    fun markLanguageSelected(languageCode: String) {
+        prefs.edit()
+            .putString(KEY_LANGUAGE, languageCode)
+            .putBoolean(KEY_HAS_SELECTED_LANGUAGE, true)
+            .apply()
+    }
+
+    fun getLanguageCode(): String = prefs.getString(KEY_LANGUAGE, "hi") ?: "hi"
+
+    fun getStateCode(): String = prefs.getString(KEY_STATE, "ALL_INDIA") ?: "ALL_INDIA"
+
+    fun getUseNativeNumerals(): Boolean = prefs.getBoolean(KEY_NATIVE_NUMERALS, true)
+
+    fun saveSettings(languageCode: String, stateCode: String, useNativeNumerals: Boolean) {
+        prefs.edit()
+            .putString(KEY_LANGUAGE, languageCode)
+            .putString(KEY_STATE, stateCode)
+            .putBoolean(KEY_NATIVE_NUMERALS, useNativeNumerals)
+            .apply()
+    }
+
+    fun getUltraHd4kEnabled(): Boolean = prefs.getBoolean(KEY_ULTRA_HD_4K_ENABLED, true)
+
+    fun setUltraHd4kEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ULTRA_HD_4K_ENABLED, enabled).apply()
+    }
+
+    fun getUserRashiIndex(): Int = prefs.getInt(KEY_USER_RASHI_INDEX, 0).coerceIn(0, 11)
+
+    fun getUserNakshatraIndex(): Int = prefs.getInt(KEY_USER_NAKSHATRA_INDEX, 0).coerceIn(0, 26)
+
+    fun saveUserKundaliProfile(rashiIndex: Int, nakshatraIndex: Int) {
+        prefs.edit()
+            .putInt(KEY_USER_RASHI_INDEX, rashiIndex.coerceIn(0, 11))
+            .putInt(KEY_USER_NAKSHATRA_INDEX, nakshatraIndex.coerceIn(0, 26))
+            .apply()
+    }
+
+    fun getCheckedSamagriIds(): Set<String> =
+        prefs.getStringSet(KEY_CHECKED_SAMAGRI_IDS, emptySet())?.toSet() ?: emptySet()
+
+    fun toggleSamagriChecked(itemId: String): Set<String> {
+        val current = getCheckedSamagriIds().toMutableSet()
+        if (!current.add(itemId)) {
+            current.remove(itemId)
+        }
+        prefs.edit().putStringSet(KEY_CHECKED_SAMAGRI_IDS, current).apply()
+        return current
+    }
+
+    fun getFavoriteBabyNameIds(): Set<String> =
+        prefs.getStringSet(KEY_FAVORITE_BABY_NAME_IDS, emptySet())?.toSet() ?: emptySet()
+
+    fun toggleFavoriteBabyName(nameId: String): Set<String> {
+        val current = getFavoriteBabyNameIds().toMutableSet()
+        if (!current.add(nameId)) {
+            current.remove(nameId)
+        }
+        prefs.edit().putStringSet(KEY_FAVORITE_BABY_NAME_IDS, current).apply()
+        return current
+    }
+
+    fun getCheckedRecipeIngredientIds(): Set<String> =
+        prefs.getStringSet(KEY_CHECKED_RECIPE_INGREDIENT_IDS, emptySet())?.toSet() ?: emptySet()
+
+    fun toggleRecipeIngredientChecked(ingredientId: String): Set<String> {
+        val current = getCheckedRecipeIngredientIds().toMutableSet()
+        if (!current.add(ingredientId)) {
+            current.remove(ingredientId)
+        }
+        prefs.edit().putStringSet(KEY_CHECKED_RECIPE_INGREDIENT_IDS, current).apply()
+        return current
+    }
+
+    fun getNumerologyDob(): Triple<Int, Int, Int> {
+        val year = prefs.getInt(KEY_NUMEROLOGY_DOB_YEAR, 1996).coerceIn(1920, 2035)
+        val month = prefs.getInt(KEY_NUMEROLOGY_DOB_MONTH, 8).coerceIn(1, 12)
+        val day = prefs.getInt(KEY_NUMEROLOGY_DOB_DAY, 15).coerceIn(1, 31)
+        return Triple(year, month, day)
+    }
+
+    fun saveNumerologyDob(year: Int, month: Int, day: Int) {
+        prefs.edit()
+            .putInt(KEY_NUMEROLOGY_DOB_YEAR, year.coerceIn(1920, 2035))
+            .putInt(KEY_NUMEROLOGY_DOB_MONTH, month.coerceIn(1, 12))
+            .putInt(KEY_NUMEROLOGY_DOB_DAY, day.coerceIn(1, 31))
+            .apply()
+    }
+
+    fun getSelectedPanjika(languageCode: String): String? =
+        getAllSelectedPanjikas()[languageCode.lowercase()]
+
+    fun getAllSelectedPanjikas(): Map<String, String> {
+        val raw = prefs.getString(KEY_SELECTED_PANJIKAS_JSON, null) ?: return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            buildMap {
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val value = obj.optString(key)
+                    if (key.isNotBlank() && value.isNotBlank()) {
+                        put(key.lowercase(), value)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveSelectedPanjika(languageCode: String, almanacIdOrName: String) {
+        val updated = getAllSelectedPanjikas().toMutableMap()
+        updated[languageCode.lowercase()] = almanacIdOrName
+        val json = JSONObject()
+        updated.forEach { (k, v) -> json.put(k, v) }
+        prefs.edit().putString(KEY_SELECTED_PANJIKAS_JSON, json.toString()).apply()
+    }
+
+    fun getSavedLocationAnchor(): SavedLocationAnchor? {
+        if (!prefs.contains(KEY_LATITUDE) || !prefs.contains(KEY_LONGITUDE)) return null
+        val latBits = prefs.getLong(KEY_LATITUDE, 0L)
+        val lonBits = prefs.getLong(KEY_LONGITUDE, 0L)
+        val lat = java.lang.Double.longBitsToDouble(latBits)
+        val lon = java.lang.Double.longBitsToDouble(lonBits)
+        val locality = prefs.getString(KEY_LOCALITY, null)
+        return SavedLocationAnchor(lat, lon, locality)
+    }
+
+    fun saveLocationAnchor(latitude: Double, longitude: Double, locality: String?) {
+        prefs.edit()
+            .putLong(KEY_LATITUDE, java.lang.Double.doubleToRawLongBits(latitude))
+            .putLong(KEY_LONGITUDE, java.lang.Double.doubleToRawLongBits(longitude))
+            .putString(KEY_LOCALITY, locality)
+            .apply()
+    }
+
+    fun clearLocationAnchor() {
+        prefs.edit()
+            .remove(KEY_LATITUDE)
+            .remove(KEY_LONGITUDE)
+            .remove(KEY_LOCALITY)
+            .apply()
+    }
+
+    fun getNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, true)
+
+    fun getNotificationLeadDays(): Int = prefs.getInt(KEY_NOTIFICATION_LEAD_DAYS, 3).coerceIn(0, 14)
+
+    fun getRegionalOnlyAlerts(): Boolean = prefs.getBoolean(KEY_REGIONAL_ONLY_ALERTS, false)
+
+    fun saveNotificationPreferences(
+        enabled: Boolean,
+        leadDays: Int,
+        regionalOnly: Boolean
+    ) {
+        prefs.edit()
+            .putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled)
+            .putInt(KEY_NOTIFICATION_LEAD_DAYS, leadDays.coerceIn(0, 14))
+            .putBoolean(KEY_REGIONAL_ONLY_ALERTS, regionalOnly)
+            .apply()
+    }
+
+    fun getDailyPanchangNotificationsEnabled(): Boolean =
+        prefs.getBoolean(KEY_DAILY_PANCHANG_NOTIFICATIONS_ENABLED, true)
+
+    fun getDailyPanchangNotificationHour(): Int =
+        prefs.getInt(KEY_DAILY_PANCHANG_NOTIFICATION_HOUR, 6).coerceIn(4, 21)
+
+    fun saveDailyPanchangNotificationPreferences(
+        enabled: Boolean,
+        hourOfDay: Int
+    ) {
+        prefs.edit()
+            .putBoolean(KEY_DAILY_PANCHANG_NOTIFICATIONS_ENABLED, enabled)
+            .putInt(KEY_DAILY_PANCHANG_NOTIFICATION_HOUR, hourOfDay.coerceIn(4, 21))
+            .apply()
+    }
+
+    fun getLastNotifiedPanchangDateIso(): String? =
+        prefs.getString(KEY_LAST_NOTIFIED_PANCHANG_DATE_ISO, null)
+
+    fun setLastNotifiedPanchangDateIso(dateIso: String) {
+        prefs.edit().putString(KEY_LAST_NOTIFIED_PANCHANG_DATE_ISO, dateIso).apply()
+    }
+
+    fun getNotifiedFestivalKeys(): Set<String> =
+        prefs.getStringSet(KEY_NOTIFIED_FESTIVAL_KEYS, emptySet())?.toSet() ?: emptySet()
+
+    fun markFestivalsNotified(newKeys: Set<String>) {
+        if (newKeys.isEmpty()) return
+        val merged = (getNotifiedFestivalKeys() + newKeys).toList().takeLast(200).toSet()
+        prefs.edit().putStringSet(KEY_NOTIFIED_FESTIVAL_KEYS, merged).apply()
+    }
+
+    fun getNotifiedEventKeys(): Set<String> =
+        prefs.getStringSet(KEY_NOTIFIED_EVENT_KEYS, emptySet())?.toSet() ?: emptySet()
+
+    fun markEventRemindersNotified(newKeys: Set<String>) {
+        if (newKeys.isEmpty()) return
+        val merged = (getNotifiedEventKeys() + newKeys).toList().takeLast(300).toSet()
+        prefs.edit().putStringSet(KEY_NOTIFIED_EVENT_KEYS, merged).apply()
+    }
+
+    fun cacheSyncedEventsForReminders(events: List<CalendarEvent>) {
+        prefs.edit().putString(KEY_CACHED_SYNCED_EVENTS_JSON, serializeEventsToJson(events)).apply()
+    }
+
+    fun getCachedReminderEvents(): List<CalendarEvent> =
+        deserializeEventsFromJson(prefs.getString(KEY_CACHED_SYNCED_EVENTS_JSON, null), fallbackUserId = "")
+
+    fun getGuestEvents(): List<CalendarEvent> = _eventsFlow.value
+
+    fun addEvent(
+        title: String,
+        notes: String?,
+        dateIso: String,
+        timeLabel: String?,
+        category: EventCategory,
+        stateCode: String?,
+        languageCode: String,
+        reminderEnabled: Boolean = false,
+        reminderLeadDays: Int = 0
+    ) {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty() && cleanTitle.length <= 120) {
+            "Event title must be between 1 and 120 characters."
+        }
+        require(DATE_ISO_REGEX.matches(dateIso)) {
+            "Date must use YYYY-MM-DD format."
+        }
+        val newEvent = CalendarEvent(
+            id = "local_${UUID.randomUUID()}",
+            userId = "guest",
+            title = cleanTitle,
+            notes = notes?.trim()?.take(1000)?.takeIf { it.isNotEmpty() },
+            dateIso = dateIso,
+            timeLabel = timeLabel?.trim()?.take(32)?.takeIf { it.isNotEmpty() },
+            category = category.name,
+            stateCode = stateCode?.trim()?.take(32)?.takeIf { it.isNotEmpty() },
+            languageCode = languageCode.trim().take(8).ifBlank { "en" },
+            reminderEnabled = reminderEnabled,
+            reminderLeadDays = reminderLeadDays.coerceIn(0, 14)
+        )
+        val updated = (_eventsFlow.value + newEvent)
+            .sortedWith(compareBy({ it.dateIso }, { it.timeLabel.orEmpty() }, { it.title }))
+        persistEvents(updated)
+    }
+
+    fun updateEvent(
+        eventId: String,
+        title: String,
+        notes: String?,
+        dateIso: String,
+        timeLabel: String?,
+        category: EventCategory,
+        stateCode: String?,
+        languageCode: String,
+        reminderEnabled: Boolean = false,
+        reminderLeadDays: Int = 0
+    ) {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty() && cleanTitle.length <= 120) {
+            "Event title must be between 1 and 120 characters."
+        }
+        require(DATE_ISO_REGEX.matches(dateIso)) {
+            "Date must use YYYY-MM-DD format."
+        }
+        val updated = _eventsFlow.value.map { existing ->
+            if (existing.id == eventId) {
+                existing.copy(
+                    title = cleanTitle,
+                    notes = notes?.trim()?.take(1000)?.takeIf { it.isNotEmpty() },
+                    dateIso = dateIso,
+                    timeLabel = timeLabel?.trim()?.take(32)?.takeIf { it.isNotEmpty() },
+                    category = category.name,
+                    stateCode = stateCode?.trim()?.take(32)?.takeIf { it.isNotEmpty() },
+                    languageCode = languageCode.trim().take(8).ifBlank { "en" },
+                    reminderEnabled = reminderEnabled,
+                    reminderLeadDays = reminderLeadDays.coerceIn(0, 14)
+                )
+            } else {
+                existing
+            }
+        }.sortedWith(compareBy({ it.dateIso }, { it.timeLabel.orEmpty() }, { it.title }))
+        persistEvents(updated)
+    }
+
+    fun deleteEvent(eventId: String) {
+        val updated = _eventsFlow.value.filterNot { it.id == eventId }
+        persistEvents(updated)
+    }
+
+    fun removeEventsByIds(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val updated = _eventsFlow.value.filterNot { it.id in ids }
+        persistEvents(updated)
+    }
+
+    private fun persistEvents(events: List<CalendarEvent>) {
+        prefs.edit().putString(KEY_EVENTS_JSON, serializeEventsToJson(events)).apply()
+        _eventsFlow.value = events
+    }
+
+    private fun loadEventsFromPrefs(): List<CalendarEvent> =
+        deserializeEventsFromJson(prefs.getString(KEY_EVENTS_JSON, null), fallbackUserId = "guest")
+
+    private fun serializeEventsToJson(events: List<CalendarEvent>): String {
+        val array = JSONArray()
+        events.forEach { evt ->
+            array.put(
+                JSONObject().apply {
+                    put("id", evt.id)
+                    put("userId", evt.userId)
+                    put("title", evt.title)
+                    put("notes", evt.notes ?: JSONObject.NULL)
+                    put("dateIso", evt.dateIso)
+                    put("timeLabel", evt.timeLabel ?: JSONObject.NULL)
+                    put("category", evt.category)
+                    put("stateCode", evt.stateCode ?: JSONObject.NULL)
+                    put("languageCode", evt.languageCode)
+                    put("reminderEnabled", evt.reminderEnabled)
+                    put("reminderLeadDays", evt.reminderLeadDays.coerceIn(0, 14))
+                }
+            )
+        }
+        return array.toString()
+    }
+
+    private fun deserializeEventsFromJson(raw: String?, fallbackUserId: String): List<CalendarEvent> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    add(
+                        CalendarEvent(
+                            id = obj.optString("id"),
+                            userId = obj.optString("userId", fallbackUserId).ifBlank { fallbackUserId },
+                            title = obj.optString("title"),
+                            notes = obj.optString("notes").takeIf { it.isNotBlank() && it != "null" },
+                            dateIso = obj.optString("dateIso"),
+                            timeLabel = obj.optString("timeLabel").takeIf { it.isNotBlank() && it != "null" },
+                            category = obj.optString("category", EventCategory.PERSONAL.name),
+                            stateCode = obj.optString("stateCode").takeIf { it.isNotBlank() && it != "null" },
+                            languageCode = obj.optString("languageCode", "en"),
+                            reminderEnabled = obj.optBoolean("reminderEnabled", false),
+                            reminderLeadDays = obj.optInt("reminderLeadDays", 0).coerceIn(0, 14)
+                        )
+                    )
+                }
+            }.sortedWith(compareBy({ it.dateIso }, { it.timeLabel.orEmpty() }, { it.title }))
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    // --- Lunar Anniversaries (Janma-Tithi, Shraddha, Vivah-Tithi) ---
+
+    fun addLunarAnniversary(
+        title: String,
+        personName: String,
+        type: LunarAnniversaryType,
+        masaIndex: Int,
+        isShukla: Boolean,
+        tithiNumber: Int,
+        notes: String = "",
+        reminderLeadDays: Int = 2
+    ): LunarAnniversaryRecord {
+        val record = LunarAnniversaryRecord(
+            id = "tithi_${UUID.randomUUID()}",
+            title = title.trim().ifBlank { type.label }.take(100),
+            personName = personName.trim().take(80),
+            type = type,
+            masaIndex = masaIndex.coerceIn(0, 11),
+            isShukla = isShukla,
+            tithiNumber = tithiNumber.coerceIn(1, 15),
+            notes = notes.trim().take(300),
+            reminderLeadDays = reminderLeadDays.coerceIn(0, 14)
+        )
+        val updated = _lunarAnniversariesFlow.value + record
+        persistLunarAnniversaries(updated)
+        return record
+    }
+
+    fun deleteLunarAnniversary(id: String) {
+        val updated = _lunarAnniversariesFlow.value.filterNot { it.id == id }
+        persistLunarAnniversaries(updated)
+    }
+
+    private fun persistLunarAnniversaries(list: List<LunarAnniversaryRecord>) {
+        val arr = JSONArray()
+        list.forEach { rec ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", rec.id)
+                    put("title", rec.title)
+                    put("personName", rec.personName)
+                    put("type", rec.type.name)
+                    put("masaIndex", rec.masaIndex)
+                    put("isShukla", rec.isShukla)
+                    put("tithiNumber", rec.tithiNumber)
+                    put("notes", rec.notes)
+                    put("reminderLeadDays", rec.reminderLeadDays)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_LUNAR_ANNIVERSARIES_JSON, arr.toString()).apply()
+        _lunarAnniversariesFlow.value = list
+    }
+
+    private fun loadLunarAnniversariesFromPrefs(): List<LunarAnniversaryRecord> {
+        val raw = prefs.getString(KEY_LUNAR_ANNIVERSARIES_JSON, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val typeName = obj.optString("type", LunarAnniversaryType.JANMA_TITHI.name)
+                    val parsedType = LunarAnniversaryType.entries.firstOrNull { it.name == typeName }
+                        ?: LunarAnniversaryType.JANMA_TITHI
+                    add(
+                        LunarAnniversaryRecord(
+                            id = obj.optString("id").ifBlank { "tithi_$i" },
+                            title = obj.optString("title", parsedType.label),
+                            personName = obj.optString("personName", ""),
+                            type = parsedType,
+                            masaIndex = obj.optInt("masaIndex", 0).coerceIn(0, 11),
+                            isShukla = obj.optBoolean("isShukla", true),
+                            tithiNumber = obj.optInt("tithiNumber", 1).coerceIn(1, 15),
+                            notes = obj.optString("notes", ""),
+                            reminderLeadDays = obj.optInt("reminderLeadDays", 2).coerceIn(0, 14)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    // --- Dynamic Daily Sankalp Profile ---
+
+    fun saveSankalpProfile(devoteeName: String, gotra: String, ishtaDevata: String) {
+        val updated = SankalpProfile(
+            devoteeName = devoteeName.trim().take(80),
+            gotra = gotra.trim().ifBlank { "Kashyapa" }.take(60),
+            ishtaDevata = ishtaDevata.trim().ifBlank { "Shree Jagannath / Narayana" }.take(80)
+        )
+        prefs.edit()
+            .putString(KEY_SANKALP_NAME, updated.devoteeName)
+            .putString(KEY_SANKALP_GOTRA, updated.gotra)
+            .putString(KEY_SANKALP_ISHTA, updated.ishtaDevata)
+            .apply()
+        _sankalpProfileFlow.value = updated
+    }
+
+    private fun loadSankalpProfileFromPrefs(): SankalpProfile = SankalpProfile(
+        devoteeName = prefs.getString(KEY_SANKALP_NAME, "") ?: "",
+        gotra = prefs.getString(KEY_SANKALP_GOTRA, "Kashyapa") ?: "Kashyapa",
+        ishtaDevata = prefs.getString(KEY_SANKALP_ISHTA, "Shree Jagannath / Narayana") ?: "Shree Jagannath / Narayana"
+    )
+
+    // --- 108-Bead Japamala Counter with Daily Auto-Rollover ---
+
+    fun rolloverJapamalaDateIfNeeded(todayIso: String) {
+        val current = _japamalaStateFlow.value
+        if (current.lastActiveDateIso.isNotBlank() && current.lastActiveDateIso != todayIso) {
+            persistJapamalaState(
+                current.copy(
+                    completedMalasToday = 0,
+                    lastActiveDateIso = todayIso
+                )
+            )
+        } else if (current.lastActiveDateIso.isBlank()) {
+            persistJapamalaState(current.copy(lastActiveDateIso = todayIso))
+        }
+    }
+
+    fun incrementJapamalaBead(todayIso: String): Boolean {
+        rolloverJapamalaDateIfNeeded(todayIso)
+        val current = _japamalaStateFlow.value
+        val nextBead = current.beadCount + 1
+        return if (nextBead >= 108) {
+            persistJapamalaState(
+                current.copy(
+                    beadCount = 0,
+                    completedMalasToday = current.completedMalasToday + 1,
+                    totalLifetimeMalas = current.totalLifetimeMalas + 1,
+                    lastActiveDateIso = todayIso
+                )
+            )
+            true // Completed a full 108-bead Mala!
+        } else {
+            persistJapamalaState(
+                current.copy(
+                    beadCount = nextBead,
+                    lastActiveDateIso = todayIso
+                )
+            )
+            false
+        }
+    }
+
+    fun resetJapamalaBeads(todayIso: String) {
+        val current = _japamalaStateFlow.value
+        persistJapamalaState(current.copy(beadCount = 0, lastActiveDateIso = todayIso))
+    }
+
+    fun selectJapamalaMantra(mantraId: String) {
+        val current = _japamalaStateFlow.value
+        persistJapamalaState(current.copy(activeMantraId = mantraId))
+    }
+
+    private fun persistJapamalaState(state: JapamalaState) {
+        prefs.edit()
+            .putInt(KEY_JAPA_BEAD_COUNT, state.beadCount)
+            .putInt(KEY_JAPA_MALAS_TODAY, state.completedMalasToday)
+            .putInt(KEY_JAPA_TOTAL_MALAS, state.totalLifetimeMalas)
+            .putString(KEY_JAPA_MANTRA_ID, state.activeMantraId)
+            .putString(KEY_JAPA_LAST_DATE_ISO, state.lastActiveDateIso)
+            .apply()
+        _japamalaStateFlow.value = state
+    }
+
+    private fun loadJapamalaStateFromPrefs(): JapamalaState = JapamalaState(
+        beadCount = prefs.getInt(KEY_JAPA_BEAD_COUNT, 0).coerceIn(0, 107),
+        completedMalasToday = prefs.getInt(KEY_JAPA_MALAS_TODAY, 0).coerceAtLeast(0),
+        totalLifetimeMalas = prefs.getInt(KEY_JAPA_TOTAL_MALAS, 0).coerceAtLeast(0),
+        activeMantraId = prefs.getString(KEY_JAPA_MANTRA_ID, "om_namah_shivaya") ?: "om_namah_shivaya",
+        lastActiveDateIso = prefs.getString(KEY_JAPA_LAST_DATE_ISO, "") ?: ""
+    )
+
+    private companion object {
+        const val PREFS_NAME = "bharat_calendar_guest_prefs"
+        const val KEY_LANGUAGE = "preferred_language_code"
+        const val KEY_HAS_SELECTED_LANGUAGE = "has_selected_language"
+        const val KEY_STATE = "selected_state_code"
+        const val KEY_NATIVE_NUMERALS = "use_native_numerals"
+        const val KEY_LATITUDE = "last_latitude_bits"
+        const val KEY_LONGITUDE = "last_longitude_bits"
+        const val KEY_LOCALITY = "last_locality"
+        const val KEY_NOTIFICATIONS_ENABLED = "festival_notifications_enabled"
+        const val KEY_NOTIFICATION_LEAD_DAYS = "festival_notification_lead_days"
+        const val KEY_REGIONAL_ONLY_ALERTS = "festival_regional_only_alerts"
+        const val KEY_NOTIFIED_FESTIVAL_KEYS = "notified_festival_keys"
+        const val KEY_NOTIFIED_EVENT_KEYS = "notified_personal_event_keys"
+        const val KEY_EVENTS_JSON = "guest_events_json"
+        const val KEY_CACHED_SYNCED_EVENTS_JSON = "cached_synced_events_json"
+        const val KEY_SELECTED_PANJIKAS_JSON = "selected_panjikas_by_lang_json"
+        const val KEY_ULTRA_HD_4K_ENABLED = "ultra_hd_4k_enabled"
+        const val KEY_USER_RASHI_INDEX = "user_rashi_index"
+        const val KEY_USER_NAKSHATRA_INDEX = "user_nakshatra_index"
+        const val KEY_CHECKED_SAMAGRI_IDS = "checked_puja_samagri_ids"
+        const val KEY_DAILY_PANCHANG_NOTIFICATIONS_ENABLED = "daily_panchang_notifications_enabled"
+        const val KEY_DAILY_PANCHANG_NOTIFICATION_HOUR = "daily_panchang_notification_hour"
+        const val KEY_LAST_NOTIFIED_PANCHANG_DATE_ISO = "last_notified_panchang_date_iso"
+        const val KEY_LUNAR_ANNIVERSARIES_JSON = "lunar_anniversaries_json"
+        const val KEY_SANKALP_NAME = "sankalp_devotee_name"
+        const val KEY_SANKALP_GOTRA = "sankalp_gotra"
+        const val KEY_SANKALP_ISHTA = "sankalp_ishta_devata"
+        const val KEY_JAPA_BEAD_COUNT = "japamala_bead_count"
+        const val KEY_JAPA_MALAS_TODAY = "japamala_malas_today"
+        const val KEY_JAPA_TOTAL_MALAS = "japamala_total_malas"
+        const val KEY_JAPA_MANTRA_ID = "japamala_mantra_id"
+        const val KEY_JAPA_LAST_DATE_ISO = "japamala_last_date_iso"
+        const val KEY_FAVORITE_BABY_NAME_IDS = "favorite_baby_name_ids"
+        const val KEY_CHECKED_RECIPE_INGREDIENT_IDS = "checked_recipe_ingredient_ids"
+        const val KEY_NUMEROLOGY_DOB_YEAR = "numerology_dob_year"
+        const val KEY_NUMEROLOGY_DOB_MONTH = "numerology_dob_month"
+        const val KEY_NUMEROLOGY_DOB_DAY = "numerology_dob_day"
+        val DATE_ISO_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+    }
+}

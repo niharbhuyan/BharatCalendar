@@ -1,0 +1,379 @@
+package com.example.data.holidays
+
+/**
+ * Multi-script Panchang terminology covering Tithi (30 lunar phases), Paksha,
+ * Nakshatra (27 lunar mansions), Nitya Yoga (27), and Karana (11) across India's
+ * writing systems so Daily Panchang displays natively for every supported language.
+ */
+object PanchangLocalization {
+
+    private val tithisEn = listOf(
+        "Pratipada", "Dwitiya", "Tritiya", "Chaturthi", "Panchami",
+        "Shashthi", "Saptami", "Ashtami", "Navami", "Dashami",
+        "Ekadashi", "Dwadashi", "Trayodashi", "Chaturdashi", "Purnima",
+        "Pratipada", "Dwitiya", "Tritiya", "Chaturthi", "Panchami",
+        "Shashthi", "Saptami", "Ashtami", "Navami", "Dashami",
+        "Ekadashi", "Dwadashi", "Trayodashi", "Chaturdashi", "Amavasya"
+    )
+
+    private val tithisDevanagari = listOf(
+        "प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी",
+        "षष्ठी", "सप्तमी", "अष्टमी", "नवमी", "दशमी",
+        "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी", "पूर्णिमा",
+        "प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी",
+        "षष्ठी", "सप्तमी", "अष्टमी", "नवमी", "दशमी",
+        "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी", "अमावस्या"
+    )
+
+    private val tithisOdia = listOf(
+        "ପ୍ରତିପଦା", "ଦ୍ୱିତୀୟା", "ତୃତୀୟା", "ଚତୁର୍ଥୀ", "ପଞ୍ଚମୀ",
+        "ଷଷ୍ଠୀ", "ସପ୍ତମୀ", "ଅଷ୍ଟମୀ", "ନବମୀ", "ଦଶମୀ",
+        "ଏକାଦଶୀ", "ଦ୍ୱାଦଶୀ", "ତ୍ରୟୋଦଶୀ", "ଚତୁର୍ଦ୍ଦଶୀ", "ପୂର୍ଣ୍ଣିମା",
+        "ପ୍ରତିପଦା", "ଦ୍ୱିତୀୟା", "ତୃତୀୟା", "ଚତୁର୍ଥୀ", "ପଞ୍ଚମୀ",
+        "ଷଷ୍ଠୀ", "ସପ୍ତମୀ", "ଅଷ୍ଟମୀ", "ନବମୀ", "ଦଶମୀ",
+        "ଏକାଦଶୀ", "ଦ୍ୱାଦଶୀ", "ତ୍ରୟୋଦଶୀ", "ଚତୁର୍ଦ୍ଦଶୀ", "ଅମାବାସ୍ୟା"
+    )
+
+    private val tithisBengali = listOf(
+        "প্রতিপদ", "দ্বিতীয়া", "তৃতীয়া", "চতুর্থী", "পঞ্চমী",
+        "ষষ্ঠী", "সপ্তমী", "অষ্টমী", "নবমী", "দশমী",
+        "একাদশী", "দ্বাদশী", "ত্রয়োদশী", "চতুর্দশী", "পূর্ণিমা",
+        "প্রতিপদ", "দ্বিতীয়া", "তৃতীয়া", "চতুর্থী", "পঞ্চমী",
+        "ষষ্ঠী", "সপ্তমী", "অষ্টমী", "নবমী", "দশমী",
+        "একাদশী", "দ্বাদশী", "ত্রয়োদশী", "চতুর্দশী", "অমাবস্যা"
+    )
+
+    private val tithisTelugu = listOf(
+        "పాడ్యమి", "విదియ", "తదియ", "చవితి", "పంచమి",
+        "షష్ఠి", "సప్తమి", "అష్టమి", "నవమి", "దశమి",
+        "ఏకాదశి", "ద్వాదశి", "త్రయోదశి", "చతుర్దశి", "పూర్ణిమ",
+        "పాడ్యమి", "విదియ", "తదియ", "చవితి", "పంచమి",
+        "షష్ఠి", "సప్తమి", "అష్టమి", "నవమి", "దశమి",
+        "ఏకాదశి", "ద్వాదశి", "త్రయోదశి", "చతుర్దశి", "అమావాస్య"
+    )
+
+    private val tithisTamil = listOf(
+        "பிரதமை", "துவிதியை", "திருதியை", "சதுர்த்தி", "பஞ்சமி",
+        "சஷ்டி", "சப்தமி", "அஷ்டமி", "நவமி", "தசமி",
+        "ஏகாதசி", "துவாதசி", "திரயோதசி", "சதுர்தசி", "பௌர்ணமி",
+        "பிரதமை", "துவிதியை", "திருதியை", "சதுர்த்தி", "பஞ்சமி",
+        "சஷ்டி", "சப்தமி", "அஷ்டமி", "நவமி", "தசமி",
+        "ஏகாதசி", "துவாதசி", "திரயோதசி", "சதுர்தசி", "அமாவாசை"
+    )
+
+    private val tithisKannada = listOf(
+        "ಪಾಡ್ಯ", "ಬಿದಿಗೆ", "ತದಿಗೆ", "ಚೌತಿ", "ಪಂಚಮಿ",
+        "ಷಷ್ಠಿ", "ಸಪ್ತಮಿ", "ಅಷ್ಟಮಿ", "ನವಮಿ", "ದಶಮಿ",
+        "ಏಕಾದಶಿ", "ದ್ವಾದಶಿ", "ತ್ರಯೋದಶಿ", "ಚತುರ್ದಶಿ", "ಹುಣ್ಣಿಮೆ",
+        "ಪಾಡ್ಯ", "ಬಿದಿಗೆ", "ತದಿಗೆ", "ಚೌತಿ", "ಪಂಚಮಿ",
+        "ಷಷ್ಠಿ", "ಸಪ್ತಮಿ", "ಅಷ್ಟಮಿ", "ನವಮಿ", "ದಶಮಿ",
+        "ಏಕಾದಶಿ", "ದ್ವಾದಶಿ", "ತ್ರಯೋದಶಿ", "ಚತುರ್ದಶಿ", "ಅಮಾವಾಸ್ಯೆ"
+    )
+
+    private val tithisMalayalam = listOf(
+        "പ്രഥമ", "ദ്വിതീയ", "തൃതീയ", "ചതുർത്ഥി", "പഞ്ചമി",
+        "ഷഷ്ഠി", "സപ്തമി", "അഷ്ടമി", "നവമി", "ദശമി",
+        "ഏകാദശി", "ദ്വാദശി", "ത്രയോദശി", "ചതുർദശി", "പൗർണമി",
+        "പ്രഥമ", "ദ്വിതീയ", "തൃതീയ", "ചതുർത്ഥി", "പഞ്ചമി",
+        "ഷഷ്ഠി", "സപ്തമി", "അഷ്ടമി", "നവമി", "ദശമി",
+        "ഏകാദശി", "ദ്വാദശി", "ത്രയോദശി", "ചതുർദശി", "അമാവാസി"
+    )
+
+    private val tithisGujarati = listOf(
+        "પડવો", "બીજ", "ત્રીજ", "ચોથ", "પાંચમ",
+        "છઠ્ઠ", "સાતમ", "આઠમ", "નોમ", "દશમ",
+        "અગિયારસ", "બારસ", "તેરસ", "ચૌદશ", "પૂનમ",
+        "પડવો", "બીજ", "ત્રીજ", "ચોથ", "પાંચમ",
+        "છઠ્ઠ", "સાતમ", "આઠમ", "નોમ", "દશમ",
+        "અગિયારસ", "બારસ", "તેરસ", "ચૌદશ", "અમાસ"
+    )
+
+    private val tithisPunjabi = listOf(
+        "ਪ੍ਰਤਿਪਦਾ", "ਦੁਤੀਆ", "ਤ੍ਰਿਤੀਆ", "ਚਤੁਰਥੀ", "ਪੰਚਮੀ",
+        "ਸ਼ਸ਼ਠੀ", "ਸਪਤਮੀ", "ਅਸ਼ਟਮੀ", "ਨਵਮੀ", "ਦਸ਼ਮੀ",
+        "ਇਕਾਦਸ਼ੀ", "ਦੁਆਦਸ਼ੀ", "ਤ੍ਰਯੋਦਸ਼ੀ", "ਚਤੁਰਦਸ਼ੀ", "ਪੂਰਨਮਾਸ਼ੀ",
+        "ਪ੍ਰਤਿਪਦਾ", "ਦੁਤੀਆ", "ਤ੍ਰਿਤੀਆ", "ਚਤੁਰਥੀ", "ਪੰਚਮੀ",
+        "ਸ਼ਸ਼ਠੀ", "ਸਪਤਮੀ", "ਅਸ਼ਟਮੀ", "ਨਵਮੀ", "ਦਸ਼ਮੀ",
+        "ਇਕਾਦਸ਼ੀ", "ਦੁਆਦਸ਼ੀ", "ਤ੍ਰਯੋਦਸ਼ੀ", "ਚਤੁਰਦਸ਼ੀ", "ਮੱਸਿਆ"
+    )
+
+    private val tithisUrdu = listOf(
+        "پڑوا", "دوج", "تیج", "چوتھ", "پنچمی",
+        "چھٹ", "ستمی", "اشٹمی", "نومی", "دسمی",
+        "اکادشی", "دوادشی", "تیرس", "چودس", "پورنماشی",
+        "پڑوا", "دوج", "تیج", "چوتھ", "پنچمی",
+        "چھٹ", "ستمی", "اشٹمی", "نومی", "دسمی",
+        "اکادشی", "دوادشی", "تیرس", "چودس", "اماوسیا"
+    )
+
+    private val nakshatrasEn = listOf(
+        "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra",
+        "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni",
+        "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha",
+        "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta",
+        "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"
+    )
+
+    private val nakshatrasDevanagari = listOf(
+        "अश्विनी", "भरणी", "कृत्तिका", "रोहिणी", "मृगशिरा", "आर्द्रा",
+        "पुनर्वसु", "पुष्य", "अश्लेषा", "मघा", "पूर्व फाल्गुनी", "उत्तर फाल्गुनी",
+        "हस्त", "चित्रा", "स्वाती", "विशाखा", "अनुराधा", "ज्येष्ठा",
+        "मूल", "पूर्वाषाढ़ा", "उत्तराषाढ़ा", "श्रवण", "धनिष्ठा",
+        "शतभिषा", "पूर्व भाद्रपद", "उत्तर भाद्रपद", "रेवती"
+    )
+
+    private val nakshatrasOdia = listOf(
+        "ଅଶ୍ୱିନୀ", "ଦ୍ୱିଜା", "କୃତ୍ତିକା", "ରୋହିଣୀ", "ମୃଗଶିରା", "ଆର୍ଦ୍ରା",
+        "ପୁନର୍ବସୁ", "ପୁଷ୍ୟା", "ଅଶ୍ଳେଷା", "ମଘା", "ପୂର୍ବାଫାଲ୍‌ଗୁନୀ", "ଉତ୍ତରାଫାଲ୍‌ଗୁନୀ",
+        "ହସ୍ତା", "ଚିତ୍ରା", "ସ୍ୱାତୀ", "ବିଶାଖା", "ଅନୁରାଧା", "ଜ୍ୟେଷ୍ଠା",
+        "ମୂଳା", "ପୂର୍ବାଷାଢ଼ା", "ଉତ୍ତରାଷାଢ଼ା", "ଶ୍ରବଣା", "ଧନିଷ୍ଠା",
+        "ଶତଭିଷା", "ପୂର୍ବଭାଦ୍ରପଦ", "ଉତ୍ତରଭାଦ୍ରପଦ", "ରେବତୀ"
+    )
+
+    private val nakshatrasBengali = listOf(
+        "অশ্বিনী", "ভরণী", "কৃত্তিকা", "রোহিণী", "মৃগশিরা", "আর্দ্রা",
+        "পুনর্বসু", "পুষ্যা", "অশ্লেষা", "মঘা", "পূর্বফল্গুনী", "উত্তরফল্গুনী",
+        "হস্তা", "চিত্রা", "স্বাতী", "বিশাখা", "অনুরাধা", "জ্যেষ্ঠা",
+        "মূলা", "পূর্বাষাঢ়া", "উত্তরাষাঢ়া", "শ্রবণা", "ধনিষ্ঠা",
+        "শতভিষা", "পূর্বভাদ্রপদ", "উত্তরভাদ্রপদ", "রেবতী"
+    )
+
+    private val nakshatrasTelugu = listOf(
+        "అశ్విని", "భరణి", "కృత్తిక", "రోహిణి", "మృగశిర", "ఆర్ద్ర",
+        "పునర్వసు", "పుష్యమి", "ఆశ్లేష", "మఘ", "పూర్వ ఫల్గుణి", "ఉత్తర ఫల్గుణి",
+        "హస్త", "చిత్త", "స్వాతి", "విశాఖ", "అనురాధ", "జ్యేష్ఠ",
+        "మూల", "పూర్వాషాఢ", "ఉత్తరాషాఢ", "శ్రవణం", "ధనిష్ఠ",
+        "శతభిషం", "పూర్వాభాద్ర", "ఉత్తరాభాద్ర", "రేవతి"
+    )
+
+    private val nakshatrasTamil = listOf(
+        "அஸ்வினி", "பரணி", "கார்த்திகை", "ரோகிணி", "மிருகசீரிடம்", "திருவாதிரை",
+        "புனர்பூசம்", "பூசம்", "ஆயில்யம்", "மகம்", "பூரம்", "உத்திரம்",
+        "ஹஸ்தம்", "சித்திரை", "சுவாதி", "விசாகம்", "அனுஷம்", "கேட்டை",
+        "மூலம்", "பூராடம்", "உத்திராடம்", "திருவோணம்", "அவிட்டம்",
+        "சதயம்", "பூரட்டாதி", "உத்திரட்டாதி", "ரேவதி"
+    )
+
+    private val nakshatrasKannada = listOf(
+        "ಅಶ್ವಿನಿ", "ಭರಣಿ", "ಕೃತ್ತಿಕಾ", "ರೋಹಿಣಿ", "ಮೃಗಶಿರ", "ಆರ್ದ್ರಾ",
+        "ಪುನರ್ವಸು", "ಪುಷ್ಯ", "ಆಶ್ಲೇಷ", "ಮಘ", "ಪೂರ್ವ ಫಲ್ಗುಣಿ", "ಉತ್ತರ ಫಲ್ಗುಣಿ",
+        "ಹಸ್ತ", "ಚಿತ್ರಾ", "ಸ್ವಾತಿ", "ವಿಶಾಖಾ", "ಅನುರಾಧ", "ಜ್ಯೇಷ್ಠ",
+        "ಮೂಲ", "ಪೂರ್ವಾಷಾಢ", "ಉತ್ತರಾಷಾಢ", "ಶ್ರವಣ", "ಧನಿಷ್ಠಾ",
+        "ಶತಭಿಷ", "ಪೂರ್ವಾಭಾದ್ರ", "ಉತ್ತರಾಭಾದ್ರ", "ರೇವತಿ"
+    )
+
+    private val nakshatrasMalayalam = listOf(
+        "അശ്വതി", "ഭരണി", "കാർത്തിക", "രോഹിണി", "മകയിരം", "തിരുവാതിര",
+        "പുണർതം", "പൂയം", "ആയില്യം", "മകം", "പൂരം", "ഉത്രം",
+        "അത്തം", "ചിത്തിര", "ചോതി", "വിശാഖം", "അനിഴം", "തൃക്കേട്ട",
+        "മൂലം", "പൂരാടം", "ഉത്രാടം", "തിരുവോണം", "അവിട്ടം",
+        "ചതയം", "പൂരുരുട്ടാതി", "ഉത്രട്ടാതി", "രേവതി"
+    )
+
+    private val nakshatrasGujarati = listOf(
+        "અશ્વિની", "ભરણી", "કૃત્તિકા", "રોહિણી", "મૃગશિરા", "આર્દ્રા",
+        "પુનર્વસુ", "પુષ્ય", "આશ્લેષા", "મઘા", "પૂર્વા ફાલ્ગુની", "ઉત્તરા ફાલ્ગુની",
+        "હસ્ત", "ચિત્રા", "સ્વાતિ", "વિશાખા", "અનુરાધા", "જ્યેષ્ઠા",
+        "મૂળ", "પૂર્વાષાઢા", "ઉત્તરાષાઢા", "શ્રવણ", "ધનિષ્ઠા",
+        "શતભિષા", "પૂર્વ ભાદ્રપદ", "ઉત્તર ભાદ્રપદ", "રેવતી"
+    )
+
+    private val nakshatrasPunjabi = listOf(
+        "ਅਸ਼ਵਨੀ", "ਭਰਨੀ", "ਕ੍ਰਿਤਿਕਾ", "ਰੋਹਿਣੀ", "ਮ੍ਰਿਗਸ਼ਿਰਾ", "ਆਰਦਰਾ",
+        "ਪੁਨਰਵਸੂ", "ਪੁਸ਼ਯ", "ਅਸ਼ਲੇਸ਼ਾ", "ਮਘਾ", "ਪੂਰਵਾ ਫਾਲਗੁਨੀ", "ਉੱਤਰਾ ਫਾਲਗੁਨੀ",
+        "ਹਸਤ", "ਚਿਤਰਾ", "ਸਵਾਤੀ", "ਵਿਸ਼ਾਖਾ", "ਅਨੁਰਾਧਾ", "ਜਯੇਸ਼ਠਾ",
+        "ਮੂਲ", "ਪੂਰਵਾਸ਼ਾਢਾ", "ਉੱਤਰਾਸ਼ਾਢਾ", "ਸ਼੍ਰਵਣ", "ਧਨਿਸ਼ਠਾ",
+        "ਸ਼ਤਭਿਸ਼ਾ", "ਪੂਰਵ ਭਾਦਰਪਦ", "ਉੱਤਰ ਭਾਦਰਪਦ", "ਰੇਵਤੀ"
+    )
+
+    private val yogasEn = listOf(
+        "Vishkambha", "Priti", "Ayushman", "Saubhagya", "Shobhana",
+        "Atiganda", "Sukarma", "Dhriti", "Shula", "Ganda",
+        "Vriddhi", "Dhruva", "Vyaghata", "Harshana", "Vajra",
+        "Siddhi", "Vyatipata", "Variyan", "Parigha", "Shiva",
+        "Siddha", "Sadhya", "Shubha", "Shukla", "Brahma",
+        "Indra", "Vaidhriti"
+    )
+
+    private val yogasDevanagari = listOf(
+        "विष्कम्भ", "प्रीति", "आयुष्मान", "सौभाग्य", "शोभन",
+        "अतिगण्ड", "सुकर्मा", "धृति", "शूल", "गण्ड",
+        "वृद्धि", "ध्रुव", "व्याघात", "हर्षण", "वज्र",
+        "सिद्धि", "व्यतीपात", "वरीयान", "परिघ", "शिव",
+        "सिद्ध", "साध्य", "शुभ", "शुक्ल", "ब्रह्म",
+        "इन्द्र", "वैधृति"
+    )
+
+    private val yogasOdia = listOf(
+        "ବିଷ୍କମ୍ଭ", "ପ୍ରୀତି", "ଆୟୁଷ୍ମାନ", "ସୌଭାଗ୍ୟ", "ଶୋଭନ",
+        "ଅତିଗଣ୍ଡ", "ସୁକର୍ମା", "ଧୃତି", "ଶୂଳ", "ଗଣ୍ଡ",
+        "ବୃଦ୍ଧି", "ଧ୍ରୁବ", "ବ୍ୟାଘାତ", "ହର୍ଷଣ", "ବଜ୍ର",
+        "ସିଦ୍ଧି", "ବ୍ୟତୀପାତ", "ବରୀୟାନ", "ପରିଘ", "ଶିବ",
+        "ସିଦ୍ଧ", "ସାଧ୍ୟ", "ଶୁଭ", "ଶୁକ୍ଳ", "ବ୍ରହ୍ମ",
+        "ଇନ୍ଦ୍ର", "ବୈଧୃତି"
+    )
+
+    private val yogasBengali = listOf(
+        "বিষ্কম্ভ", "প্রীতি", "আয়ুষ্মান", "সৌভাগ্য", "শোভন",
+        "অতিগণ্ড", "সুকর্মা", "ধৃতি", "শূল", "গণ্ড",
+        "বৃদ্ধি", "ধ্রুব", "ব্যাঘাত", "হর্ষণ", "বজ্র",
+        "সিদ্ধি", "ব্যতীপাত", "বরীয়ান", "পরিঘ", "শিব",
+        "সিদ্ধ", "সাধ্য", "শুভ", "শুক্ল", "ব্রহ্ম",
+        "ইন্দ্র", "বৈধৃতি"
+    )
+
+    private val yogasTelugu = listOf(
+        "విష్కంభ", "ప్రీతి", "ఆయుష్మాన్", "సౌభాగ్య", "శోభన",
+        "అతిగండ", "సుకర్మ", "ధృతి", "శూల", "గండ",
+        "వృద్ధి", "ధ్రువ", "వ్యాఘాత", "హర్షణ", "వజ్ర",
+        "సిద్ధి", "వ్యతీపాత", "వరీయాన్", "పరిఘ", "శివ",
+        "సిద్ధ", "సాధ్య", "శుభ", "శుక్ల", "బ్రహ్మ",
+        "ఇంద్ర", "వైధృతి"
+    )
+
+    private val yogasTamil = listOf(
+        "விஷ்கம்பம்", "பிரீதி", "ஆயுஷ்மான்", "சௌபாக்கியம்", "சோபனம்",
+        "அதிகண்டம்", "சுகர்மம்", "திருதி", "சூலம்", "கண்டம்",
+        "விருத்தி", "துருவம்", "வியாகாதம்", "ஹர்ஷணம்", "வஜ்ரம்",
+        "சித்தி", "வியதீபாதம்", "வரியான்", "பரிகம்", "சிவம்",
+        "சித்தம்", "சாத்தியம்", "சுபம்", "சுக்லம்", "பிரம்மம்",
+        "இந்திரம்", "வைதிருதி"
+    )
+
+    private val yogasKannada = listOf(
+        "ವಿಷ್ಕಂಭ", "ಪ್ರೀತಿ", "ಆಯುಷ್ಮಾನ್", "ಸೌಭಾಗ್ಯ", "ಶೋಭನ",
+        "ಅತಿಗಂಡ", "ಸುಕರ್ಮ", "ಧೃತಿ", "ಶೂಲ", "ಗಂಡ",
+        "ವೃದ್ಧಿ", "ಧ್ರುವ", "ವ್ಯಾಘಾತ", "ಹರ್ಷಣ", "ವಜ್ರ",
+        "ಸಿದ್ಧಿ", "ವ್ಯತೀಪಾತ", "ವರೀಯಾನ್", "ಪರಿಘ", "ಶಿವ",
+        "ಸಿದ್ಧ", "ಸಾಧ್ಯ", "ಶುಭ", "ಶುಕ್ಲ", "ಬ್ರಹ್ಮ",
+        "ಇಂದ್ರ", "ವೈಧೃತಿ"
+    )
+
+    private val yogasMalayalam = listOf(
+        "വിഷ്കംഭം", "പ്രീതി", "ആയുഷ്മാൻ", "സൗഭാഗ്യം", "ശോഭനം",
+        "അതിഗണ്ഡം", "സുകർമ്മം", "ധൃതി", "ശൂലം", "ഗണ്ഡം",
+        "വൃദ്ധി", "ധ്രുവം", "വ്യാഘാതം", "ഹർഷണം", "വജ്രം",
+        "സിദ്ധി", "വ്യതീപാതം", "വരീയാൻ", "പരിഘം", "ശിവം",
+        "സിദ്ധം", "സാധ്യം", "ശുഭം", "ശുക്ലം", "ബ്രഹ്മം",
+        "ഇന്ദ്രം", "വൈധൃതി"
+    )
+
+    private val yogasGujarati = listOf(
+        "વિષ્કંભ", "પ્રીતિ", "આયુષ્માન", "સૌભાગ્ય", "શોભન",
+        "અતિગંડ", "સુકર્મા", "ધૃતિ", "શૂલ", "ગંડ",
+        "વૃદ્ધિ", "ધ્રુવ", "વ્યાઘાત", "હર્ષણ", "વજ્ર",
+        "સિદ્ધિ", "વ્યતીપાત", "વરીયાન", "પરિઘ", "શિવ",
+        "સિદ્ધ", "સાધ્ય", "શુભ", "શુક્લ", "બ્રહ્મ",
+        "ઇન્દ્ર", "વૈધૃતિ"
+    )
+
+    private val movableKaranasEn = listOf("Bava", "Balava", "Kaulava", "Taitila", "Garaja", "Vanija", "Vishti (Bhadra)")
+    private val movableKaranasDevanagari = listOf("बव", "बालव", "कौलव", "तैतिल", "गर", "वणिज", "विष्टि (भद्रा)")
+    private val movableKaranasOdia = listOf("ବବ", "ବାଳବ", "କୌଳବ", "ତୈତିଳ", "ଗର", "ବଣିଜ", "ବିଷ୍ଟି (ଭଦ୍ରା)")
+    private val movableKaranasBengali = listOf("বব", "বালব", "কৌলব", "তৈতিল", "গর", "বণিজ", "বিষ্টি (ভদ্রা)")
+    private val movableKaranasTelugu = listOf("బవ", "బాలవ", "కౌలవ", "తైతుల", "గరజి", "వణిజ", "విష్టి (భద్ర)")
+    private val movableKaranasTamil = listOf("பவம்", "பாலவம்", "கௌலவம்", "தைதுலம்", "கரசை", "வணிசை", "பத்திரை (விஷ்டி)")
+    private val movableKaranasKannada = listOf("ಬವ", "ಬಾಲವ", "ಕೌಲವ", "ತೈತಿಲ", "ಗರಜ", "ವಣಿಜ", "ವಿಷ್ಟಿ (ಭದ್ರ)")
+    private val movableKaranasMalayalam = listOf("ബവം", "ബാലവം", "കൗലവം", "തൈതുലം", "ഗരജം", "വണിജം", "വിഷ്ടി (ഭദ്ര)")
+    private val movableKaranasGujarati = listOf("બવ", "બાલવ", "કૌલવ", "તૈતિલ", "ગરજ", "વણિજ", "વિષ્ટિ (ભદ્રા)")
+
+    private fun isDevanagari(code: String): Boolean =
+        code in setOf("hi", "mr", "sa", "ne", "mai", "kok", "doi", "brx")
+
+    fun tithiName(code: String, index: Int): String = when {
+        isDevanagari(code) -> tithisDevanagari[index]
+        code == "or" -> tithisOdia[index]
+        code == "bn" || code == "as" -> tithisBengali[index]
+        code == "te" -> tithisTelugu[index]
+        code == "ta" -> tithisTamil[index]
+        code == "kn" -> tithisKannada[index]
+        code == "ml" -> tithisMalayalam[index]
+        code == "gu" -> tithisGujarati[index]
+        code == "pa" -> tithisPunjabi[index]
+        code in setOf("ur", "ks", "sd") -> tithisUrdu[index]
+        else -> tithisEn[index]
+    }
+
+    fun pakshaName(code: String, isShukla: Boolean): String = when {
+        isDevanagari(code) -> if (isShukla) "शुक्ल पक्ष" else "कृष्ण पक्ष"
+        code == "or" -> if (isShukla) "ଶୁକ୍ଳ ପକ୍ଷ" else "କୃଷ୍ଣ ପକ୍ଷ"
+        code == "bn" || code == "as" -> if (isShukla) "শুক্লপক্ষ" else "কৃষ্ণপক্ষ"
+        code == "te" -> if (isShukla) "శుక్ల పక్షం" else "కృష్ణ పక్షం"
+        code == "ta" -> if (isShukla) "சுக்ல பக்ஷம் (வளர்பிறை)" else "கிருஷ்ண பக்ஷம் (தேய்பிறை)"
+        code == "kn" -> if (isShukla) "ಶುಕ್ಲ ಪಕ್ಷ" else "ಕೃಷ್ಣ ಪಕ್ಷ"
+        code == "ml" -> if (isShukla) "ശുക്ലപക്ഷം" else "കൃഷ്ണപക്ഷം"
+        code == "gu" -> if (isShukla) "શુક્લ પક્ષ (સુદ)" else "કૃષ્ણ પક્ષ (વદ)"
+        code == "pa" -> if (isShukla) "ਸ਼ੁਕਲ ਪੱਖ" else "ਕ੍ਰਿਸ਼ਨ ਪੱਖ"
+        code in setOf("ur", "ks", "sd") -> if (isShukla) "شکل پکش" else "کرشن پکش"
+        else -> if (isShukla) "Shukla Paksha" else "Krishna Paksha"
+    }
+
+    fun nakshatraName(code: String, index: Int): String = when {
+        isDevanagari(code) -> nakshatrasDevanagari[index]
+        code == "or" -> nakshatrasOdia[index]
+        code == "bn" || code == "as" -> nakshatrasBengali[index]
+        code == "te" -> nakshatrasTelugu[index]
+        code == "ta" -> nakshatrasTamil[index]
+        code == "kn" -> nakshatrasKannada[index]
+        code == "ml" -> nakshatrasMalayalam[index]
+        code == "gu" -> nakshatrasGujarati[index]
+        code == "pa" -> nakshatrasPunjabi[index]
+        else -> nakshatrasEn[index]
+    }
+
+    fun yogaName(code: String, index: Int): String = when {
+        isDevanagari(code) -> yogasDevanagari[index]
+        code == "or" -> yogasOdia[index]
+        code == "bn" || code == "as" -> yogasBengali[index]
+        code == "te" -> yogasTelugu[index]
+        code == "ta" -> yogasTamil[index]
+        code == "kn" -> yogasKannada[index]
+        code == "ml" -> yogasMalayalam[index]
+        code == "gu" -> yogasGujarati[index]
+        else -> yogasEn[index]
+    }
+
+    fun karanaName(code: String, halfTithiIndex: Int): String {
+        val fixedKey = when (halfTithiIndex) {
+            0 -> 0
+            57 -> 1
+            58 -> 2
+            59 -> 3
+            else -> -1
+        }
+        if (fixedKey >= 0) {
+            val en = listOf("Kimstughna", "Shakuni", "Chatushpada", "Naga")
+            val dev = listOf("किंस्तुघ्न", "शकुनि", "चतुष्पद", "नाग")
+            val oria = listOf("କିଂସ୍ତୁଘ୍ନ", "ଶକୁନି", "ଚତୁଷ୍ପଦ", "ନାଗ")
+            val bn = listOf("কিংস্তুঘ্ন", "শকুনি", "চতুষ্পদ", "নাগ")
+            val te = listOf("కింస్తుఘ్న", "శకుని", "చతుష్పాద", "నాగ")
+            val ta = listOf("கிம்ஸ்துக்னம்", "சகுனி", "சதுஷ்பாதம்", "நாகவம்")
+            val kn = listOf("ಕಿಂಸ್ತುಘ್ನ", "ಶಕುನಿ", "ಚತುಷ್ಪಾದ", "ನಾಗ")
+            val ml = listOf("കിംസ്തുഘ്നം", "ശകുനി", "ചതുഷ്പാദം", "നാഗം")
+            val gu = listOf("કિંસ્તુઘ્ન", "શકુનિ", "ચતુષ્પદ", "નાગ")
+            return when {
+                isDevanagari(code) -> dev[fixedKey]
+                code == "or" -> oria[fixedKey]
+                code == "bn" || code == "as" -> bn[fixedKey]
+                code == "te" -> te[fixedKey]
+                code == "ta" -> ta[fixedKey]
+                code == "kn" -> kn[fixedKey]
+                code == "ml" -> ml[fixedKey]
+                code == "gu" -> gu[fixedKey]
+                else -> en[fixedKey]
+            }
+        }
+        val idx = (halfTithiIndex - 1) % 7
+        return when {
+            isDevanagari(code) -> movableKaranasDevanagari[idx]
+            code == "or" -> movableKaranasOdia[idx]
+            code == "bn" || code == "as" -> movableKaranasBengali[idx]
+            code == "te" -> movableKaranasTelugu[idx]
+            code == "ta" -> movableKaranasTamil[idx]
+            code == "kn" -> movableKaranasKannada[idx]
+            code == "ml" -> movableKaranasMalayalam[idx]
+            code == "gu" -> movableKaranasGujarati[idx]
+            else -> movableKaranasEn[idx]
+        }
+    }
+}

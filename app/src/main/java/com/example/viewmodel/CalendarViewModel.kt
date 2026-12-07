@@ -1,0 +1,1902 @@
+package com.example.viewmodel
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.ai.AiDailyPanchangDetails
+import com.example.data.ai.BharatAiService
+import com.example.data.firebase.CalendarEvent
+import com.example.data.firebase.CalendarRepository
+import com.example.data.firebase.EventCategory
+import com.example.data.firebase.UserSettings
+import com.example.data.holidays.CulturalSignificance
+import com.example.data.holidays.HolidayDatabase
+import com.example.data.holidays.HolidayRecord
+import com.example.data.holidays.IndianState
+import com.example.data.holidays.LocationDetectionResult
+import com.example.data.holidays.LocationStateDetector
+import com.example.data.holidays.PanchangEngine
+import com.example.data.holidays.PanchangInfo
+import com.example.data.local.GuestCalendarStore
+import com.example.data.odia.OdiaAutoUpdateState
+import com.example.data.odia.OdiaCalendarCatalog
+import com.example.data.odia.OdiaCalendarStore
+import com.example.data.odia.OdiaCalendarSyncService
+import com.example.data.odia.OdiaFestivalCategory
+import com.example.data.odia.OdiaFestivalRecord
+import com.example.data.odia.OdiaPanjikaEdition
+import com.example.data.odia.OdiaYearMetadata
+import com.example.data.panchang.AppAutoSyncState
+import com.example.data.panchang.AppAutoSyncStore
+import com.example.data.panchang.ChoghadiyaSlot
+import com.example.data.panchang.DailyDishaShoolInfo
+import com.example.data.panchang.DailySankalpResult
+import com.example.data.panchang.GrahanGocharEngine
+import com.example.data.panchang.GrahanLiveStatus
+import com.example.data.panchang.HoroscopeAutoState
+import com.example.data.panchang.HoroscopeAutoStore
+import com.example.data.panchang.HoroscopeLiveSyncService
+import com.example.data.panchang.HoroscopePeriod
+import com.example.data.panchang.JapamalaState
+import com.example.data.panchang.KundaliDailyCompatibility
+import com.example.data.panchang.LiveTempleNitiStatus
+import com.example.data.panchang.LongWeekendOpportunity
+import com.example.data.panchang.LongWeekendPlannerEngine
+import com.example.data.panchang.LunarAnniversaryEngine
+import com.example.data.panchang.LunarAnniversaryType
+import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.PanchangSuiteEngine
+import com.example.data.panchang.PanjikaComparisonEngine
+import com.example.data.panchang.PanjikaComparisonMode
+import com.example.data.panchang.PanjikaComparisonReport
+import com.example.data.panchang.PlanetaryTransitEvent
+import com.example.data.panchang.RegionalAlmanacEdition
+import com.example.data.panchang.RegionalPanjikaCatalog
+import com.example.data.panchang.RegionalPanjikaProfile
+import com.example.data.panchang.ResolvedLunarAnniversary
+import com.example.data.panchang.SankalpAndJapamalaEngine
+import com.example.data.panchang.SankalpProfile
+import com.example.data.panchang.ShubhMuhuratWindow
+import com.example.data.panchang.TempleNitiScheduleEngine
+import com.example.data.panchang.UniversalCalendarSyncService
+import com.example.data.panchang.VastuDishaShoolEngine
+import com.example.data.panchang.VedicHoroscopeEngine
+import com.example.data.panchang.VedicHoroscopeReport
+import com.example.data.panchang.VedicRashi
+import com.example.data.panchang.VratObservanceEntry
+import com.example.localization.IndianLanguage
+import com.example.localization.IndianLanguageRegistry
+import com.example.notifications.AppDailyAutoSyncScheduler
+import com.example.notifications.DailyPanchangNotificationScheduler
+import com.example.notifications.FestivalAlertScheduler
+import com.example.notifications.FestivalNotificationHelper
+import com.example.notifications.OdiaCalendarSyncScheduler
+import com.example.ui.OdiaWallExportScope
+import com.example.ui.OdiaWallSheetExporter
+import com.example.ui.WallCalendar4kExporter
+import com.example.ui.WallCalendarExportFormat
+import com.example.widget.PanchangAppWidgetProvider
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+sealed interface FirestoreUiState<out T> {
+    data object Loading : FirestoreUiState<Nothing>
+    data class Success<T>(val data: T) : FirestoreUiState<T>
+    data class Error(val message: String) : FirestoreUiState<Nothing>
+}
+
+data class CalendarDate(val year: Int, val month: Int, val day: Int) {
+    fun toIso(): String = "%04d-%02d-%02d".format(year, month, day)
+
+    companion object {
+        fun today(): CalendarDate {
+            val c = Calendar.getInstance()
+            return CalendarDate(
+                year = c.get(Calendar.YEAR),
+                month = c.get(Calendar.MONTH) + 1,
+                day = c.get(Calendar.DAY_OF_MONTH)
+            )
+        }
+    }
+}
+
+sealed interface LocationUiState {
+    data object Idle : LocationUiState
+    data object Detecting : LocationUiState
+    data class Detected(val state: IndianState, val detail: String) : LocationUiState
+    data class Notice(val message: String) : LocationUiState
+}
+
+sealed interface AiDailyPanchangUiState {
+    data object Idle : AiDailyPanchangUiState
+    data object Loading : AiDailyPanchangUiState
+    data class Success(val details: AiDailyPanchangDetails) : AiDailyPanchangUiState
+    data class Error(val message: String) : AiDailyPanchangUiState
+}
+
+private data class ActiveLocationAnchor(
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val locality: String? = null,
+    val isGpsLocation: Boolean = false
+)
+
+class CalendarViewModel(
+    private val appContext: Context,
+    private val repository: CalendarRepository?,
+    private val guestStore: GuestCalendarStore,
+    private val locationDetector: LocationStateDetector,
+    private val currentUserId: String?,
+    private val userDisplayName: String?,
+    private val bharatAiService: BharatAiService = BharatAiService()
+) : ViewModel() {
+
+    val isSignedIn: Boolean = currentUserId != null && repository != null
+
+    private val _hasSelectedLanguage = MutableStateFlow(guestStore.hasSelectedLanguage())
+    val hasSelectedLanguage: StateFlow<Boolean> = _hasSelectedLanguage.asStateFlow()
+
+    private val _selectedLanguageCode = MutableStateFlow(guestStore.getLanguageCode())
+    val selectedLanguage: StateFlow<IndianLanguage> = _selectedLanguageCode
+        .map { IndianLanguageRegistry.byCode(it) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            IndianLanguageRegistry.byCode(guestStore.getLanguageCode())
+        )
+
+    private val _selectedState = MutableStateFlow(IndianState.fromCode(guestStore.getStateCode()))
+    val selectedState: StateFlow<IndianState> = _selectedState.asStateFlow()
+
+    private val _useNativeNumerals = MutableStateFlow(guestStore.getUseNativeNumerals())
+    val useNativeNumerals: StateFlow<Boolean> = _useNativeNumerals.asStateFlow()
+
+    private val _ultraHd4kEnabled = MutableStateFlow(guestStore.getUltraHd4kEnabled())
+    val ultraHd4kEnabled: StateFlow<Boolean> = _ultraHd4kEnabled.asStateFlow()
+
+    private val _userRashiIndex = MutableStateFlow(guestStore.getUserRashiIndex())
+    val userRashiIndex: StateFlow<Int> = _userRashiIndex.asStateFlow()
+
+    private val _userNakshatraIndex = MutableStateFlow(guestStore.getUserNakshatraIndex())
+    val userNakshatraIndex: StateFlow<Int> = _userNakshatraIndex.asStateFlow()
+
+    private val _selectedMuhuratCeremony = MutableStateFlow(MuhuratCeremony.VIVAH)
+    val selectedMuhuratCeremony: StateFlow<MuhuratCeremony> = _selectedMuhuratCeremony.asStateFlow()
+
+    private val _checkedSamagriIds = MutableStateFlow(guestStore.getCheckedSamagriIds())
+    val checkedSamagriIds: StateFlow<Set<String>> = _checkedSamagriIds.asStateFlow()
+
+    private val _currentMinuteTick = MutableStateFlow(
+        Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
+    )
+
+    private val savedAnchor = guestStore.getSavedLocationAnchor()
+    private val _locationAnchor = MutableStateFlow(
+        if (savedAnchor != null) {
+            ActiveLocationAnchor(
+                latitude = savedAnchor.latitude,
+                longitude = savedAnchor.longitude,
+                locality = savedAnchor.locality,
+                isGpsLocation = true
+            )
+        } else {
+            ActiveLocationAnchor()
+        }
+    )
+
+    private val today = CalendarDate.today()
+    private val _displayedYear = MutableStateFlow(today.year)
+    val displayedYear: StateFlow<Int> = _displayedYear.asStateFlow()
+
+    private val _displayedMonth = MutableStateFlow(today.month) // 1..12
+    val displayedMonth: StateFlow<Int> = _displayedMonth.asStateFlow()
+
+    private val _selectedDate = MutableStateFlow(today)
+    val selectedDate: StateFlow<CalendarDate> = _selectedDate.asStateFlow()
+
+    private val _locationUiState = MutableStateFlow<LocationUiState>(
+        if (savedAnchor != null) {
+            val state = IndianState.fromCode(guestStore.getStateCode())
+            val place = savedAnchor.locality?.let { "$it, ${state.displayName}" } ?: state.displayName
+            LocationUiState.Detected(
+                state = state,
+                detail = "Location: $place (%.2f°N, %.2f°E)".format(savedAnchor.latitude, savedAnchor.longitude)
+            )
+        } else {
+            LocationUiState.Idle
+        }
+    )
+    val locationUiState: StateFlow<LocationUiState> = _locationUiState.asStateFlow()
+
+    private val _actionMessage = MutableStateFlow<String?>(null)
+    val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
+
+    private val _holidaySignificanceFilter = MutableStateFlow<CulturalSignificance?>(null)
+    val holidaySignificanceFilter: StateFlow<CulturalSignificance?> = _holidaySignificanceFilter.asStateFlow()
+
+    private val _holidaySearchQuery = MutableStateFlow("")
+    val holidaySearchQuery: StateFlow<String> = _holidaySearchQuery.asStateFlow()
+
+    private val _notificationsEnabled = MutableStateFlow(guestStore.getNotificationsEnabled())
+    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
+
+    private val _notificationLeadDays = MutableStateFlow(guestStore.getNotificationLeadDays())
+    val notificationLeadDays: StateFlow<Int> = _notificationLeadDays.asStateFlow()
+
+    private val _regionalOnlyAlerts = MutableStateFlow(guestStore.getRegionalOnlyAlerts())
+    val regionalOnlyAlerts: StateFlow<Boolean> = _regionalOnlyAlerts.asStateFlow()
+
+    private val _isCheckingAlerts = MutableStateFlow(false)
+    val isCheckingAlerts: StateFlow<Boolean> = _isCheckingAlerts.asStateFlow()
+
+    private val _dailyPanchangNotificationsEnabled = MutableStateFlow(
+        guestStore.getDailyPanchangNotificationsEnabled()
+    )
+    val dailyPanchangNotificationsEnabled: StateFlow<Boolean> =
+        _dailyPanchangNotificationsEnabled.asStateFlow()
+
+    private val _dailyPanchangNotificationHour = MutableStateFlow(
+        guestStore.getDailyPanchangNotificationHour()
+    )
+    val dailyPanchangNotificationHour: StateFlow<Int> =
+        _dailyPanchangNotificationHour.asStateFlow()
+
+    private val _isSendingDailyPanchangNotification = MutableStateFlow(false)
+    val isSendingDailyPanchangNotification: StateFlow<Boolean> =
+        _isSendingDailyPanchangNotification.asStateFlow()
+
+    private val _lastCloudSyncEpochMs = MutableStateFlow(0L)
+    val lastCloudSyncEpochMs: StateFlow<Long> = _lastCloudSyncEpochMs.asStateFlow()
+
+    private val _isSyncingCloud = MutableStateFlow(false)
+    val isSyncingCloud: StateFlow<Boolean> = _isSyncingCloud.asStateFlow()
+
+    val nextUpcomingFestival: StateFlow<HolidayDatabase.UpcomingHoliday?> =
+        combine(_selectedState, _regionalOnlyAlerts) { state, regionalOnly ->
+            HolidayDatabase.nextUpcomingHoliday(
+                fromCalendar = Calendar.getInstance(),
+                state = state,
+                regionalOnly = regionalOnly
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            HolidayDatabase.nextUpcomingHoliday(
+                fromCalendar = Calendar.getInstance(),
+                state = IndianState.fromCode(guestStore.getStateCode()),
+                regionalOnly = guestStore.getRegionalOnlyAlerts()
+            )
+        )
+
+    // Two-tier Flow unwrapping: Firestore real-time personal events when signed in, or local GuestStore when unauthenticated
+    val eventsState: StateFlow<FirestoreUiState<List<CalendarEvent>>> =
+        if (currentUserId != null && repository != null) {
+            repository.observeEvents(currentUserId)
+                .map<List<CalendarEvent>, FirestoreUiState<List<CalendarEvent>>> { FirestoreUiState.Success(it) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val rootError = firestoreError ?: error
+                    Log.w(TAG, "Error observing calendar events", rootError)
+                    emit(FirestoreUiState.Error(rootError.message ?: "Failed to sync calendar events."))
+                }
+                .stateIn(
+                    scope = viewModelScope,
+                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                    initialValue = FirestoreUiState.Loading
+                )
+        } else {
+            guestStore.eventsFlow
+                .map<List<CalendarEvent>, FirestoreUiState<List<CalendarEvent>>> { FirestoreUiState.Success(it) }
+                .stateIn(
+                    scope = viewModelScope,
+                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                    initialValue = FirestoreUiState.Success(guestStore.getGuestEvents())
+                )
+        }
+
+    // Real-time synced user settings when signed in; no Firestore queries issued in Guest mode
+    val settingsState: StateFlow<FirestoreUiState<UserSettings?>> =
+        if (currentUserId != null && repository != null) {
+            repository.observeUserSettings(currentUserId)
+                .map<UserSettings?, FirestoreUiState<UserSettings?>> { FirestoreUiState.Success(it) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val rootError = firestoreError ?: error
+                    Log.w(TAG, "Error observing user settings", rootError)
+                    emit(FirestoreUiState.Error(rootError.message ?: "Failed to sync settings."))
+                }
+                .stateIn(
+                    scope = viewModelScope,
+                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                    initialValue = FirestoreUiState.Loading
+                )
+        } else {
+            MutableStateFlow<FirestoreUiState<UserSettings?>>(FirestoreUiState.Success(null)).asStateFlow()
+        }
+
+    val selectedDatePanchang: StateFlow<PanchangInfo> =
+        combine(
+            _selectedDate,
+            selectedLanguage,
+            _selectedState,
+            _locationAnchor
+        ) { date, lang, state, anchor ->
+            val label = if (anchor.isGpsLocation && !anchor.locality.isNullOrBlank()) {
+                "${anchor.locality}, ${state.displayName}"
+            } else {
+                state.displayName
+            }
+            PanchangEngine.computeForDate(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude,
+                locationLabel = label,
+                isGpsLocation = anchor.isGpsLocation
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            PanchangEngine.computeForDate(
+                year = today.year,
+                monthOneBased = today.month,
+                day = today.day,
+                language = IndianLanguageRegistry.byCode(guestStore.getLanguageCode()),
+                state = IndianState.fromCode(guestStore.getStateCode())
+            )
+        )
+
+    val monthHolidays: StateFlow<List<HolidayRecord>> =
+        combine(_displayedYear, _displayedMonth, _selectedState) { year, month, state ->
+            HolidayDatabase.holidaysForMonth(year, month, state)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val filteredYearHolidays: StateFlow<List<HolidayRecord>> =
+        combine(
+            _displayedYear,
+            _selectedState,
+            _holidaySignificanceFilter,
+            _holidaySearchQuery,
+            _selectedLanguageCode
+        ) { year, state, sig, query, langCode ->
+            HolidayDatabase.filterHolidays(year, state, sig, query, langCode)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    // --- All Odia Calendars & Auto-Update State ---
+    private val odiaStore = OdiaCalendarStore(appContext)
+    private val odiaSyncService = OdiaCalendarSyncService()
+
+    val odiaAutoUpdateState: StateFlow<OdiaAutoUpdateState> = odiaStore.stateFlow
+
+    private val _odiaEditionFilter = MutableStateFlow<OdiaPanjikaEdition?>(null)
+    val odiaEditionFilter: StateFlow<OdiaPanjikaEdition?> = _odiaEditionFilter.asStateFlow()
+
+    private val _odiaCategoryFilter = MutableStateFlow<OdiaFestivalCategory?>(null)
+    val odiaCategoryFilter: StateFlow<OdiaFestivalCategory?> = _odiaCategoryFilter.asStateFlow()
+
+    private val _odiaSearchQuery = MutableStateFlow("")
+    val odiaSearchQuery: StateFlow<String> = _odiaSearchQuery.asStateFlow()
+
+    val filteredOdiaFestivals: StateFlow<List<OdiaFestivalRecord>> =
+        combine(
+            _displayedYear,
+            _odiaEditionFilter,
+            _odiaCategoryFilter,
+            _odiaSearchQuery
+        ) { year, edition, category, query ->
+            OdiaCalendarCatalog.filterFestivals(year, edition, category, query)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val selectedDateOdiaMetadata: StateFlow<OdiaYearMetadata> =
+        _selectedDate
+            .map { OdiaCalendarCatalog.yearMetadataForDate(it.year, it.month, it.day) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                OdiaCalendarCatalog.yearMetadataForDate(today.year, today.month, today.day)
+            )
+
+    val selectedEditionPanchang: StateFlow<PanchangInfo> =
+        combine(_selectedDate, odiaStore.stateFlow) { date, odiaState ->
+            val edition = odiaState.selectedEdition
+            PanchangEngine.computeForDate(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                language = IndianLanguageRegistry.byCode("or"),
+                state = IndianState.ODISHA,
+                latitude = edition.anchorLat,
+                longitude = edition.anchorLon,
+                locationLabel = "${edition.odiaName} · ${edition.originCity}",
+                isGpsLocation = false
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            PanchangEngine.computeForDate(
+                year = today.year,
+                monthOneBased = today.month,
+                day = today.day,
+                language = IndianLanguageRegistry.byCode("or"),
+                state = IndianState.ODISHA,
+                latitude = OdiaPanjikaEdition.KOHINOOR.anchorLat,
+                longitude = OdiaPanjikaEdition.KOHINOOR.anchorLon,
+                locationLabel = "${OdiaPanjikaEdition.KOHINOOR.odiaName} · ${OdiaPanjikaEdition.KOHINOOR.originCity}"
+            )
+        )
+
+    // --- Full-App Daily Auto-Update, Auto-Refresh & Auto-Sync State ---
+    private val appAutoSyncStore = AppAutoSyncStore(appContext)
+    private val universalSyncService = UniversalCalendarSyncService()
+
+    val appAutoSyncState: StateFlow<AppAutoSyncState> = appAutoSyncStore.stateFlow
+
+    val activeRegionalPanjikaProfile: StateFlow<RegionalPanjikaProfile> =
+        selectedLanguage
+            .map { RegionalPanjikaCatalog.forLanguage(it.code) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.Eagerly,
+                RegionalPanjikaCatalog.forLanguage(guestStore.getLanguageCode())
+            )
+
+    private val _selectedPanjikasByLanguage = MutableStateFlow(guestStore.getAllSelectedPanjikas())
+    val selectedPanjikasByLanguage: StateFlow<Map<String, String>> = _selectedPanjikasByLanguage.asStateFlow()
+
+    val activeRegionalAlmanac: StateFlow<RegionalAlmanacEdition> =
+        combine(selectedLanguage, _selectedPanjikasByLanguage) { lang, selectedMap ->
+            RegionalPanjikaCatalog.resolveAlmanac(lang.code, selectedMap[lang.code.lowercase()])
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            RegionalPanjikaCatalog.resolveAlmanac(
+                guestStore.getLanguageCode(),
+                guestStore.getSelectedPanjika(guestStore.getLanguageCode())
+            )
+        )
+
+    private val _aiDailyPanchangState = MutableStateFlow<AiDailyPanchangUiState>(AiDailyPanchangUiState.Idle)
+    val aiDailyPanchangState: StateFlow<AiDailyPanchangUiState> = _aiDailyPanchangState.asStateFlow()
+
+    val upcomingShubhMuhurats: StateFlow<List<ShubhMuhuratWindow>> =
+        combine(
+            _selectedDate,
+            _selectedMuhuratCeremony,
+            selectedLanguage,
+            _selectedState,
+            activeRegionalAlmanac
+        ) { date, ceremony, lang, state, almanac ->
+            PanchangSuiteEngine.findUpcomingShubhMuhurats(
+                startYear = date.year,
+                startMonth = date.month,
+                startDay = date.day,
+                ceremony = ceremony,
+                language = lang,
+                state = state,
+                almanacName = almanac.nativeName
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val choghadiyaTimeline: StateFlow<List<ChoghadiyaSlot>> =
+        combine(_selectedDate, _currentMinuteTick) { date, minuteTick ->
+            PanchangSuiteEngine.computeChoghadiyaTimeline(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                currentMinutesOfDay = minuteTick
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val monthVratObservances: StateFlow<List<VratObservanceEntry>> =
+        combine(_displayedYear, _displayedMonth, selectedLanguage, _selectedState) { year, month, lang, state ->
+            PanchangSuiteEngine.computeVratObservancesForMonth(
+                year = year,
+                monthOneBased = month,
+                language = lang,
+                state = state
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val kundaliDailyCompatibility: StateFlow<KundaliDailyCompatibility> =
+        combine(
+            _selectedDate,
+            _userRashiIndex,
+            _userNakshatraIndex,
+            selectedLanguage,
+            _selectedState
+        ) { date, rashiIdx, nakIdx, lang, state ->
+            PanchangSuiteEngine.computeKundaliCompatibility(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                userRashi = VedicRashi.byIndex(rashiIdx),
+                userNakshatraIndex = nakIdx,
+                language = lang,
+                state = state
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            PanchangSuiteEngine.computeKundaliCompatibility(
+                year = today.year,
+                monthOneBased = today.month,
+                day = today.day,
+                userRashi = VedicRashi.byIndex(guestStore.getUserRashiIndex()),
+                userNakshatraIndex = guestStore.getUserNakshatraIndex(),
+                language = IndianLanguageRegistry.byCode(guestStore.getLanguageCode()),
+                state = IndianState.fromCode(guestStore.getStateCode())
+            )
+        )
+
+    // --- Lunar Anniversaries, Daily Sankalp, Japamala, Grahan/Gochar & Panjika Comparison (Auto-Updating) ---
+    private val _systemDateTick = MutableStateFlow(today)
+
+    val resolvedLunarAnniversaries: StateFlow<List<ResolvedLunarAnniversary>> =
+        combine(
+            guestStore.lunarAnniversariesFlow,
+            _systemDateTick,
+            selectedLanguage,
+            _selectedState,
+            _locationAnchor
+        ) { records, refDate, lang, state, anchor ->
+            LunarAnniversaryEngine.resolveAllSorted(
+                records = records,
+                fromYear = refDate.year,
+                fromMonth = refDate.month,
+                fromDay = refDate.day,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val sankalpProfile: StateFlow<SankalpProfile> = guestStore.sankalpProfileFlow
+
+    val dailySankalp: StateFlow<DailySankalpResult> =
+        combine(
+            _selectedDate,
+            selectedDatePanchang,
+            sankalpProfile,
+            selectedLanguage
+        ) { date, panchangInfo, profile, lang ->
+            SankalpAndJapamalaEngine.buildDailySankalp(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                panchang = panchangInfo,
+                profile = profile,
+                language = lang
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            SankalpAndJapamalaEngine.buildDailySankalp(
+                year = today.year,
+                monthOneBased = today.month,
+                day = today.day,
+                panchang = selectedDatePanchang.value,
+                profile = guestStore.sankalpProfileFlow.value,
+                language = IndianLanguageRegistry.byCode(guestStore.getLanguageCode())
+            )
+        )
+
+    val japamalaState: StateFlow<JapamalaState> = guestStore.japamalaStateFlow
+
+    val grahanLiveStatuses: StateFlow<List<GrahanLiveStatus>> =
+        _currentMinuteTick
+            .map { GrahanGocharEngine.evaluateLiveGrahanStatuses(System.currentTimeMillis()) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                GrahanGocharEngine.evaluateLiveGrahanStatuses(System.currentTimeMillis())
+            )
+
+    val planetaryTransits: StateFlow<List<PlanetaryTransitEvent>> =
+        _selectedDate
+            .map { date -> GrahanGocharEngine.evaluatePlanetaryTransits(date.toIso()) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                GrahanGocharEngine.evaluatePlanetaryTransits(today.toIso())
+            )
+
+    private val _panjikaComparisonMode = MutableStateFlow(PanjikaComparisonMode.ODIA_EDITIONS)
+    val panjikaComparisonMode: StateFlow<PanjikaComparisonMode> = _panjikaComparisonMode.asStateFlow()
+
+    val panjikaComparisonReport: StateFlow<PanjikaComparisonReport> =
+        combine(_selectedDate, _panjikaComparisonMode, selectedLanguage) { date, mode, lang ->
+            PanjikaComparisonEngine.compareForDate(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                mode = mode,
+                displayLanguage = lang
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            PanjikaComparisonEngine.compareForDate(
+                year = today.year,
+                monthOneBased = today.month,
+                day = today.day,
+                mode = PanjikaComparisonMode.ODIA_EDITIONS,
+                displayLanguage = IndianLanguageRegistry.byCode(guestStore.getLanguageCode())
+            )
+        )
+
+    // --- Namakaran, Live Temple Niti, Vastu Disha Shool, Numerology, Prasad Recipes & Long Weekends ---
+    private val _favoriteBabyNameIds = MutableStateFlow(guestStore.getFavoriteBabyNameIds())
+    val favoriteBabyNameIds: StateFlow<Set<String>> = _favoriteBabyNameIds.asStateFlow()
+
+    private val _checkedRecipeIngredientIds = MutableStateFlow(guestStore.getCheckedRecipeIngredientIds())
+    val checkedRecipeIngredientIds: StateFlow<Set<String>> = _checkedRecipeIngredientIds.asStateFlow()
+
+    private val _numerologyDob = MutableStateFlow(guestStore.getNumerologyDob())
+    val numerologyDob: StateFlow<Triple<Int, Int, Int>> = _numerologyDob.asStateFlow()
+
+    val liveTempleStatuses: StateFlow<List<LiveTempleNitiStatus>> =
+        _currentMinuteTick
+            .map { TempleNitiScheduleEngine.computeLiveStatuses() }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                TempleNitiScheduleEngine.computeLiveStatuses()
+            )
+
+    val todayDishaShool: StateFlow<DailyDishaShoolInfo> =
+        _selectedDate
+            .map { date -> VastuDishaShoolEngine.computeDishaShoolForDate(date.year, date.month, date.day) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                VastuDishaShoolEngine.computeDishaShoolForDate(today.year, today.month, today.day)
+            )
+
+    val longWeekendOpportunities: StateFlow<List<LongWeekendOpportunity>> =
+        combine(_displayedYear, _selectedState, _selectedLanguageCode) { year, state, langCode ->
+            LongWeekendPlannerEngine.findLongWeekends(year, state, langCode)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            LongWeekendPlannerEngine.findLongWeekends(
+                year = today.year,
+                state = IndianState.fromCode(guestStore.getStateCode()),
+                languageCode = guestStore.getLanguageCode()
+            )
+        )
+
+    // --- Daily / Weekly / Monthly / Yearly Vedic Horoscope (Rashifal) with Auto-Updates ---
+    private val horoscopeAutoStore = HoroscopeAutoStore(appContext)
+    private val horoscopeSyncService = HoroscopeLiveSyncService()
+
+    val horoscopeAutoState: StateFlow<HoroscopeAutoState> = horoscopeAutoStore.stateFlow
+
+    private val _selectedHoroscopePeriod = MutableStateFlow(HoroscopePeriod.DAILY)
+    val selectedHoroscopePeriod: StateFlow<HoroscopePeriod> = _selectedHoroscopePeriod.asStateFlow()
+
+    val horoscopeReport: StateFlow<VedicHoroscopeReport> =
+        combine(
+            _selectedDate,
+            _userRashiIndex,
+            _selectedHoroscopePeriod,
+            selectedLanguage,
+            _selectedState
+        ) { date, rashiIdx, period, lang, state ->
+            VedicHoroscopeEngine.computeHoroscope(
+                rashi = VedicRashi.byIndex(rashiIdx),
+                period = period,
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                language = lang,
+                state = state
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            VedicHoroscopeEngine.computeHoroscope(
+                rashi = VedicRashi.byIndex(guestStore.getUserRashiIndex()),
+                period = HoroscopePeriod.DAILY,
+                year = today.year,
+                monthOneBased = today.month,
+                day = today.day,
+                language = IndianLanguageRegistry.byCode(guestStore.getLanguageCode()),
+                state = IndianState.fromCode(guestStore.getStateCode())
+            )
+        )
+
+    private var aiPanchangJob: Job? = null
+    private var startupAutoSyncJob: Job? = null
+    private var lastAiPanchangKey: String? = null
+    private var lastObservedSystemDateIso: String = today.toIso()
+    private var hasSyncedInitialSettings = false
+
+    init {
+        FestivalNotificationHelper.createNotificationChannel(appContext)
+        val autoSyncCfg = appAutoSyncStore.currentState()
+        FestivalAlertScheduler.syncPeriodicSchedule(
+            appContext,
+            _notificationsEnabled.value && autoSyncCfg.autoSyncEnabled
+        )
+        DailyPanchangNotificationScheduler.syncDailySchedule(
+            context = appContext,
+            enabled = _dailyPanchangNotificationsEnabled.value,
+            targetHourOfDay = _dailyPanchangNotificationHour.value
+        )
+        OdiaCalendarSyncScheduler.syncSchedule(
+            appContext,
+            odiaStore.currentState().autoUpdateEnabled && autoSyncCfg.autoUpdateEnabled
+        )
+        AppDailyAutoSyncScheduler.syncDailySchedule(appContext, autoSyncCfg.autoUpdateEnabled)
+
+        if (currentUserId != null && repository != null) {
+            migrateGuestEventsIfAny(repository)
+            viewModelScope.launch {
+                eventsState.collect { state ->
+                    if (state is FirestoreUiState.Success) {
+                        guestStore.cacheSyncedEventsForReminders(state.data)
+                        _lastCloudSyncEpochMs.value = System.currentTimeMillis()
+                    }
+                }
+            }
+            viewModelScope.launch {
+                settingsState.collect { state ->
+                    if (state is FirestoreUiState.Success && !hasSyncedInitialSettings) {
+                        hasSyncedInitialSettings = true
+                        val cloudSettings = state.data
+                        if (cloudSettings != null) {
+                            _selectedLanguageCode.value = cloudSettings.preferredLanguageCode
+                            _selectedState.value = IndianState.fromCode(cloudSettings.selectedStateCode)
+                            _useNativeNumerals.value = cloudSettings.useNativeNumerals
+                            guestStore.saveSettings(
+                                cloudSettings.preferredLanguageCode,
+                                cloudSettings.selectedStateCode,
+                                cloudSettings.useNativeNumerals
+                            )
+                            FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
+                        } else {
+                            // Seed cloud settings from the guest preferences on first sign-in
+                            persistSettings()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun migrateGuestEventsIfAny(repo: CalendarRepository) {
+        val pending = guestStore.getGuestEvents()
+        if (pending.isEmpty()) return
+        viewModelScope.launch {
+            val migratedIds = mutableSetOf<String>()
+            pending.forEach { evt ->
+                val res = repo.addEvent(
+                    title = evt.title,
+                    notes = evt.notes,
+                    dateIso = evt.dateIso,
+                    timeLabel = evt.timeLabel,
+                    category = evt.parsedCategory(),
+                    stateCode = evt.stateCode,
+                    languageCode = evt.languageCode,
+                    reminderEnabled = evt.reminderEnabled,
+                    reminderLeadDays = evt.reminderLeadDays.coerceIn(0, 14)
+                )
+                if (res.isSuccess) {
+                    migratedIds.add(evt.id)
+                }
+            }
+            if (migratedIds.isNotEmpty()) {
+                guestStore.removeEventsByIds(migratedIds)
+                _actionMessage.value = "Synced ${migratedIds.size} local event(s) to Google Cloud"
+            }
+        }
+    }
+
+    fun selectDate(date: CalendarDate) {
+        _selectedDate.value = date
+        _displayedYear.value = date.year
+        _displayedMonth.value = date.month
+    }
+
+    fun selectDateIso(dateIso: String) {
+        val parts = dateIso.split("-")
+        if (parts.size != 3) return
+        val y = parts[0].toIntOrNull() ?: return
+        val m = parts[1].toIntOrNull() ?: return
+        val d = parts[2].toIntOrNull() ?: return
+        if (m in 1..12 && d in 1..31) {
+            selectDate(CalendarDate(y.coerceIn(2025, 2027), m, d))
+        }
+    }
+
+    fun jumpToToday() {
+        val now = CalendarDate.today()
+        _selectedDate.value = now
+        _displayedYear.value = now.year
+        _displayedMonth.value = now.month
+    }
+
+    fun previousMonth() {
+        val m = _displayedMonth.value
+        val y = _displayedYear.value
+        if (m == 1) {
+            _displayedMonth.value = 12
+            _displayedYear.value = (y - 1).coerceAtLeast(2025)
+        } else {
+            _displayedMonth.value = m - 1
+        }
+    }
+
+    fun nextMonth() {
+        val m = _displayedMonth.value
+        val y = _displayedYear.value
+        if (m == 12) {
+            _displayedMonth.value = 1
+            _displayedYear.value = (y + 1).coerceAtMost(2027)
+        } else {
+            _displayedMonth.value = m + 1
+        }
+    }
+
+    fun setDisplayedYear(year: Int) {
+        _displayedYear.value = year.coerceIn(2025, 2027)
+    }
+
+    fun completeLaunchLanguageSelection(languageCode: String, useNativeNumerals: Boolean = _useNativeNumerals.value) {
+        _selectedLanguageCode.value = languageCode
+        _useNativeNumerals.value = useNativeNumerals
+        guestStore.markLanguageSelected(languageCode)
+        _hasSelectedLanguage.value = true
+        persistSettings()
+        if (appAutoSyncStore.currentState().autoUpdateEnabled) {
+            syncDailyPanjikaNow(force = false)
+        }
+    }
+
+    fun selectLanguage(languageCode: String) {
+        _selectedLanguageCode.value = languageCode
+        guestStore.markLanguageSelected(languageCode)
+        _hasSelectedLanguage.value = true
+        persistSettings()
+        if (appAutoSyncStore.currentState().autoUpdateEnabled) {
+            syncDailyPanjikaNow(force = false)
+        }
+    }
+
+    fun selectPanjikaForLanguage(languageCode: String, almanacIdOrName: String) {
+        val code = languageCode.lowercase()
+        val lang = IndianLanguageRegistry.byCode(code)
+        val resolved = RegionalPanjikaCatalog.resolveAlmanac(lang.code, almanacIdOrName)
+        guestStore.saveSelectedPanjika(lang.code, resolved.id)
+        _selectedPanjikasByLanguage.value = guestStore.getAllSelectedPanjikas()
+
+        if (lang.code == "or") {
+            val odiaMatch = OdiaPanjikaEdition.entries.firstOrNull {
+                it.id.equals(resolved.id, ignoreCase = true) ||
+                    it.englishName.equals(resolved.name, ignoreCase = true)
+            }
+            if (odiaMatch != null) {
+                odiaStore.setSelectedEdition(odiaMatch)
+                if (_odiaEditionFilter.value != null) {
+                    _odiaEditionFilter.value = odiaMatch
+                }
+            }
+        }
+
+        val languageChanged = !_selectedLanguageCode.value.equals(lang.code, ignoreCase = true)
+        if (languageChanged) {
+            _selectedLanguageCode.value = lang.code
+            guestStore.markLanguageSelected(lang.code)
+            _hasSelectedLanguage.value = true
+            persistSettings()
+        } else {
+            PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+        }
+
+        _actionMessage.value = "${lang.nativeName} · ${resolved.nativeName}"
+        if (appAutoSyncStore.currentState().autoUpdateEnabled) {
+            syncDailyPanjikaNow(force = languageChanged)
+        }
+    }
+
+    fun selectState(state: IndianState) {
+        _selectedState.value = state
+        // Manual region pick resets custom GPS coordinates so Panchang reflects the chosen state's coordinates
+        guestStore.clearLocationAnchor()
+        _locationAnchor.value = ActiveLocationAnchor(
+            latitude = state.centerLat,
+            longitude = state.centerLon,
+            locality = null,
+            isGpsLocation = false
+        )
+        persistSettings()
+        FestivalAlertScheduler.syncPeriodicSchedule(
+            appContext,
+            _notificationsEnabled.value && appAutoSyncStore.currentState().autoSyncEnabled
+        )
+        if (appAutoSyncStore.currentState().autoUpdateEnabled) {
+            syncDailyPanjikaNow(force = false)
+        }
+    }
+
+    fun updateNotificationSettings(
+        enabled: Boolean = _notificationsEnabled.value,
+        leadDays: Int = _notificationLeadDays.value,
+        regionalOnly: Boolean = _regionalOnlyAlerts.value
+    ) {
+        _notificationsEnabled.value = enabled
+        _notificationLeadDays.value = leadDays.coerceIn(0, 14)
+        _regionalOnlyAlerts.value = regionalOnly
+        guestStore.saveNotificationPreferences(
+            enabled = _notificationsEnabled.value,
+            leadDays = _notificationLeadDays.value,
+            regionalOnly = _regionalOnlyAlerts.value
+        )
+        FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
+    }
+
+    fun triggerImmediateFestivalAlertCheck() {
+        val workId = FestivalAlertScheduler.triggerImmediateCheck(appContext)
+        viewModelScope.launch {
+            _isCheckingAlerts.value = true
+            try {
+                FestivalAlertScheduler.observeImmediateWorkInfo(appContext, workId).collect { info ->
+                    val summary = FestivalAlertScheduler.workSummaryFrom(info)
+                    if (summary != null) {
+                        _actionMessage.value = summary
+                        _isCheckingAlerts.value = false
+                        return@collect
+                    }
+                }
+            } finally {
+                _isCheckingAlerts.value = false
+            }
+        }
+    }
+
+    fun updateDailyPanchangNotificationSettings(
+        enabled: Boolean = _dailyPanchangNotificationsEnabled.value,
+        hourOfDay: Int = _dailyPanchangNotificationHour.value
+    ) {
+        val safeHour = hourOfDay.coerceIn(4, 21)
+        _dailyPanchangNotificationsEnabled.value = enabled
+        _dailyPanchangNotificationHour.value = safeHour
+        guestStore.saveDailyPanchangNotificationPreferences(
+            enabled = enabled,
+            hourOfDay = safeHour
+        )
+        DailyPanchangNotificationScheduler.syncDailySchedule(
+            context = appContext,
+            enabled = enabled,
+            targetHourOfDay = safeHour
+        )
+    }
+
+    fun triggerImmediateDailyPanchangNotification() {
+        val workId = DailyPanchangNotificationScheduler.triggerImmediatePanchangNotification(appContext)
+        viewModelScope.launch {
+            _isSendingDailyPanchangNotification.value = true
+            try {
+                DailyPanchangNotificationScheduler.observeImmediateWorkInfo(appContext, workId).collect { info ->
+                    val summary = DailyPanchangNotificationScheduler.workSummaryFrom(info)
+                    if (summary != null) {
+                        _actionMessage.value = summary
+                        _isSendingDailyPanchangNotification.value = false
+                        return@collect
+                    }
+                }
+            } finally {
+                _isSendingDailyPanchangNotification.value = false
+            }
+        }
+    }
+
+    fun toggleNativeNumerals(enabled: Boolean) {
+        _useNativeNumerals.value = enabled
+        persistSettings()
+    }
+
+    fun toggleUltraHd4kMode(enabled: Boolean) {
+        _ultraHd4kEnabled.value = enabled
+        guestStore.setUltraHd4kEnabled(enabled)
+        _actionMessage.value = if (enabled) {
+            "4K Ultra-HD mode enabled across full app"
+        } else {
+            "Standard HD mode enabled"
+        }
+    }
+
+    fun selectMuhuratCeremony(ceremony: MuhuratCeremony) {
+        _selectedMuhuratCeremony.value = ceremony
+    }
+
+    fun updateUserKundaliProfile(rashiIndex: Int, nakshatraIndex: Int) {
+        val safeRashi = rashiIndex.coerceIn(0, 11)
+        val safeNak = nakshatraIndex.coerceIn(0, 26)
+        _userRashiIndex.value = safeRashi
+        _userNakshatraIndex.value = safeNak
+        guestStore.saveUserKundaliProfile(safeRashi, safeNak)
+    }
+
+    fun toggleSamagriItemChecked(itemId: String) {
+        _checkedSamagriIds.value = guestStore.toggleSamagriChecked(itemId)
+    }
+
+    fun exportMonthly4kWallCalendar(format: WallCalendarExportFormat) {
+        viewModelScope.launch {
+            val allEvents = (eventsState.value as? FirestoreUiState.Success)?.data.orEmpty()
+            val result = WallCalendar4kExporter.exportAndShareWallCalendar(
+                context = appContext,
+                format = format,
+                year = _displayedYear.value,
+                monthOneBased = _displayedMonth.value,
+                language = selectedLanguage.value,
+                useNativeNumerals = _useNativeNumerals.value,
+                state = _selectedState.value,
+                almanacName = "${activeRegionalAlmanac.value.nativeName} · ${activeRegionalPanjikaProfile.value.nativeCalendarTitle}",
+                holidays = monthHolidays.value,
+                personalEvents = allEvents
+            )
+            _actionMessage.value = result.fold(
+                onSuccess = { it },
+                onFailure = { it.localizedMessage ?: "Failed to export 4K wall calendar." }
+            )
+        }
+    }
+
+    fun exportOdiaWallSheet(
+        edition: OdiaPanjikaEdition,
+        year: Int,
+        monthOneBased: Int,
+        scope: OdiaWallExportScope,
+        customHeaderTitle: String = ""
+    ) {
+        viewModelScope.launch {
+            _actionMessage.value = "Preparing ${scope.title}…"
+            val result = withContext(Dispatchers.IO) {
+                OdiaWallSheetExporter.exportAndShare(
+                    context = appContext,
+                    edition = edition,
+                    year = year,
+                    monthOneBased = monthOneBased,
+                    scope = scope,
+                    customHeaderTitle = customHeaderTitle
+                )
+            }
+            _actionMessage.value = result.fold(
+                onSuccess = { it },
+                onFailure = { it.localizedMessage ?: "Could not export Odia wall-sheet." }
+            )
+        }
+    }
+
+    fun addLunarAnniversary(
+        title: String,
+        personName: String,
+        type: LunarAnniversaryType,
+        masaIndex: Int,
+        isShukla: Boolean,
+        tithiNumber: Int,
+        notes: String = "",
+        reminderLeadDays: Int = 2,
+        autoCreateReminderEvent: Boolean = true
+    ) {
+        val saved = guestStore.addLunarAnniversary(
+            title = title,
+            personName = personName,
+            type = type,
+            masaIndex = masaIndex,
+            isShukla = isShukla,
+            tithiNumber = tithiNumber,
+            notes = notes,
+            reminderLeadDays = reminderLeadDays
+        )
+        val ref = CalendarDate.today()
+        val resolved = LunarAnniversaryEngine.resolveUpcoming(
+            record = saved,
+            fromYear = ref.year,
+            fromMonth = ref.month,
+            fromDay = ref.day,
+            language = selectedLanguage.value,
+            state = _selectedState.value,
+            latitude = _locationAnchor.value.latitude,
+            longitude = _locationAnchor.value.longitude
+        )
+        if (autoCreateReminderEvent) {
+            syncLunarAnniversaryToReminder(resolved)
+        } else {
+            _actionMessage.value = "${saved.title} saved — next observance on ${resolved.nextDateIso}"
+        }
+    }
+
+    fun deleteLunarAnniversary(id: String) {
+        guestStore.deleteLunarAnniversary(id)
+        _actionMessage.value = "Lunar anniversary removed."
+    }
+
+    fun syncLunarAnniversaryToReminder(resolved: ResolvedLunarAnniversary) {
+        val label = buildString {
+            append(resolved.record.title)
+            if (resolved.record.personName.isNotBlank()) {
+                append(" · ")
+                append(resolved.record.personName)
+            }
+        }
+        val notes = buildString {
+            append("${resolved.record.type.label} (${resolved.masaLabel} · ${resolved.pakshaLabel} ${resolved.tithiLabel})")
+            if (resolved.record.notes.isNotBlank()) {
+                append("\n")
+                append(resolved.record.notes)
+            }
+        }
+        addOrUpdateEvent(
+            existingEventId = null,
+            title = label.take(120),
+            notes = notes.take(900),
+            dateIso = resolved.nextDateIso,
+            timeLabel = "Sunrise Tithi",
+            category = EventCategory.FAMILY,
+            reminderEnabled = true,
+            reminderLeadDays = resolved.record.reminderLeadDays
+        )
+    }
+
+    fun updateSankalpProfile(devoteeName: String, gotra: String, ishtaDevata: String) {
+        guestStore.saveSankalpProfile(devoteeName, gotra, ishtaDevata)
+        _actionMessage.value = "Daily Sankalp profile updated."
+    }
+
+    fun incrementJapamalaBead() {
+        val completedMala = guestStore.incrementJapamalaBead(CalendarDate.today().toIso())
+        if (completedMala) {
+            _actionMessage.value = "108 beads complete! 1 full Mala added to today's count."
+        }
+    }
+
+    fun resetJapamalaBeads() {
+        guestStore.resetJapamalaBeads(CalendarDate.today().toIso())
+    }
+
+    fun selectJapamalaMantra(mantraId: String) {
+        guestStore.selectJapamalaMantra(mantraId)
+    }
+
+    fun setPanjikaComparisonMode(mode: PanjikaComparisonMode) {
+        _panjikaComparisonMode.value = mode
+    }
+
+    fun setHolidaySignificanceFilter(significance: CulturalSignificance?) {
+        _holidaySignificanceFilter.value = significance
+    }
+
+    fun setHolidaySearchQuery(query: String) {
+        _holidaySearchQuery.value = query
+    }
+
+    fun detectLocationAndSetState(autoSuggestLanguage: Boolean = false) {
+        viewModelScope.launch {
+            _locationUiState.value = LocationUiState.Detecting
+            when (val result = locationDetector.detectUserState()) {
+                is LocationDetectionResult.DetectedInIndia -> {
+                    _selectedState.value = result.state
+                    if (autoSuggestLanguage) {
+                        _selectedLanguageCode.value = result.state.primaryLanguageCode
+                    }
+                    guestStore.saveLocationAnchor(
+                        latitude = result.latitude,
+                        longitude = result.longitude,
+                        locality = result.locality
+                    )
+                    _locationAnchor.value = ActiveLocationAnchor(
+                        latitude = result.latitude,
+                        longitude = result.longitude,
+                        locality = result.locality,
+                        isGpsLocation = true
+                    )
+                    persistSettings()
+                    FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
+                    val place = result.locality?.let { "$it, ${result.state.displayName}" }
+                        ?: result.state.displayName
+                    _locationUiState.value = LocationUiState.Detected(
+                        state = result.state,
+                        detail = "Detected $place (%.2f°N, %.2f°E)".format(result.latitude, result.longitude)
+                    )
+                    if (_hasSelectedLanguage.value) {
+                        fetchTodayAiPanchang(force = false)
+                    }
+                }
+
+                is LocationDetectionResult.OutsideIndia -> {
+                    val where = listOfNotNull(result.locality, result.countryName)
+                        .joinToString(", ")
+                        .ifBlank { "%.2f, %.2f".format(result.latitude, result.longitude) }
+                    guestStore.saveLocationAnchor(
+                        latitude = result.latitude,
+                        longitude = result.longitude,
+                        locality = result.locality ?: result.countryName
+                    )
+                    PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+                    _locationAnchor.value = ActiveLocationAnchor(
+                        latitude = result.latitude,
+                        longitude = result.longitude,
+                        locality = result.locality ?: result.countryName,
+                        isGpsLocation = true
+                    )
+                    _locationUiState.value = LocationUiState.Notice(
+                        "GPS detected outside India ($where). Panchang adjusted to coordinates; showing ${_selectedState.value.displayName} holidays."
+                    )
+                    if (_hasSelectedLanguage.value) {
+                        fetchTodayAiPanchang(force = false)
+                    }
+                }
+
+                is LocationDetectionResult.Unavailable -> {
+                    _locationUiState.value = LocationUiState.Notice(result.reason)
+                }
+            }
+        }
+    }
+
+    fun addOrUpdateEvent(
+        existingEventId: String?,
+        title: String,
+        notes: String?,
+        dateIso: String,
+        timeLabel: String?,
+        category: EventCategory,
+        reminderEnabled: Boolean = false,
+        reminderLeadDays: Int = 0
+    ) {
+        val safeLeadDays = reminderLeadDays.coerceIn(0, 14)
+        viewModelScope.launch {
+            if (currentUserId != null && repository != null) {
+                val result = if (existingEventId.isNullOrBlank()) {
+                    repository.addEvent(
+                        title = title,
+                        notes = notes,
+                        dateIso = dateIso,
+                        timeLabel = timeLabel,
+                        category = category,
+                        stateCode = _selectedState.value.code,
+                        languageCode = _selectedLanguageCode.value,
+                        reminderEnabled = reminderEnabled,
+                        reminderLeadDays = safeLeadDays
+                    )
+                } else {
+                    repository.updateEvent(
+                        eventId = existingEventId,
+                        title = title,
+                        notes = notes,
+                        dateIso = dateIso,
+                        timeLabel = timeLabel,
+                        category = category,
+                        stateCode = _selectedState.value.code,
+                        languageCode = _selectedLanguageCode.value,
+                        reminderEnabled = reminderEnabled,
+                        reminderLeadDays = safeLeadDays
+                    )
+                }
+                _actionMessage.value = result.fold(
+                    onSuccess = {
+                        if (reminderEnabled && _notificationsEnabled.value) {
+                            FestivalAlertScheduler.triggerImmediateCheck(appContext)
+                        }
+                        if (existingEventId == null) "Event saved to Firestore cloud" else "Event updated in cloud"
+                    },
+                    onFailure = { it.localizedMessage ?: "Failed to save event" }
+                )
+            } else {
+                try {
+                    if (existingEventId.isNullOrBlank()) {
+                        guestStore.addEvent(
+                            title = title,
+                            notes = notes,
+                            dateIso = dateIso,
+                            timeLabel = timeLabel,
+                            category = category,
+                            stateCode = _selectedState.value.code,
+                            languageCode = _selectedLanguageCode.value,
+                            reminderEnabled = reminderEnabled,
+                            reminderLeadDays = safeLeadDays
+                        )
+                        _actionMessage.value = "Event saved locally"
+                    } else {
+                        guestStore.updateEvent(
+                            eventId = existingEventId,
+                            title = title,
+                            notes = notes,
+                            dateIso = dateIso,
+                            timeLabel = timeLabel,
+                            category = category,
+                            stateCode = _selectedState.value.code,
+                            languageCode = _selectedLanguageCode.value,
+                            reminderEnabled = reminderEnabled,
+                            reminderLeadDays = safeLeadDays
+                        )
+                        _actionMessage.value = "Event updated locally"
+                    }
+                    if (reminderEnabled && _notificationsEnabled.value) {
+                        FestivalAlertScheduler.triggerImmediateCheck(appContext)
+                    }
+                } catch (e: Exception) {
+                    _actionMessage.value = e.localizedMessage ?: "Failed to save event"
+                }
+            }
+        }
+    }
+
+    fun syncCloudEventsAndRemindersNow() {
+        val uid = currentUserId
+        val repo = repository
+        if (uid == null || repo == null) {
+            triggerImmediateFestivalAlertCheck()
+            return
+        }
+        if (_isSyncingCloud.value) return
+        viewModelScope.launch {
+            _isSyncingCloud.value = true
+            try {
+                migrateGuestEventsIfAny(repo)
+                val result = repo.fetchEventsOnce(uid)
+                result.fold(
+                    onSuccess = { cloudEvents ->
+                        guestStore.cacheSyncedEventsForReminders(cloudEvents)
+                        _lastCloudSyncEpochMs.value = System.currentTimeMillis()
+                        val reminderCount = cloudEvents.count { it.reminderEnabled }
+                        FestivalAlertScheduler.triggerImmediateCheck(appContext)
+                        _actionMessage.value =
+                            "Synced ${cloudEvents.size} cloud event(s) ($reminderCount with reminders)"
+                    },
+                    onFailure = { err ->
+                        _actionMessage.value = err.localizedMessage ?: "Cloud sync unavailable offline."
+                    }
+                )
+            } finally {
+                _isSyncingCloud.value = false
+            }
+        }
+    }
+
+    fun deleteEvent(eventId: String) {
+        viewModelScope.launch {
+            if (currentUserId != null && repository != null) {
+                val result = repository.deleteEvent(eventId)
+                _actionMessage.value = result.fold(
+                    onSuccess = { "Event deleted" },
+                    onFailure = { it.localizedMessage ?: "Failed to delete event" }
+                )
+            } else {
+                guestStore.deleteEvent(eventId)
+                _actionMessage.value = "Event deleted"
+            }
+        }
+    }
+
+    fun clearActionMessage() {
+        _actionMessage.value = null
+    }
+
+    fun selectOdiaEdition(edition: OdiaPanjikaEdition) {
+        odiaStore.setSelectedEdition(edition)
+        guestStore.saveSelectedPanjika("or", edition.id)
+        _selectedPanjikasByLanguage.value = guestStore.getAllSelectedPanjikas()
+        if (_odiaEditionFilter.value != null) {
+            _odiaEditionFilter.value = edition
+        }
+    }
+
+    fun setOdiaEditionFilter(edition: OdiaPanjikaEdition?) {
+        _odiaEditionFilter.value = edition
+        if (edition != null) {
+            odiaStore.setSelectedEdition(edition)
+            guestStore.saveSelectedPanjika("or", edition.id)
+            _selectedPanjikasByLanguage.value = guestStore.getAllSelectedPanjikas()
+        }
+    }
+
+    fun setOdiaCategoryFilter(category: OdiaFestivalCategory?) {
+        _odiaCategoryFilter.value = category
+    }
+
+    fun setOdiaSearchQuery(query: String) {
+        _odiaSearchQuery.value = query
+    }
+
+    fun toggleOdiaAutoUpdate(enabled: Boolean) {
+        odiaStore.setAutoUpdateEnabled(enabled)
+        OdiaCalendarSyncScheduler.syncSchedule(appContext, enabled)
+        if (enabled && odiaStore.isSyncStale()) {
+            syncOdiaCalendarsNow(force = false)
+        }
+    }
+
+    fun syncOdiaCalendarsIfNeeded() {
+        val current = odiaStore.currentState()
+        if (current.autoUpdateEnabled && !current.isSyncing && odiaStore.isSyncStale()) {
+            syncOdiaCalendarsNow(force = false)
+        }
+    }
+
+    fun syncOdiaCalendarsNow(force: Boolean = true) {
+        val current = odiaStore.currentState()
+        if (current.isSyncing) return
+        if (!force && (!current.autoUpdateEnabled || !odiaStore.isSyncStale())) return
+
+        viewModelScope.launch {
+            odiaStore.setSyncing(true)
+            val result = odiaSyncService.fetchLiveOdiaUpdates(
+                year = _displayedYear.value,
+                monthOneBased = _displayedMonth.value,
+                activeEdition = odiaStore.currentState().selectedEdition
+            )
+            result.fold(
+                onSuccess = { (summary, notes) ->
+                    val statusMsg = "Auto-updated (${odiaStore.currentState().selectedEdition.odiaName}): $summary"
+                    odiaStore.saveLiveSyncResult(
+                        notes = notes,
+                        syncedEpochMs = System.currentTimeMillis(),
+                        statusMessage = statusMsg
+                    )
+                    if (force) {
+                        _actionMessage.value = "Odia calendars updated (${notes.size} live highlights)"
+                    }
+                },
+                onFailure = { err ->
+                    val errMsg = err.localizedMessage ?: "Live sync unavailable; built-in Odia Panjika active."
+                    odiaStore.recordSyncFailure(errMsg)
+                    if (force) {
+                        _actionMessage.value = errMsg
+                    }
+                }
+            )
+        }
+    }
+
+    fun searchOdiaPanjikaDetailsLive() {
+        val current = odiaStore.currentState()
+        if (current.isWebSearching) return
+        viewModelScope.launch {
+            odiaStore.setWebSearching(true)
+            val lang = selectedLanguage.value
+            val result = odiaSyncService.searchLiveOdiaPanjikaDetails(
+                year = _displayedYear.value,
+                monthOneBased = _displayedMonth.value,
+                activeEdition = current.selectedEdition,
+                responseLanguageName = "${lang.englishName} (${lang.nativeName})"
+            )
+            result.fold(
+                onSuccess = { (report, sources) ->
+                    odiaStore.saveWebSearchResult(report, sources)
+                },
+                onFailure = { err ->
+                    odiaStore.recordWebSearchError(
+                        err.localizedMessage ?: "Live Google Search unavailable."
+                    )
+                }
+            )
+        }
+    }
+
+    // --- Full-App Daily Auto-Update, Auto-Refresh & Auto-Sync Actions ---
+
+    /**
+     * Called on app start, ON_RESUME lifecycle events, and periodic foreground ticks:
+     * - Rolls calendar selection & Panchang forward when midnight passes (auto-refresh)
+     * - Triggers daily Panjika & Odia updates automatically when stale (auto-update)
+     * - Keeps festival alerts & cloud settings synchronized (auto-sync)
+     */
+    fun onAppForegroundOrDateTick() {
+        val autoState = appAutoSyncStore.currentState()
+        val nowDate = CalendarDate.today()
+        val nowIso = nowDate.toIso()
+        _currentMinuteTick.value = Calendar.getInstance().let {
+            it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE)
+        }
+        guestStore.rolloverJapamalaDateIfNeeded(nowIso)
+
+        if (autoState.autoRefreshEnabled) {
+            if (nowIso != lastObservedSystemDateIso) {
+                val wasViewingPreviousToday = _selectedDate.value.toIso() == lastObservedSystemDateIso
+                lastObservedSystemDateIso = nowIso
+                _systemDateTick.value = nowDate
+                if (wasViewingPreviousToday) {
+                    _selectedDate.value = nowDate
+                    _displayedYear.value = nowDate.year
+                    _displayedMonth.value = nowDate.month
+                }
+                PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+            }
+            refreshLocationSilentlyIfPermitted()
+        }
+
+        if (autoState.autoSyncEnabled) {
+            FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
+            DailyPanchangNotificationScheduler.syncDailySchedule(
+                context = appContext,
+                enabled = _dailyPanchangNotificationsEnabled.value,
+                targetHourOfDay = _dailyPanchangNotificationHour.value
+            )
+            if (currentUserId != null && repository != null) {
+                migrateGuestEventsIfAny(repository)
+            }
+        }
+
+        // Serialize background Firebase AI auto-updates with a brief settle window so App Check
+        // and network sockets initialize cleanly without concurrent cold-start stream collisions.
+        if (startupAutoSyncJob?.isActive != true) {
+            startupAutoSyncJob = viewModelScope.launch {
+                delay(1_200L)
+                if (autoState.autoUpdateEnabled) {
+                    val langCode = _selectedLanguageCode.value
+                    if (appAutoSyncStore.isDailySyncStale(nowIso, langCode)) {
+                        syncDailyPanjikaNow(force = false)
+                        delay(1_500L)
+                    }
+                    if (odiaStore.currentState().autoUpdateEnabled && odiaStore.isSyncStale()) {
+                        syncOdiaCalendarsIfNeeded()
+                        delay(1_500L)
+                    }
+                }
+                if (_hasSelectedLanguage.value) {
+                    fetchTodayAiPanchang(force = false)
+                }
+                if (horoscopeAutoStore.currentState().autoUpdateEnabled) {
+                    delay(1_200L)
+                    syncHoroscopeNow(force = false)
+                }
+            }
+        }
+    }
+
+    fun selectHoroscopePeriod(period: HoroscopePeriod) {
+        _selectedHoroscopePeriod.value = period
+    }
+
+    fun selectHoroscopeRashi(rashiIndex: Int) {
+        val safeIdx = rashiIndex.coerceIn(0, 11)
+        _userRashiIndex.value = safeIdx
+        guestStore.saveUserKundaliProfile(safeIdx, _userNakshatraIndex.value)
+        if (horoscopeAutoStore.currentState().autoUpdateEnabled) {
+            syncHoroscopeNow(force = false)
+        }
+    }
+
+    fun toggleHoroscopeAutoUpdate(enabled: Boolean) {
+        horoscopeAutoStore.setAutoUpdateEnabled(enabled)
+        if (enabled) {
+            syncHoroscopeNow(force = false)
+        }
+    }
+
+    fun syncHoroscopeNow(force: Boolean = true) {
+        val current = horoscopeAutoStore.currentState()
+        if (current.isSyncing) return
+        val nowDate = CalendarDate.today()
+        val todayIso = nowDate.toIso()
+        val rashiIdx = _userRashiIndex.value.coerceIn(0, 11)
+        val lang = selectedLanguage.value
+        val state = _selectedState.value
+        if (!force && (!current.autoUpdateEnabled || !horoscopeAutoStore.isSnapshotStale(todayIso, rashiIdx, lang.code))) {
+            return
+        }
+
+        viewModelScope.launch {
+            horoscopeAutoStore.setSyncing(true)
+            val dailyReport = VedicHoroscopeEngine.computeHoroscope(
+                rashi = VedicRashi.byIndex(rashiIdx),
+                period = HoroscopePeriod.DAILY,
+                year = nowDate.year,
+                monthOneBased = nowDate.month,
+                day = nowDate.day,
+                language = lang,
+                state = state
+            )
+            val result = horoscopeSyncService.fetchLiveHoroscopeSnapshot(dailyReport, lang)
+            result.fold(
+                onSuccess = { snapshot ->
+                    val statusMsg = "Auto-updated (${dailyReport.rashi.sanskritName} · ${lang.nativeName} · $todayIso)"
+                    horoscopeAutoStore.saveSnapshot(snapshot, statusMsg)
+                    if (force) {
+                        _actionMessage.value = "Updated ${dailyReport.rashi.sanskritName} Horoscope for $todayIso"
+                    }
+                },
+                onFailure = { err ->
+                    val fallbackMsg = err.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Live sync paused; astronomical Vedic Rashifal active."
+                    horoscopeAutoStore.recordSyncStatus(fallbackMsg)
+                    if (force) {
+                        _actionMessage.value = fallbackMsg
+                    }
+                }
+            )
+        }
+    }
+
+    fun toggleFavoriteBabyName(nameId: String) {
+        _favoriteBabyNameIds.value = guestStore.toggleFavoriteBabyName(nameId)
+    }
+
+    fun toggleRecipeIngredientChecked(ingredientId: String) {
+        _checkedRecipeIngredientIds.value = guestStore.toggleRecipeIngredientChecked(ingredientId)
+    }
+
+    fun updateNumerologyDob(year: Int, month: Int, day: Int) {
+        guestStore.saveNumerologyDob(year, month, day)
+        _numerologyDob.value = Triple(year.coerceIn(1920, 2035), month.coerceIn(1, 12), day.coerceIn(1, 31))
+    }
+
+    fun saveLongWeekendToCalendar(opportunity: LongWeekendOpportunity) {
+        val targetDateIso = opportunity.bridgeLeaveDateIso ?: opportunity.startIso
+        val noteLines = buildString {
+            append("${opportunity.totalDaysOff}-day break (${opportunity.startIso} to ${opportunity.endIso}). ")
+            append(opportunity.bridgeLeaveHint)
+            if (opportunity.festivalsIncluded.isNotEmpty()) {
+                append(" Festivals: ${opportunity.festivalsIncluded.joinToString(", ")}.")
+            }
+        }
+        addOrUpdateEvent(
+            existingEventId = null,
+            title = opportunity.title,
+            notes = noteLines,
+            dateIso = targetDateIso,
+            timeLabel = if (opportunity.leaveDaysNeeded > 0) "Apply 1-Day Leave" else "Long Weekend",
+            category = EventCategory.FESTIVAL,
+            reminderEnabled = true,
+            reminderLeadDays = 5
+        )
+        _actionMessage.value = "Saved \"${opportunity.title}\" to calendar with 5-day reminder!"
+    }
+
+    private fun refreshLocationSilentlyIfPermitted() {
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasFine = ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if ((hasCoarse || hasFine) && !_locationAnchor.value.isGpsLocation) {
+            detectLocationAndSetState(autoSuggestLanguage = false)
+        }
+    }
+
+    fun toggleAppAutoUpdate(enabled: Boolean) {
+        appAutoSyncStore.setAutoUpdateEnabled(enabled)
+        AppDailyAutoSyncScheduler.syncDailySchedule(appContext, enabled)
+        odiaStore.setAutoUpdateEnabled(enabled)
+        OdiaCalendarSyncScheduler.syncSchedule(appContext, enabled)
+        if (enabled) {
+            syncDailyPanjikaNow(force = false)
+            syncOdiaCalendarsIfNeeded()
+        }
+    }
+
+    fun toggleAppAutoRefresh(enabled: Boolean) {
+        appAutoSyncStore.setAutoRefreshEnabled(enabled)
+        if (enabled) {
+            jumpToToday()
+            onAppForegroundOrDateTick()
+        }
+    }
+
+    fun toggleAppAutoSync(enabled: Boolean) {
+        appAutoSyncStore.setAutoSyncEnabled(enabled)
+        FestivalAlertScheduler.syncPeriodicSchedule(appContext, enabled && _notificationsEnabled.value)
+        if (enabled) {
+            persistSettings()
+            if (currentUserId != null && repository != null) {
+                migrateGuestEventsIfAny(repository)
+            }
+        }
+    }
+
+    fun syncDailyPanjikaNow(force: Boolean = true) {
+        val current = appAutoSyncStore.currentState()
+        if (current.isDailySyncing) return
+        val nowDate = CalendarDate.today()
+        val todayIso = nowDate.toIso()
+        val lang = selectedLanguage.value
+        val state = _selectedState.value
+        if (!force && (!current.autoUpdateEnabled || !appAutoSyncStore.isDailySyncStale(todayIso, lang.code))) {
+            return
+        }
+
+        viewModelScope.launch {
+            appAutoSyncStore.setDailySyncing(true)
+            val chosenAlmanac = RegionalPanjikaCatalog.resolveAlmanac(
+                lang.code,
+                _selectedPanjikasByLanguage.value[lang.code.lowercase()]
+            )
+            val result = universalSyncService.fetchDailyPanjikaSnapshot(
+                todayIso = todayIso,
+                year = nowDate.year,
+                monthOneBased = nowDate.month,
+                day = nowDate.day,
+                language = lang,
+                state = state,
+                selectedAlmanac = chosenAlmanac
+            )
+            result.fold(
+                onSuccess = { snapshot ->
+                    appAutoSyncStore.saveDailySnapshot(
+                        snapshot = snapshot,
+                        statusMessage = "Auto-updated (${lang.nativeName} · ${snapshot.dateIso})"
+                    )
+                    if (force) {
+                        _actionMessage.value = "Updated ${lang.nativeName} Panjika & full app"
+                    }
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Local astronomical Panchang active."
+                    appAutoSyncStore.recordDailySyncStatus(msg)
+                    if (force) {
+                        _actionMessage.value = msg
+                    }
+                }
+            )
+        }
+    }
+
+    fun syncAndRefreshFullAppNow() {
+        val autoState = appAutoSyncStore.currentState()
+        if (autoState.autoRefreshEnabled) {
+            jumpToToday()
+            refreshLocationSilentlyIfPermitted()
+        }
+        AppDailyAutoSyncScheduler.syncDailySchedule(appContext, autoState.autoUpdateEnabled)
+        AppDailyAutoSyncScheduler.triggerImmediateSync(appContext)
+        FestivalAlertScheduler.syncPeriodicSchedule(appContext, autoState.autoSyncEnabled && _notificationsEnabled.value)
+        if (autoState.autoSyncEnabled) {
+            persistSettings()
+            if (currentUserId != null && repository != null) {
+                migrateGuestEventsIfAny(repository)
+            }
+        }
+        syncDailyPanjikaNow(force = true)
+        syncOdiaCalendarsNow(force = false)
+        fetchTodayAiPanchang(force = true)
+        syncHoroscopeNow(force = true)
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+    }
+
+    /**
+     * Fetches today's structured Panchang (Tithi, Nakshatra, Yoga, Karana, Paksha, Masa,
+     * timings, and insight) via Firebase AI Logic for the current system date.
+     */
+    fun fetchTodayAiPanchang(force: Boolean = false) {
+        val todayDate = CalendarDate.today()
+        val todayIso = todayDate.toIso()
+        val lang = IndianLanguageRegistry.byCode(_selectedLanguageCode.value)
+        val state = _selectedState.value
+        val anchor = _locationAnchor.value
+        val locationLabel = if (anchor.isGpsLocation && !anchor.locality.isNullOrBlank()) {
+            "${anchor.locality}, ${state.displayName}"
+        } else {
+            state.displayName
+        }
+        val chosenAlmanac = RegionalPanjikaCatalog.resolveAlmanac(
+            lang.code,
+            _selectedPanjikasByLanguage.value[lang.code.lowercase()]
+        )
+        val requestKey = "${todayIso}_${lang.code}_${locationLabel}_${chosenAlmanac.id}"
+
+        if (!force) {
+            if (_aiDailyPanchangState.value is AiDailyPanchangUiState.Loading) return
+            if (lastAiPanchangKey == requestKey && _aiDailyPanchangState.value is AiDailyPanchangUiState.Success) {
+                return
+            }
+        }
+
+        aiPanchangJob?.cancel()
+        aiPanchangJob = viewModelScope.launch {
+            _aiDailyPanchangState.value = AiDailyPanchangUiState.Loading
+            try {
+                val details = bharatAiService.fetchDailyPanchangDetails(
+                    dateIso = todayIso,
+                    language = lang,
+                    state = state,
+                    locationLabel = locationLabel,
+                    almanacName = "${chosenAlmanac.name} (${chosenAlmanac.nativeName})"
+                )
+                lastAiPanchangKey = requestKey
+                _aiDailyPanchangState.value = AiDailyPanchangUiState.Success(details)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to fetch today's AI Panchang", e)
+                val msg = e.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Unable to fetch today's AI Panchang details."
+                _aiDailyPanchangState.value = AiDailyPanchangUiState.Error(msg)
+            }
+        }
+    }
+
+    fun searchActiveLanguagePanjikaLive() {
+        val current = appAutoSyncStore.currentState()
+        if (current.isLiveSearching) return
+        viewModelScope.launch {
+            appAutoSyncStore.setLiveSearching(true)
+            val date = _selectedDate.value
+            val lang = selectedLanguage.value
+            val state = _selectedState.value
+            val chosenAlmanac = RegionalPanjikaCatalog.resolveAlmanac(
+                lang.code,
+                _selectedPanjikasByLanguage.value[lang.code.lowercase()]
+            )
+            val result = universalSyncService.searchLiveRegionalPanjikaDetails(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                language = lang,
+                state = state,
+                selectedAlmanac = chosenAlmanac
+            )
+            result.fold(
+                onSuccess = { (report, sources) ->
+                    appAutoSyncStore.saveLiveSearchResult(report, sources)
+                },
+                onFailure = { err ->
+                    appAutoSyncStore.recordLiveSearchError(
+                        err.localizedMessage ?: "Live Panjika search unavailable."
+                    )
+                }
+            )
+        }
+    }
+
+    private fun persistSettings() {
+        guestStore.saveSettings(
+            languageCode = _selectedLanguageCode.value,
+            stateCode = _selectedState.value.code,
+            useNativeNumerals = _useNativeNumerals.value
+        )
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+        if (currentUserId != null && repository != null && appAutoSyncStore.currentState().autoSyncEnabled) {
+            viewModelScope.launch {
+                val res = repository.saveUserSettings(
+                    preferredLanguageCode = _selectedLanguageCode.value,
+                    selectedStateCode = _selectedState.value.code,
+                    useNativeNumerals = _useNativeNumerals.value,
+                    displayName = userDisplayName
+                )
+                if (res.isFailure) {
+                    Log.w(TAG, "Settings sync failed", res.exceptionOrNull())
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "CalendarViewModel"
+        const val STOP_TIMEOUT_MS = 5000L
+    }
+}

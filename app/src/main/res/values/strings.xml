@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Bharat Calendar</string>
+    <string name="panchang_widget_label">Daily Panchang</string>
+    <string name="panchang_widget_description">Shows today\'s Tithi, Nakshatra, Yoga, Karana, and regional sunrise timings at a glance.</string>
+</resources>

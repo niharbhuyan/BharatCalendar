@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#FFFFFBF5</color>
+    <color name="widget_border">#FFDDC7B6</color>
+    <color name="widget_tile_bg">#FFFDF5EB</color>
+    <color name="widget_pill_bg">#FFFFE7C2</color>
+    <color name="widget_pill_text">#FF3A1800</color>
+    <color name="widget_festival_bg">#FFCCFBF1</color>
+    <color name="widget_festival_text">#FF042F2E</color>
+    <color name="widget_primary">#FF9E1B1B</color>
+    <color name="widget_secondary">#FFB45309</color>
+    <color name="widget_text_primary">#FF211612</color>
+    <color name="widget_text_secondary">#FF5A463B</color>
+</resources>

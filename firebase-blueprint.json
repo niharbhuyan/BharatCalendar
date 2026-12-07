@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user localization and regional holiday preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional user display name."
+        },
+        "preferredLanguageCode": {
+          "type": "string",
+          "description": "ISO language code for the active Indian language (e.g. hi, bn, te, mr, ta, ur, gu, kn, or, ml, pa, as, ks, en)."
+        },
+        "selectedStateCode": {
+          "type": "string",
+          "description": "Indian state or union territory code used to filter regional holidays (e.g. ALL_INDIA, MH, WB, TN, KA, JK)."
+        },
+        "useNativeNumerals": {
+          "type": "boolean",
+          "description": "Whether calendar dates are rendered in native Indic script digits."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "preferredLanguageCode",
+        "selectedStateCode",
+        "useNativeNumerals",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "Personal calendar event, festival reminder, or vrata entry owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the event owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Event title (1 to 120 characters)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional event notes or ritual checklist (up to 1000 characters)."
+        },
+        "dateIso": {
+          "type": "string",
+          "description": "Event date in ISO-8601 YYYY-MM-DD format."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Optional time label such as 06:30 AM."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PERSONAL", "FESTIVAL", "FAMILY", "WORK", "VRAT"],
+          "description": "Event category tag."
+        },
+        "stateCode": {
+          "type": "string",
+          "description": "Optional Indian state code associated with this event."
+        },
+        "languageCode": {
+          "type": "string",
+          "description": "Language code active when the event was authored."
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether cross-device notification reminder is enabled for this event."
+        },
+        "reminderLeadDays": {
+          "type": "integer",
+          "description": "Number of days before dateIso to start triggering reminders (0 to 14)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "dateIso",
+        "category",
+        "languageCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
+      "description": "User profile and synced localization/state preferences isolated per authenticated user."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/CalendarEvent"
+      },
+      "description": "User-owned personal calendar events and reminders."
+    }
+  }
+}

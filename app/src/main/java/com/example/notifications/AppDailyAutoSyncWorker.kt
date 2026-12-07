@@ -1,0 +1,165 @@
+package com.example.notifications
+
+import android.content.Context
+import android.util.Log
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.example.data.holidays.IndianState
+import com.example.data.local.GuestCalendarStore
+import com.example.data.odia.OdiaCalendarStore
+import com.example.data.odia.OdiaCalendarSyncService
+import com.example.data.panchang.AppAutoSyncStore
+import com.example.data.panchang.UniversalCalendarSyncService
+import com.example.localization.IndianLanguageRegistry
+import com.example.widget.PanchangAppWidgetProvider
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
+
+/**
+ * Daily background WorkManager task keeping the entire Bharat Calendar app automatically updated:
+ * - Refreshes live Panchang & regional Panjika observances in the active Indian language + state
+ * - Syncs all 8 Odia Panjika editions when stale
+ * - Re-checks regional festival alerts
+ */
+class AppDailyAutoSyncWorker(
+    appContext: Context,
+    workerParams: WorkerParameters
+) : CoroutineWorker(appContext, workerParams) {
+
+    override suspend fun doWork(): Result {
+        val autoSyncStore = AppAutoSyncStore(applicationContext)
+        val guestStore = GuestCalendarStore(applicationContext)
+        val odiaStore = OdiaCalendarStore(applicationContext)
+
+        val currentState = autoSyncStore.currentState()
+        if (!currentState.autoUpdateEnabled && !inputData.getBoolean(KEY_FORCE_RUN, false)) {
+            return Result.success()
+        }
+
+        val cal = Calendar.getInstance()
+        val year = cal.get(Calendar.YEAR)
+        val month = cal.get(Calendar.MONTH) + 1
+        val day = cal.get(Calendar.DAY_OF_MONTH)
+        val todayIso = "%04d-%02d-%02d".format(year, month, day)
+
+        val language = IndianLanguageRegistry.byCode(guestStore.getLanguageCode())
+        val state = IndianState.fromCode(guestStore.getStateCode())
+
+        val universalService = UniversalCalendarSyncService()
+        val universalResult = universalService.fetchDailyPanjikaSnapshot(
+            todayIso = todayIso,
+            year = year,
+            monthOneBased = month,
+            day = day,
+            language = language,
+            state = state
+        )
+
+        universalResult.fold(
+            onSuccess = { snapshot ->
+                autoSyncStore.saveDailySnapshot(
+                    snapshot = snapshot,
+                    statusMessage = "Auto-updated daily (${language.nativeName} · $todayIso)"
+                )
+            },
+            onFailure = { err ->
+                Log.w(TAG, "Daily regional Panjika sync deferred: ${err.message}")
+                autoSyncStore.recordDailySyncStatus(
+                    "Built-in astronomical Panchang & calendar active ($todayIso)"
+                )
+            }
+        )
+
+        // Also keep Odia Panjika calendars refreshed daily if enabled
+        if (odiaStore.currentState().autoUpdateEnabled) {
+            val odiaSync = OdiaCalendarSyncService()
+            val edition = odiaStore.currentState().selectedEdition
+            odiaSync.fetchLiveOdiaUpdates(year, month, edition).onSuccess { (summary, notes) ->
+                odiaStore.saveLiveSyncResult(
+                    notes = notes,
+                    syncedEpochMs = System.currentTimeMillis(),
+                    statusMessage = "Daily auto-sync (${edition.odiaName}): $summary"
+                )
+            }
+        }
+
+        // Automatically refresh daily Horoscope (Rashifal) for the user's active Rashi & language
+        val horoscopeStore = com.example.data.panchang.HoroscopeAutoStore(applicationContext)
+        val rashiIdx = guestStore.getUserRashiIndex()
+        if (horoscopeStore.currentState().autoUpdateEnabled &&
+            horoscopeStore.isSnapshotStale(todayIso, rashiIdx, language.code)
+        ) {
+            val dailyReport = com.example.data.panchang.VedicHoroscopeEngine.computeHoroscope(
+                rashi = com.example.data.panchang.VedicRashi.byIndex(rashiIdx),
+                period = com.example.data.panchang.HoroscopePeriod.DAILY,
+                year = year,
+                monthOneBased = month,
+                day = day,
+                language = language,
+                state = state
+            )
+            com.example.data.panchang.HoroscopeLiveSyncService()
+                .fetchLiveHoroscopeSnapshot(dailyReport, language)
+                .onSuccess { snapshot ->
+                    horoscopeStore.saveSnapshot(
+                        snapshot = snapshot,
+                        statusMessage = "Auto-updated daily (${dailyReport.rashi.sanskritName} · $todayIso)"
+                    )
+                }
+        }
+
+        PanchangAppWidgetProvider.refreshAllWidgets(applicationContext)
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_FORCE_RUN = "force_daily_app_sync"
+        private const val TAG = "AppDailyAutoSyncWorker"
+    }
+}
+
+object AppDailyAutoSyncScheduler {
+    private const val DAILY_SYNC_WORK_NAME = "bharat_full_app_daily_auto_sync"
+    private const val IMMEDIATE_SYNC_WORK_NAME = "bharat_full_app_immediate_sync"
+
+    fun syncDailySchedule(context: Context, enabled: Boolean) {
+        val workManager = WorkManager.getInstance(context.applicationContext)
+        if (!enabled) {
+            workManager.cancelUniqueWork(DAILY_SYNC_WORK_NAME)
+            return
+        }
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val request = PeriodicWorkRequestBuilder<AppDailyAutoSyncWorker>(24, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .addTag("bharat_daily_auto_update")
+            .build()
+
+        workManager.enqueueUniquePeriodicWork(
+            DAILY_SYNC_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    fun triggerImmediateSync(context: Context) {
+        val request = OneTimeWorkRequestBuilder<AppDailyAutoSyncWorker>()
+            .setInputData(androidx.work.workDataOf(AppDailyAutoSyncWorker.KEY_FORCE_RUN to true))
+            .build()
+
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            IMMEDIATE_SYNC_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
+}

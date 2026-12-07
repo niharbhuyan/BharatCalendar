@@ -1,0 +1,6 @@
+{
+  "name": "Bharat Calendar",
+  "description": "A multilingual Indian calendar and Panchang app supporting all 22 official Indian languages plus English, featuring cloud-synced events, Search-grounded festival updates, high-thinking cultural Q&A, and custom festival greeting card generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

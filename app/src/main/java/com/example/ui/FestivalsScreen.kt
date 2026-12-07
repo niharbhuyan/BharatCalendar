@@ -1,0 +1,1049 @@
+package com.example.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.ai.GreetingCardFestival
+import com.example.data.ai.GroundingSource
+import com.example.data.holidays.CulturalSignificance
+import com.example.data.holidays.HolidayRecord
+import com.example.data.holidays.IndianState
+import com.example.data.holidays.PanchangInfo
+import com.example.data.odia.OdiaAutoUpdateState
+import com.example.data.odia.OdiaFestivalCategory
+import com.example.data.odia.OdiaFestivalRecord
+import com.example.data.odia.OdiaPanjikaEdition
+import com.example.data.odia.OdiaYearMetadata
+import com.example.data.panchang.AppAutoSyncState
+import com.example.data.panchang.FestivalRitualGuide
+import com.example.data.panchang.PanchangSuiteEngine
+import com.example.data.panchang.RegionalAlmanacEdition
+import com.example.data.panchang.RegionalPanjikaCatalog
+import com.example.data.panchang.RegionalPanjikaProfile
+import com.example.localization.IndianLanguage
+import com.example.localization.LocalCalendarStrings
+import com.example.ui.theme.HarvestGreen
+import com.example.ui.theme.HeritageIndigo
+import com.example.ui.theme.LocalUltraHd4kConfig
+import com.example.ui.theme.NationalHolidayGold
+import com.example.ui.theme.RegionalHolidayTeal
+import com.example.viewmodel.CalendarDate
+import com.example.viewmodel.GroundedFestivalUiState
+import com.example.viewmodel.LocationUiState
+
+@Composable
+fun FestivalsScreen(
+    language: IndianLanguage,
+    useNativeNumerals: Boolean,
+    displayedYear: Int,
+    selectedState: IndianState,
+    significanceFilter: CulturalSignificance?,
+    searchQuery: String,
+    holidays: List<HolidayRecord>,
+    locationUiState: LocationUiState,
+    showOdiaCalendars: Boolean,
+    odiaAutoUpdateState: OdiaAutoUpdateState,
+    odiaEditionFilter: OdiaPanjikaEdition?,
+    odiaCategoryFilter: OdiaFestivalCategory?,
+    odiaSearchQuery: String,
+    odiaFestivals: List<OdiaFestivalRecord>,
+    odiaMetadata: OdiaYearMetadata,
+    odiaEditionPanchang: PanchangInfo,
+    onShowOdiaCalendarsChange: (Boolean) -> Unit,
+    onYearChange: (Int) -> Unit,
+    onStateChange: (IndianState) -> Unit,
+    onSignificanceChange: (CulturalSignificance?) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onRequestLocationDetect: () -> Unit,
+    onSelectOdiaEdition: (OdiaPanjikaEdition) -> Unit,
+    onOdiaEditionFilterChange: (OdiaPanjikaEdition?) -> Unit,
+    onOdiaCategoryFilterChange: (OdiaFestivalCategory?) -> Unit,
+    onOdiaSearchQueryChange: (String) -> Unit,
+    onToggleOdiaAutoUpdate: (Boolean) -> Unit,
+    onSyncOdiaNow: () -> Unit,
+    onAutoSyncOdiaIfNeeded: () -> Unit,
+    onSearchOdiaWeb: () -> Unit,
+    onJumpToDate: (CalendarDate) -> Unit,
+    onVerifyHolidayLive: (String) -> Unit,
+    onAskHolidayWisdom: (String) -> Unit = {},
+    onGenerateHolidayCard: (GreetingCardFestival) -> Unit,
+    regionalProfile: RegionalPanjikaProfile = RegionalPanjikaCatalog.forLanguage(language.code),
+    activeAlmanac: RegionalAlmanacEdition = regionalProfile.almanacs.first(),
+    appAutoSyncState: AppAutoSyncState = AppAutoSyncState(),
+    onSyncDailyPanjikaNow: () -> Unit = {},
+    onSearchLanguagePanjikaLive: () -> Unit = {},
+    onJumpToDateIso: (String) -> Unit = {},
+    onSelectPanjika: (String, String) -> Unit = { _, _ -> },
+    onOpenAllLanguagesPanjikas: () -> Unit = {},
+    checkedSamagriIds: Set<String> = emptySet(),
+    onToggleSamagriItemChecked: (String) -> Unit = {},
+    groundedFestivalState: GroundedFestivalUiState = GroundedFestivalUiState.Idle,
+    onVerifyFestivalGrounded: (HolidayRecord?) -> Unit = {},
+    onDismissGroundedVerification: () -> Unit = {},
+    onExportOdiaWallSheet: (OdiaPanjikaEdition, Int, Int, OdiaWallExportScope, String) -> Unit = { _, _, _, _, _ -> }
+) {
+    val strings = LocalCalendarStrings.current
+    val ultraHd4k = LocalUltraHd4kConfig.current
+    val uriHandler = LocalUriHandler.current
+    var showStateSheet by remember { mutableStateOf(false) }
+    var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
+    var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
+    var activeShareCardFestival by remember { mutableStateOf<GreetingCardFestival?>(null) }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            SegmentedButton(
+                selected = !showOdiaCalendars,
+                onClick = { onShowOdiaCalendarsChange(false) },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                modifier = Modifier.testTag("tab_regional_holidays")
+            ) {
+                Text(strings.navFestivals, maxLines = 1)
+            }
+            SegmentedButton(
+                selected = showOdiaCalendars,
+                onClick = { onShowOdiaCalendarsChange(true) },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                icon = {
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+                modifier = Modifier.testTag("tab_odia_calendars")
+            ) {
+                Text("ଓଡ଼ିଆ (8 Panjika)", maxLines = 1)
+            }
+        }
+
+        if (showOdiaCalendars) {
+            OdiaCalendarsContent(
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                displayedYear = displayedYear,
+                autoUpdateState = odiaAutoUpdateState,
+                editionFilter = odiaEditionFilter,
+                categoryFilter = odiaCategoryFilter,
+                searchQuery = odiaSearchQuery,
+                festivals = odiaFestivals,
+                odiaMetadata = odiaMetadata,
+                editionPanchang = odiaEditionPanchang,
+                onYearChange = onYearChange,
+                onSelectEdition = onSelectOdiaEdition,
+                onEditionFilterChange = onOdiaEditionFilterChange,
+                onCategoryFilterChange = onOdiaCategoryFilterChange,
+                onSearchQueryChange = onOdiaSearchQueryChange,
+                onToggleAutoUpdate = onToggleOdiaAutoUpdate,
+                onSyncNow = onSyncOdiaNow,
+                onAutoSyncIfNeeded = onAutoSyncOdiaIfNeeded,
+                onSearchWebPanjika = onSearchOdiaWeb,
+                onJumpToDate = onJumpToDate,
+                onVerifyLive = onVerifyHolidayLive,
+                onCreateCard = onGenerateHolidayCard,
+                onExportWallSheet = onExportOdiaWallSheet,
+                modifier = Modifier.weight(1f)
+            )
+            return
+        }
+
+        val controlsHeaderBlock: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = strings.navFestivals,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+
+                    RegionalPanjikaHubCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        displayedYear = displayedYear,
+                        profile = regionalProfile,
+                        autoSyncState = appAutoSyncState,
+                        onSyncDailyNow = onSyncDailyPanjikaNow,
+                        onSearchLivePanjika = onSearchLanguagePanjikaLive,
+                        onJumpToDateIso = onJumpToDateIso,
+                        activeAlmanac = activeAlmanac,
+                        onSelectAlmanac = { edition -> onSelectPanjika(language.code, edition.id) },
+                        onOpenAllLanguagesPanjikas = onOpenAllLanguagesPanjikas
+                    )
+
+                    GroundedFestivalVerifierSection(
+                        language = language,
+                        displayedYear = displayedYear,
+                        selectedState = selectedState,
+                        activeAlmanacName = activeAlmanac.nativeName,
+                        groundedState = groundedFestivalState,
+                        onVerifyUpcomingLive = { onVerifyFestivalGrounded(null) },
+                        onOpenSourceUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                        onDismissResult = onDismissGroundedVerification
+                    )
+
+                // Location Detection & State Filter Banner
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${strings.regionalFilterLabel}: ${selectedState.displayName}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "${holidays.size} holidays in ${language.formatNumber(displayedYear, useNativeNumerals)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilledTonalButton(
+                                    onClick = onRequestLocationDetect,
+                                    enabled = locationUiState !is LocationUiState.Detecting,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("festivals_detect_location_button")
+                                ) {
+                                    if (locationUiState is LocationUiState.Detecting) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("GPS", style = MaterialTheme.typography.labelMedium)
+                                }
+                                FilledTonalButton(
+                                    onClick = { showStateSheet = true },
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("change_state_button")
+                                ) {
+                                    Text("State", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+
+                        when (locationUiState) {
+                            is LocationUiState.Detected -> {
+                                Text(
+                                    text = locationUiState.detail,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary
+                                )
+                            }
+
+                            is LocationUiState.Notice -> {
+                                Text(
+                                    text = locationUiState.message,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            else -> Unit
+                        }
+                    }
+                }
+
+                // Year selector chips
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(2025, 2026, 2027).forEach { yr ->
+                        FilterChip(
+                            selected = displayedYear == yr,
+                            onClick = { onYearChange(yr) },
+                            label = { Text(language.formatNumber(yr, useNativeNumerals)) }
+                        )
+                    }
+                }
+
+                // Search field
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    placeholder = { Text("Search festivals, traditions, or states…") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("holiday_search_input")
+                )
+
+                // Cultural Significance Filter Chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = significanceFilter == null,
+                        onClick = { onSignificanceChange(null) },
+                        label = { Text("All Significance") }
+                    )
+                    CulturalSignificance.entries.forEach { sig ->
+                        FilterChip(
+                            selected = significanceFilter == sig,
+                            onClick = {
+                                onSignificanceChange(if (significanceFilter == sig) null else sig)
+                            },
+                            label = { Text(sig.displayName) }
+                        )
+                    }
+                }
+            }
+        }
+
+        val holidayListItems: LazyListScope.() -> Unit = {
+        if (holidays.isEmpty()) {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "No matching holidays found for ${selectedState.displayName} with the active filters.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(18.dp)
+                    )
+                }
+            }
+        } else {
+            items(holidays, key = { it.id }) { holiday ->
+                val accent = when (holiday.significance) {
+                    CulturalSignificance.NATIONAL -> NationalHolidayGold
+                    CulturalSignificance.HARVEST_SEASONAL -> HarvestGreen
+                    CulturalSignificance.REGIONAL_STATE -> RegionalHolidayTeal
+                    CulturalSignificance.CULTURAL_HERITAGE -> HeritageIndigo
+                    CulturalSignificance.RELIGIOUS -> MaterialTheme.colorScheme.primary
+                }
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    onClick = { onJumpToDate(CalendarDate(holiday.year, holiday.month, holiday.day)) }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                color = accent.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = language.formatNumber(holiday.day, useNativeNumerals),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = accent
+                                    )
+                                    Text(
+                                        text = language.months.getOrElse(holiday.month - 1) { "" }.take(3),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accent
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = holiday.localizedTitle(language.code),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (holiday.localizedTitle(language.code) != holiday.defaultName) {
+                                    Text(
+                                        text = holiday.defaultName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = "${holiday.significance.displayName} · ${holiday.tradition}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = holiday.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        // Applicable states pill line
+                        val statesText = if (holiday.isPanIndia()) {
+                            strings.allStates
+                        } else {
+                            holiday.states.take(4).joinToString(", ") { it.displayName } +
+                                if (holiday.states.size > 4) " +${holiday.states.size - 4} more" else ""
+                        }
+                        Text(
+                            text = "Observed in: $statesText",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AssistChip(
+                                onClick = {
+                                    activeShareCardFestival = GreetingCardFestival.fromHoliday(holiday)
+                                    activeSharePayload = FestivalSharePayload.fromHolidayRecord(
+                                        holiday = holiday,
+                                        language = language,
+                                        useNativeNumerals = useNativeNumerals,
+                                        state = selectedState,
+                                        almanacName = activeAlmanac.nativeName
+                                    )
+                                },
+                                label = { Text("Share Invite / Card") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("festivals_share_chip_${holiday.id}")
+                            )
+                            AssistChip(
+                                onClick = {
+                                    onVerifyFestivalGrounded(holiday)
+                                },
+                                label = { Text("Verify Date & Sources") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Verified, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("festivals_grounded_verify_chip_${holiday.id}")
+                            )
+                            AssistChip(
+                                onClick = {
+                                    activeRitualGuide = PanchangSuiteEngine.buildRitualGuideForFestival(
+                                        festivalId = holiday.id,
+                                        festivalTitle = holiday.localizedTitle(language.code),
+                                        dateIso = "%04d-%02d-%02d".format(holiday.year, holiday.month, holiday.day),
+                                        language = language,
+                                        state = selectedState,
+                                        almanacName = activeAlmanac.nativeName
+                                    )
+                                },
+                                label = { Text("Puja Vidhi & Samagri") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Checklist, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("festivals_holiday_samagri_chip_${holiday.id}")
+                            )
+                            AssistChip(
+                                onClick = {
+                                    onAskHolidayWisdom(
+                                        "Share the cultural wisdom, story, regional rituals in ${selectedState.displayName}, and Panchang meaning of ${holiday.defaultName} (${holiday.localizedTitle(language.code)})."
+                                    )
+                                },
+                                label = { Text("Cultural Wisdom") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("festivals_holiday_wisdom_chip_${holiday.id}")
+                            )
+                            AssistChip(
+                                onClick = {
+                                    onVerifyHolidayLive(
+                                        "Check latest ${holiday.year} official holiday notification, Muhurat timings, and celebrations for ${holiday.defaultName} in ${selectedState.displayName}"
+                                    )
+                                },
+                                label = { Text(strings.liveSearchButton) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
+                            )
+                            AssistChip(
+                                onClick = {
+                                    onGenerateHolidayCard(GreetingCardFestival.fromHoliday(holiday))
+                                },
+                                label = { Text(strings.generateArtButton) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("festivals_holiday_card_chip_${holiday.id}")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            if (maxWidth >= 1000.dp) {
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = ultraHd4k.maxContentWidth)
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(0.43f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        controlsHeaderBlock()
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(0.57f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        holidayListItems()
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item { controlsHeaderBlock() }
+                    holidayListItems()
+                }
+            }
+        }
+    }
+
+    if (showStateSheet) {
+        StatePickerDialog(
+            selectedState = selectedState,
+            onSelectState = {
+                onStateChange(it)
+                showStateSheet = false
+            },
+            onDismiss = { showStateSheet = false }
+        )
+    }
+
+    activeRitualGuide?.let { guide ->
+        FestivalRitualSamagriDialog(
+            guide = guide,
+            checkedItemIds = checkedSamagriIds,
+            onToggleSamagriItem = onToggleSamagriItemChecked,
+            onAskAiVidhi = { prompt -> onAskHolidayWisdom(prompt) },
+            onDismiss = { activeRitualGuide = null }
+        )
+    }
+
+    activeSharePayload?.let { payload ->
+        FestivalShareBottomSheet(
+            payload = payload,
+            ultraHd4kEnabled = ultraHd4k.enabled,
+            onOpenInAiCardStudio = activeShareCardFestival?.let { cardFest ->
+                { onGenerateHolidayCard(cardFest) }
+            },
+            onDismiss = {
+                activeSharePayload = null
+                activeShareCardFestival = null
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GroundedFestivalVerifierSection(
+    language: IndianLanguage,
+    displayedYear: Int,
+    selectedState: IndianState,
+    activeAlmanacName: String,
+    groundedState: GroundedFestivalUiState,
+    onVerifyUpcomingLive: () -> Unit,
+    onOpenSourceUrl: (String) -> Unit,
+    onDismissResult: () -> Unit
+) {
+    val isLoading = groundedState is GroundedFestivalUiState.Loading ||
+        groundedState is GroundedFestivalUiState.Streaming
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("grounded_festival_verifier_banner")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = "Google Search Grounded Verification",
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Google Search Grounding · Festival Verifier",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Real-time festival dates, IST Muhurat timings & cultural sources in ${language.nativeName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                FilledTonalButton(
+                    onClick = onVerifyUpcomingLive,
+                    enabled = !isLoading,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("verify_upcoming_festivals_grounded_button")
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text("Verify $displayedYear Live", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+
+            when (groundedState) {
+                is GroundedFestivalUiState.Idle -> {
+                    Text(
+                        text = "Tap \"Verify Date & Sources\" on any festival below or \"Verify $displayedYear Live\" to fetch real-time Google Search-grounded dates, Tithi/Muhurat windows (${activeAlmanacName}), and cultural significance for ${selectedState.displayName}.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                is GroundedFestivalUiState.Loading -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("grounded_festival_verification_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Verifying ${groundedState.festivalTitle} (${groundedState.year}) via Google Search…",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Checking reliable almanacs, IST Tithi timings & cultural sources for ${groundedState.stateName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = onDismissResult) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Dismiss verification")
+                            }
+                        }
+                    }
+                }
+
+                is GroundedFestivalUiState.Streaming -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("grounded_festival_verification_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Text(
+                                        text = "${groundedState.festivalTitle} · ${groundedState.year}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(onClick = onDismissResult) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Dismiss verification")
+                                }
+                            }
+                            Text(
+                                text = groundedState.partialText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            GroundedSourcesBlock(
+                                sources = groundedState.sources,
+                                searchQueries = groundedState.searchQueries,
+                                onOpenSourceUrl = onOpenSourceUrl
+                            )
+                        }
+                    }
+                }
+
+                is GroundedFestivalUiState.Success -> {
+                    val v = groundedState.verification
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("grounded_festival_verification_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                                            shape = RoundedCornerShape(50)
+                                        ) {
+                                            Text(
+                                                text = "Google Search Grounded",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "${v.stateName} · ${v.year}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = v.festivalTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onDismissResult,
+                                    modifier = Modifier.testTag("dismiss_grounded_festival_button")
+                                ) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Close grounded festival details")
+                                }
+                            }
+
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Verified Dates & Muhurat (IST)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = v.verifiedDatesAndTimings,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            if (v.culturalSignificance.isNotBlank() && v.culturalSignificance != v.verifiedDatesAndTimings) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Cultural & Historical Significance",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                        Text(
+                                            text = v.culturalSignificance,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+
+                            GroundedSourcesBlock(
+                                sources = v.sources,
+                                searchQueries = v.searchQueries,
+                                onOpenSourceUrl = onOpenSourceUrl
+                            )
+                        }
+                    }
+                }
+
+                is GroundedFestivalUiState.Error -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("grounded_festival_verification_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = groundedState.festivalTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Text(
+                                    text = groundedState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                            IconButton(onClick = onDismissResult) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Dismiss error",
+                                    tint = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GroundedSourcesBlock(
+    sources: List<GroundingSource>,
+    searchQueries: List<String>,
+    onOpenSourceUrl: (String) -> Unit
+) {
+    if (searchQueries.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "Google Search Queries",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                searchQueries.take(4).forEach { q ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = "🔍 $q",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (sources.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "Reliable Grounded Sources (${sources.size})",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                sources.take(6).forEachIndexed { idx, src ->
+                    val domainSuffix = src.domain.takeIf { it.isNotBlank() && !src.title.equals(it, ignoreCase = true) }
+                    val labelText = if (domainSuffix != null) "${src.title} · $domainSuffix" else src.title
+                    AssistChip(
+                        onClick = { onOpenSourceUrl(src.url) },
+                        label = {
+                            Text(
+                                text = labelText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(14.dp))
+                        },
+                        modifier = Modifier.testTag("festival_grounded_source_chip_$idx")
+                    )
+                }
+            }
+        }
+    }
+}

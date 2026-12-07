@@ -1,0 +1,1344 @@
+package com.example.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.ai.GreetingCardFestival
+import com.example.data.firebase.CalendarEvent
+import androidx.compose.material.icons.rounded.Checklist
+import com.example.data.holidays.HolidayRecord
+import com.example.data.holidays.IndianState
+import com.example.data.holidays.PanchangInfo
+import com.example.data.panchang.AppAutoSyncState
+import com.example.data.panchang.ChoghadiyaSlot
+import com.example.data.panchang.DailyDishaShoolInfo
+import com.example.data.panchang.DailySankalpResult
+import com.example.data.panchang.FestivalRitualGuide
+import com.example.data.panchang.GrahanLiveStatus
+import com.example.data.panchang.HoroscopeAutoState
+import com.example.data.panchang.HoroscopePeriod
+import com.example.data.panchang.JapamalaState
+import com.example.data.panchang.KundaliDailyCompatibility
+import com.example.data.panchang.LiveTempleNitiStatus
+import com.example.data.panchang.LongWeekendOpportunity
+import com.example.data.panchang.LunarAnniversaryType
+import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.PanchangSuiteEngine
+import com.example.data.panchang.PanjikaComparisonMode
+import com.example.data.panchang.PanjikaComparisonReport
+import com.example.data.panchang.PlanetaryTransitEvent
+import com.example.data.panchang.RegionalAlmanacEdition
+import com.example.data.panchang.RegionalPanjikaCatalog
+import com.example.data.panchang.RegionalPanjikaProfile
+import com.example.data.panchang.ResolvedLunarAnniversary
+import com.example.data.panchang.SankalpProfile
+import com.example.data.panchang.ShubhMuhuratWindow
+import com.example.data.panchang.VastuDishaShoolEngine
+import com.example.data.panchang.VedicHoroscopeEngine
+import com.example.data.panchang.VedicHoroscopeReport
+import com.example.data.panchang.VedicRashi
+import com.example.data.panchang.VratObservanceEntry
+import com.example.localization.IndianLanguage
+import com.example.localization.LocalCalendarStrings
+import com.example.ui.theme.LocalUltraHd4kConfig
+import com.example.ui.theme.NationalHolidayGold
+import com.example.ui.theme.PersonalEventCrimson
+import com.example.ui.theme.RegionalHolidayTeal
+import com.example.viewmodel.AiDailyPanchangUiState
+import com.example.viewmodel.CalendarDate
+import com.example.viewmodel.FirestoreUiState
+import java.util.Calendar
+
+@Composable
+fun CalendarScreen(
+    language: IndianLanguage,
+    useNativeNumerals: Boolean,
+    selectedState: IndianState,
+    displayedYear: Int,
+    displayedMonth: Int,
+    selectedDate: CalendarDate,
+    panchang: PanchangInfo,
+    monthHolidays: List<HolidayRecord>,
+    eventsState: FirestoreUiState<List<CalendarEvent>>,
+    isSignedIn: Boolean,
+    isSigningIn: Boolean,
+    isSyncingCloud: Boolean = false,
+    onGoogleSignIn: () -> Unit,
+    onSyncCloudNow: () -> Unit = {},
+    onSelectDate: (CalendarDate) -> Unit,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onJumpToToday: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRequestLocationDetect: () -> Unit,
+    onAddOrEditEvent: (
+        CalendarEvent?,
+        String,
+        String?,
+        String,
+        String?,
+        com.example.data.firebase.EventCategory,
+        Boolean,
+        Int
+    ) -> Unit,
+    onDeleteEvent: (String) -> Unit,
+    onLiveSearchDay: (String) -> Unit,
+    onAskCulturalWisdom: (String, com.example.data.ai.CulturalWisdomTopic) -> Unit = { _, _ -> },
+    onCreateCardForHoliday: (GreetingCardFestival) -> Unit,
+    onOpenOdiaCalendars: () -> Unit = {},
+    onOpenRegionalPanjika: () -> Unit = {},
+    regionalProfile: RegionalPanjikaProfile = RegionalPanjikaCatalog.forLanguage(language.code),
+    activeAlmanac: RegionalAlmanacEdition = regionalProfile.almanacs.first(),
+    selectedPanjikasByLanguage: Map<String, String> = emptyMap(),
+    appAutoSyncState: AppAutoSyncState = AppAutoSyncState(),
+    onSelectLanguage: (String) -> Unit = {},
+    onOpenOtherLanguages: () -> Unit = {},
+    onSelectPanjika: (String, String) -> Unit = { _, _ -> },
+    onOpenAllLanguagesPanjikas: () -> Unit = {},
+    aiDailyPanchangState: AiDailyPanchangUiState = AiDailyPanchangUiState.Idle,
+    onFetchTodayAiPanchang: () -> Unit = {},
+    choghadiyaTimeline: List<ChoghadiyaSlot> = emptyList(),
+    selectedMuhuratCeremony: MuhuratCeremony = MuhuratCeremony.VIVAH,
+    upcomingShubhMuhurats: List<ShubhMuhuratWindow> = emptyList(),
+    monthVratObservances: List<VratObservanceEntry> = emptyList(),
+    kundaliCompatibility: KundaliDailyCompatibility = PanchangSuiteEngine.computeKundaliCompatibility(
+        selectedDate.year,
+        selectedDate.month,
+        selectedDate.day,
+        VedicRashi.MESHA,
+        0,
+        language,
+        selectedState
+    ),
+    checkedSamagriIds: Set<String> = emptySet(),
+    onSelectMuhuratCeremony: (MuhuratCeremony) -> Unit = {},
+    onUpdateKundaliProfile: (Int, Int) -> Unit = { _, _ -> },
+    onToggleSamagriItemChecked: (String) -> Unit = {},
+    onExport4kWallCalendar: (WallCalendarExportFormat) -> Unit = {},
+    dailyPanchangNotificationsEnabled: Boolean = true,
+    dailyPanchangNotificationHour: Int = 6,
+    isSendingDailyPanchangNotification: Boolean = false,
+    onToggleDailyPanchangNotifications: (Boolean) -> Unit = {},
+    onTriggerDailyPanchangNotificationNow: () -> Unit = {},
+    lunarAnniversaries: List<ResolvedLunarAnniversary> = emptyList(),
+    onAddLunarAnniversary: (String, String, LunarAnniversaryType, Int, Boolean, Int, String) -> Unit = { _, _, _, _, _, _, _ -> },
+    onDeleteLunarAnniversary: (String) -> Unit = {},
+    onSyncLunarAnniversaryReminder: (ResolvedLunarAnniversary) -> Unit = {},
+    dailySankalp: DailySankalpResult? = null,
+    sankalpProfile: SankalpProfile = SankalpProfile(),
+    japamalaState: JapamalaState = JapamalaState(),
+    onUpdateSankalpProfile: (String, String, String) -> Unit = { _, _, _ -> },
+    onIncrementJapamalaBead: () -> Unit = {},
+    onResetJapamalaBeads: () -> Unit = {},
+    onSelectJapamalaMantra: (String) -> Unit = {},
+    grahanStatuses: List<GrahanLiveStatus> = emptyList(),
+    planetaryTransits: List<PlanetaryTransitEvent> = emptyList(),
+    panjikaComparisonMode: PanjikaComparisonMode = PanjikaComparisonMode.ODIA_EDITIONS,
+    panjikaComparisonReport: PanjikaComparisonReport? = null,
+    onSelectPanjikaComparisonMode: (PanjikaComparisonMode) -> Unit = {},
+    favoriteBabyNameIds: Set<String> = emptySet(),
+    onToggleFavoriteBabyName: (String) -> Unit = {},
+    liveTempleStatuses: List<LiveTempleNitiStatus> = emptyList(),
+    todayDishaShool: DailyDishaShoolInfo = VastuDishaShoolEngine.computeDishaShoolForDate(
+        selectedDate.year,
+        selectedDate.month,
+        selectedDate.day
+    ),
+    numerologyDob: Triple<Int, Int, Int> = Triple(1996, 8, 15),
+    onUpdateNumerologyDob: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    checkedRecipeIngredientIds: Set<String> = emptySet(),
+    onToggleRecipeIngredient: (String) -> Unit = {},
+    longWeekendOpportunities: List<LongWeekendOpportunity> = emptyList(),
+    onSaveLongWeekendToCalendar: (LongWeekendOpportunity) -> Unit = {},
+    horoscopeReport: VedicHoroscopeReport = VedicHoroscopeEngine.computeHoroscope(
+        rashi = VedicRashi.MESHA,
+        period = HoroscopePeriod.DAILY,
+        year = selectedDate.year,
+        monthOneBased = selectedDate.month,
+        day = selectedDate.day,
+        language = language,
+        state = selectedState
+    ),
+    selectedHoroscopePeriod: HoroscopePeriod = HoroscopePeriod.DAILY,
+    horoscopeAutoState: HoroscopeAutoState = HoroscopeAutoState(),
+    onSelectHoroscopeRashi: (Int) -> Unit = {},
+    onSelectHoroscopePeriod: (HoroscopePeriod) -> Unit = {},
+    onToggleHoroscopeAutoUpdate: (Boolean) -> Unit = {},
+    onRefreshHoroscopeNow: () -> Unit = {}
+) {
+    val strings = LocalCalendarStrings.current
+    val ultraHd4k = LocalUltraHd4kConfig.current
+    var showEditor by remember { mutableStateOf(false) }
+    var editingEvent by remember { mutableStateOf<CalendarEvent?>(null) }
+    var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
+    var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
+    var activeShareCardFestival by remember { mutableStateOf<GreetingCardFestival?>(null) }
+    var showBannerLanguageMenu by remember { mutableStateOf(false) }
+    var showBannerPanjikaMenu by remember { mutableStateOf(false) }
+
+    val allEvents = (eventsState as? FirestoreUiState.Success)?.data.orEmpty()
+    val selectedDayIso = selectedDate.toIso()
+    val dayEvents = remember(allEvents, selectedDayIso) {
+        allEvents.filter { it.dateIso == selectedDayIso }
+    }
+    val dayHolidays = remember(monthHolidays, selectedDate) {
+        monthHolidays.filter {
+            it.year == selectedDate.year && it.month == selectedDate.month && it.day == selectedDate.day
+        }
+    }
+
+    val holidaysByDay = remember(monthHolidays) { monthHolidays.groupBy { it.day } }
+    val eventsByDayInMonth = remember(allEvents, displayedYear, displayedMonth) {
+        val prefix = "%04d-%02d-".format(displayedYear, displayedMonth)
+        allEvents.filter { it.dateIso.startsWith(prefix) }
+            .groupBy { it.dateIso.substring(8, 10).toIntOrNull() ?: -1 }
+    }
+
+    val monthName = language.months.getOrElse(displayedMonth - 1) { "Month" }
+    val formattedYear = language.formatNumber(displayedYear, useNativeNumerals)
+    val today = remember { CalendarDate.today() }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    editingEvent = null
+                    showEditor = true
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.testTag("add_event_fab")
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = strings.addEvent)
+            }
+        }
+    ) { innerPadding ->
+        val bannerSection: @Composable () -> Unit = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(if (ultraHd4k.is4kViewport) 172.dp else 142.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_festival_banner_1796584246663),
+                        contentDescription = "Indian calendar festive header art",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(Color(0xD95B0C0C), Color(0x668C250B))
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${panchang.hinduMasaName} · ${panchang.pakshaName}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                color = Color.White.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .clickable { onJumpToToday() }
+                                    .testTag("today_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Today,
+                                        contentDescription = strings.today,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = strings.today,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+
+                        // Quick Language + Region State + Odia Panjika Chips
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box {
+                                Surface(
+                                    color = Color(0xFFFFE7C2),
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier
+                                        .clickable { showBannerLanguageMenu = true }
+                                        .testTag("language_picker_chip")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Translate,
+                                            contentDescription = strings.languageSettingsTitle,
+                                            tint = Color(0xFF3A1800),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = language.nativeName,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = Color(0xFF3A1800),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                LanguageSwitcherDropdownMenu(
+                                    expanded = showBannerLanguageMenu,
+                                    activeLanguage = language,
+                                    onDismiss = { showBannerLanguageMenu = false },
+                                    onSelectLanguage = onSelectLanguage,
+                                    onOpenOtherLanguages = onOpenOtherLanguages
+                                )
+                            }
+
+                            Surface(
+                                color = Color(0xFFCCFBF1),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .clickable { onRequestLocationDetect() }
+                                    .testTag("state_picker_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.LocationOn,
+                                        contentDescription = strings.detectLocation,
+                                        tint = Color(0xFF042F2E),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = selectedState.displayName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFF042F2E),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Box {
+                                Surface(
+                                    color = Color(0xFFE0E7FF),
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier
+                                        .clickable { showBannerPanjikaMenu = true }
+                                        .testTag("open_regional_panjika_chip")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.MenuBook,
+                                            contentDescription = activeAlmanac.nativeName,
+                                            tint = Color(0xFF1E1B4B),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "${activeAlmanac.nativeName} · ${language.formatNumber(regionalProfile.eraYearForDate(displayedYear, displayedMonth, selectedDate.day), useNativeNumerals)}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = Color(0xFF1E1B4B),
+                                            maxLines = 1
+                                        )
+                                        Icon(
+                                            Icons.Rounded.ArrowDropDown,
+                                            contentDescription = null,
+                                            tint = Color(0xFF1E1B4B),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                PanjikaSwitcherDropdownMenu(
+                                    expanded = showBannerPanjikaMenu,
+                                    activeLanguage = language,
+                                    activeAlmanac = activeAlmanac,
+                                    selectedPanjikasByLanguage = selectedPanjikasByLanguage,
+                                    onDismiss = { showBannerPanjikaMenu = false },
+                                    onSelectPanjika = onSelectPanjika,
+                                    onOpenAllLanguagesPanjikaMenu = onOpenAllLanguagesPanjikas,
+                                    onOpenRegionalPanjikaHub = onOpenRegionalPanjika
+                                )
+                            }
+
+                            Surface(
+                                color = Color(0xFFFEF08A),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .clickable { onOpenOdiaCalendars() }
+                                    .testTag("open_odia_calendars_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.MenuBook,
+                                        contentDescription = "Open Odia Panjika calendars",
+                                        tint = Color(0xFF422006),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "ଓଡ଼ିଆ ପଞ୍ଜିକା (8)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFF422006),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+        }
+
+        val calendarGridCard: @Composable () -> Unit = {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            FilledTonalIconButton(
+                                onClick = onPreviousMonth,
+                                modifier = Modifier.testTag("prev_month_button")
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                    contentDescription = "Previous month"
+                                )
+                            }
+
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "$monthName $formattedYear",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${panchang.hinduMasaName} · ${strings.vikramSamvatLabel} ${
+                                        language.formatNumber(panchang.vikramSamvat, useNativeNumerals)
+                                    }",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+
+                            FilledTonalIconButton(
+                                onClick = onNextMonth,
+                                modifier = Modifier.testTag("next_month_button")
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Next month"
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        // Weekday Headers
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            language.weekdaysShort.forEachIndexed { idx, dayName ->
+                                Text(
+                                    text = dayName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        // Days Matrix
+                        val cells = remember(displayedYear, displayedMonth) {
+                            buildMonthCells(displayedYear, displayedMonth)
+                        }
+                        cells.chunked(7).forEach { week ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                            ) {
+                                week.forEach { dayNumber ->
+                                    if (dayNumber == null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                        )
+                                    } else {
+                                        val isSelected = selectedDate.year == displayedYear &&
+                                            selectedDate.month == displayedMonth &&
+                                            selectedDate.day == dayNumber
+                                        val isToday = today.year == displayedYear &&
+                                            today.month == displayedMonth &&
+                                            today.day == dayNumber
+                                        val dayHolList = holidaysByDay[dayNumber].orEmpty()
+                                        val hasPanIndia = dayHolList.any { it.isPanIndia() }
+                                        val hasRegional = dayHolList.any { !it.isPanIndia() }
+                                        val hasPersonal = !eventsByDayInMonth[dayNumber].isNullOrEmpty()
+
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                                .padding(2.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    when {
+                                                        isSelected -> MaterialTheme.colorScheme.primary
+                                                        isToday -> MaterialTheme.colorScheme.secondaryContainer
+                                                        dayHolList.isNotEmpty() -> MaterialTheme.colorScheme.surfaceContainerLow
+                                                        else -> Color.Transparent
+                                                    }
+                                                )
+                                                .then(
+                                                    if (isToday && !isSelected) {
+                                                        Modifier.border(
+                                                            1.5.dp,
+                                                            MaterialTheme.colorScheme.secondary,
+                                                            RoundedCornerShape(12.dp)
+                                                        )
+                                                    } else Modifier
+                                                )
+                                                .clickable {
+                                                    onSelectDate(CalendarDate(displayedYear, displayedMonth, dayNumber))
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = language.formatNumber(dayNumber, useNativeNumerals),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = if (isSelected || isToday || dayHolList.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
+                                                    color = when {
+                                                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                                                        isToday -> MaterialTheme.colorScheme.onSecondaryContainer
+                                                        else -> MaterialTheme.colorScheme.onSurface
+                                                    }
+                                                )
+                                                if (hasPanIndia || hasRegional || hasPersonal) {
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                        modifier = Modifier.padding(top = 2.dp)
+                                                    ) {
+                                                        if (hasPanIndia) {
+                                                            MarkerDot(if (isSelected) Color.White else NationalHolidayGold)
+                                                        }
+                                                        if (hasRegional) {
+                                                            MarkerDot(if (isSelected) Color(0xFF99F6E4) else RegionalHolidayTeal)
+                                                        }
+                                                        if (hasPersonal) {
+                                                            MarkerDot(if (isSelected) Color(0xFFFDE68A) else PersonalEventCrimson)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        // Legend Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            LegendItem(color = NationalHolidayGold, label = strings.legendNational)
+                            LegendItem(color = RegionalHolidayTeal, label = strings.legendRegional)
+                            LegendItem(color = PersonalEventCrimson, label = strings.legendPersonal)
+                        }
+                    }
+                }
+        }
+
+        val detailItems: LazyListScope.() -> Unit = {
+            // Dedicated Daily Panchang Component (Tithi, Nakshatra, Yoga, Karana, Solar timings)
+            item {
+                DailyPanchangCard(
+                    selectedDate = selectedDate,
+                    panchang = panchang,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals,
+                    onRefreshLocation = onRequestLocationDetect,
+                    onLiveSearchPanchang = {
+                        onLiveSearchDay(
+                            "Exact Hindu Panchang (Tithi, Nakshatra, Yoga, Karana, Sunrise/Sunset) and regional Indian holidays for ${selectedDate.toIso()} in ${panchang.locationLabel}"
+                        )
+                    },
+                    regionalProfile = regionalProfile,
+                    activeAlmanac = activeAlmanac,
+                    appAutoSyncState = appAutoSyncState,
+                    onOpenRegionalPanjika = onOpenRegionalPanjika,
+                    onAskCulturalWisdom = {
+                        onAskCulturalWisdom(
+                            "Explain the spiritual, cultural, and astronomical significance of today's Panchang: ${panchang.tithiName} (${panchang.pakshaName}), ${panchang.nakshatraName} Nakshatra, ${panchang.yogaName} Yoga, and ${panchang.karanaName} Karana in ${panchang.hinduMasaName}.",
+                            com.example.data.ai.CulturalWisdomTopic.PANCHANG
+                        )
+                    },
+                    aiDailyPanchangState = aiDailyPanchangState,
+                    onFetchTodayAiPanchang = onFetchTodayAiPanchang,
+                    dailyPanchangNotificationsEnabled = dailyPanchangNotificationsEnabled,
+                    dailyPanchangNotificationHour = dailyPanchangNotificationHour,
+                    isSendingDailyPanchangNotification = isSendingDailyPanchangNotification,
+                    onToggleDailyPanchangNotifications = onToggleDailyPanchangNotifications,
+                    onTriggerDailyPanchangNotificationNow = onTriggerDailyPanchangNotificationNow
+                )
+            }
+
+            // D3-Scale Moon Phase & Synodic Lunar Month Calendar Visualizer
+            item {
+                LunarPhaseCycleComponent(
+                    selectedDate = selectedDate,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals,
+                    selectedState = selectedState,
+                    onSelectDate = onSelectDate
+                )
+            }
+
+            // Comprehensive Auto-Updated Panchang Suite (Choghadiya, Shubh Muhurat, Vrat Parana, Kundali, 4K Wall Print)
+            item {
+                PanchangSuiteCard(
+                    language = language,
+                    selectedDate = selectedDate,
+                    choghadiyaSlots = choghadiyaTimeline,
+                    selectedCeremony = selectedMuhuratCeremony,
+                    upcomingMuhurats = upcomingShubhMuhurats,
+                    monthVratObservances = monthVratObservances,
+                    kundaliCompatibility = kundaliCompatibility,
+                    onSelectCeremony = onSelectMuhuratCeremony,
+                    onUpdateKundaliProfile = onUpdateKundaliProfile,
+                    onJumpToDate = onSelectDate,
+                    onScheduleVratReminder = { vrat ->
+                        onAddOrEditEvent(
+                            null,
+                            vrat.localizedTitle,
+                            "${vrat.paranaWindowIst} · ${vrat.vratKathaSummary}",
+                            vrat.dateIso,
+                            vrat.paranaWindowIst,
+                            com.example.data.firebase.EventCategory.VRAT,
+                            true,
+                            1
+                        )
+                    },
+                    onAskAiAboutItem = { prompt ->
+                        onAskCulturalWisdom(prompt, com.example.data.ai.CulturalWisdomTopic.PANCHANG)
+                    },
+                    onExport4kWallCalendar = onExport4kWallCalendar,
+                    lunarAnniversaries = lunarAnniversaries,
+                    onAddLunarAnniversary = onAddLunarAnniversary,
+                    onDeleteLunarAnniversary = onDeleteLunarAnniversary,
+                    onSyncLunarAnniversaryReminder = onSyncLunarAnniversaryReminder,
+                    dailySankalp = dailySankalp,
+                    sankalpProfile = sankalpProfile,
+                    japamalaState = japamalaState,
+                    onUpdateSankalpProfile = onUpdateSankalpProfile,
+                    onIncrementJapamalaBead = onIncrementJapamalaBead,
+                    onResetJapamalaBeads = onResetJapamalaBeads,
+                    onSelectJapamalaMantra = onSelectJapamalaMantra,
+                    grahanStatuses = grahanStatuses,
+                    planetaryTransits = planetaryTransits,
+                    panjikaComparisonMode = panjikaComparisonMode,
+                    panjikaComparisonReport = panjikaComparisonReport,
+                    onSelectPanjikaComparisonMode = onSelectPanjikaComparisonMode,
+                    displayedYear = displayedYear,
+                    selectedState = selectedState,
+                    favoriteBabyNameIds = favoriteBabyNameIds,
+                    onToggleFavoriteBabyName = onToggleFavoriteBabyName,
+                    liveTempleStatuses = liveTempleStatuses,
+                    todayDishaShool = todayDishaShool,
+                    numerologyDob = numerologyDob,
+                    onUpdateNumerologyDob = onUpdateNumerologyDob,
+                    checkedRecipeIngredientIds = checkedRecipeIngredientIds,
+                    onToggleRecipeIngredient = onToggleRecipeIngredient,
+                    longWeekendOpportunities = longWeekendOpportunities,
+                    onSaveLongWeekendToCalendar = onSaveLongWeekendToCalendar,
+                    horoscopeReport = horoscopeReport,
+                    selectedHoroscopePeriod = selectedHoroscopePeriod,
+                    horoscopeAutoState = horoscopeAutoState,
+                    onSelectHoroscopeRashi = onSelectHoroscopeRashi,
+                    onSelectHoroscopePeriod = onSelectHoroscopePeriod,
+                    onToggleHoroscopeAutoUpdate = onToggleHoroscopeAutoUpdate,
+                    onRefreshHoroscopeNow = onRefreshHoroscopeNow
+                )
+            }
+
+            // Selected Day Holidays
+            if (dayHolidays.isNotEmpty()) {
+                item {
+                    Text(
+                        text = strings.holidaysForDay,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                items(dayHolidays, key = { it.id }) { holiday ->
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (holiday.isPanIndia()) {
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                            } else {
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
+                            }
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = holiday.localizedTitle(language.code),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surface
+                                ) {
+                                    Text(
+                                        text = holiday.significance.displayName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            if (holiday.localizedTitle(language.code) != holiday.defaultName) {
+                                Text(
+                                    text = holiday.defaultName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = holiday.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AssistChip(
+                                    onClick = {
+                                        activeShareCardFestival = GreetingCardFestival.fromHoliday(holiday)
+                                        activeSharePayload = FestivalSharePayload.fromHolidayRecord(
+                                            holiday = holiday,
+                                            language = language,
+                                            useNativeNumerals = useNativeNumerals,
+                                            state = selectedState,
+                                            almanacName = activeAlmanac.nativeName
+                                        )
+                                    },
+                                    label = { Text("Share Invite / Card") },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    },
+                                    modifier = Modifier.testTag("calendar_holiday_share_chip_${holiday.id}")
+                                )
+                                AssistChip(
+                                    onClick = {
+                                        activeRitualGuide = PanchangSuiteEngine.buildRitualGuideForFestival(
+                                            festivalId = holiday.id,
+                                            festivalTitle = holiday.localizedTitle(language.code),
+                                            dateIso = "%04d-%02d-%02d".format(holiday.year, holiday.month, holiday.day),
+                                            language = language,
+                                            state = selectedState,
+                                            almanacName = activeAlmanac.nativeName
+                                        )
+                                    },
+                                    label = { Text("Puja Vidhi & Samagri") },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Checklist, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    },
+                                    modifier = Modifier.testTag("calendar_holiday_samagri_chip_${holiday.id}")
+                                )
+                                AssistChip(
+                                    onClick = {
+                                        onAskCulturalWisdom(
+                                            "Explain the cultural origin, sacred stories, regional rituals in ${selectedState.displayName}, and Panchang significance of ${holiday.defaultName} (${holiday.localizedTitle(language.code)}).",
+                                            com.example.data.ai.CulturalWisdomTopic.FESTIVALS
+                                        )
+                                    },
+                                    label = { Text("Cultural Wisdom") },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    },
+                                    modifier = Modifier.testTag("calendar_holiday_wisdom_chip_${holiday.id}")
+                                )
+                                AssistChip(
+                                    onClick = {
+                                        onCreateCardForHoliday(GreetingCardFestival.fromHoliday(holiday))
+                                    },
+                                    label = { Text(strings.generateArtButton) },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    },
+                                    modifier = Modifier.testTag("calendar_holiday_card_chip_${holiday.id}")
+                                )
+                                AssistChip(
+                                    onClick = {
+                                        onLiveSearchDay(
+                                            "Verify exact date, rituals, and regional holiday status of ${holiday.defaultName} in ${selectedDate.year} for ${selectedState.displayName}"
+                                        )
+                                    },
+                                    label = { Text(strings.liveSearchButton) },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Personal Events Section (Local in Guest Mode, Cloud-Synced when Signed In)
+            item {
+                Text(
+                    text = "${strings.personalEvents} (${selectedDate.toIso()})",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+
+            if (isSignedIn) {
+                item {
+                    val reminderCount = allEvents.count { it.reminderEnabled }
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudDone,
+                                contentDescription = strings.cloudSyncActive,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = strings.cloudSyncActive,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${allEvents.size} synced event(s) · $reminderCount with reminder alerts",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(
+                                onClick = onSyncCloudNow,
+                                enabled = !isSyncingCloud,
+                                modifier = Modifier.testTag("calendar_sync_cloud_now_button")
+                            ) {
+                                if (isSyncingCloud) {
+                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Sync,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(4.dp))
+                                Text("Sync")
+                            }
+                        }
+                    }
+                }
+            } else {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudQueue,
+                                contentDescription = strings.guestModeLabel,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = strings.guestModeLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = onGoogleSignIn,
+                                enabled = !isSigningIn,
+                                modifier = Modifier.testTag("calendar_google_sign_in_button")
+                            ) {
+                                if (isSigningIn) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Text(
+                                        text = strings.signInWithGoogle,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            when (eventsState) {
+                is FirestoreUiState.Loading -> {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                        }
+                    }
+                }
+
+                is FirestoreUiState.Error -> {
+                    item {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = eventsState.message,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
+                    }
+                }
+
+                is FirestoreUiState.Success -> {
+                    if (dayEvents.isEmpty()) {
+                        item {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Event,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = strings.noEventsHint,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(dayEvents, key = { it.id }) { evt ->
+                            Card(
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        editingEvent = evt
+                                        showEditor = true
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(PersonalEventCrimson)
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = evt.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        val meta = listOfNotNull(
+                                            evt.parsedCategory().label,
+                                            evt.timeLabel?.takeIf { it.isNotBlank() }
+                                        ).joinToString(" · ")
+                                        Text(
+                                            text = meta,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        if (!evt.notes.isNullOrBlank()) {
+                                            Text(
+                                                text = evt.notes,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (evt.reminderEnabled) {
+                                            Spacer(Modifier.height(4.dp))
+                                            val leadLabel = if (evt.reminderLeadDays <= 0) {
+                                                "Same-day reminder"
+                                            } else {
+                                                "Reminder ${evt.reminderLeadDays}d before"
+                                            }
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                shape = RoundedCornerShape(50)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.NotificationsActive,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                    Text(
+                                                        text = leadLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    IconButton(onClick = { onDeleteEvent(evt.id) }) {
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = strings.delete,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            val isTwoPane4k = maxWidth >= 1000.dp
+            if (isTwoPane4k) {
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = ultraHd4k.maxContentWidth)
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(0.47f)
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(top = 14.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        item { bannerSection() }
+                        item { calendarGridCard() }
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(0.53f)
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(top = 14.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        detailItems()
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item { bannerSection() }
+                    item { calendarGridCard() }
+                    detailItems()
+                }
+            }
+        }
+    }
+
+    if (showEditor) {
+        EventEditorDialog(
+            defaultDateIso = selectedDayIso,
+            existingEvent = editingEvent,
+            isSignedIn = isSignedIn,
+            onDismiss = { showEditor = false },
+            onSave = { title, notes, dateIso, timeLabel, category, reminderEnabled, reminderLeadDays ->
+                onAddOrEditEvent(
+                    editingEvent,
+                    title,
+                    notes,
+                    dateIso,
+                    timeLabel,
+                    category,
+                    reminderEnabled,
+                    reminderLeadDays
+                )
+                showEditor = false
+            },
+            onDelete = { id ->
+                onDeleteEvent(id)
+                showEditor = false
+            }
+        )
+    }
+
+    activeRitualGuide?.let { guide ->
+        FestivalRitualSamagriDialog(
+            guide = guide,
+            checkedItemIds = checkedSamagriIds,
+            onToggleSamagriItem = onToggleSamagriItemChecked,
+            onAskAiVidhi = { prompt ->
+                onAskCulturalWisdom(prompt, com.example.data.ai.CulturalWisdomTopic.TRADITIONS)
+            },
+            onDismiss = { activeRitualGuide = null }
+        )
+    }
+
+    activeSharePayload?.let { payload ->
+        FestivalShareBottomSheet(
+            payload = payload,
+            ultraHd4kEnabled = ultraHd4k.enabled,
+            onOpenInAiCardStudio = activeShareCardFestival?.let { cardFest ->
+                { onCreateCardForHoliday(cardFest) }
+            },
+            onDismiss = {
+                activeSharePayload = null
+                activeShareCardFestival = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun MarkerDot(color: Color) {
+    Box(
+        modifier = Modifier
+            .size(5.dp)
+            .clip(CircleShape)
+            .background(color)
+    )
+}
+
+@Composable
+private fun LegendItem(color: Color, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun buildMonthCells(year: Int, monthOneBased: Int): List<Int?> {
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.YEAR, year)
+        set(Calendar.MONTH, monthOneBased - 1)
+        set(Calendar.DAY_OF_MONTH, 1)
+    }
+    val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY // 0..6
+    val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val cells = mutableListOf<Int?>()
+    repeat(firstDayOfWeek) { cells.add(null) }
+    for (d in 1..daysInMonth) cells.add(d)
+    while (cells.size % 7 != 0) cells.add(null)
+    return cells
+}

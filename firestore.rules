@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.preferredLanguageCode is string &&
+        data.preferredLanguageCode.size() >= 2 &&
+        data.preferredLanguageCode.size() <= 8 &&
+        data.selectedStateCode is string &&
+        data.selectedStateCode.size() >= 2 &&
+        data.selectedStateCode.size() <= 32 &&
+        data.useNativeNumerals is bool &&
+        (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 100)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCalendarEvent(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        data.dateIso is string &&
+        data.dateIso.size() == 10 &&
+        data.dateIso.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.category is string &&
+        data.category in ['PERSONAL', 'FESTIVAL', 'FAMILY', 'WORK', 'VRAT'] &&
+        data.languageCode is string &&
+        data.languageCode.size() >= 2 &&
+        data.languageCode.size() <= 8 &&
+        (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 1000)) &&
+        (!('timeLabel' in data) || data.timeLabel == null || (data.timeLabel is string && data.timeLabel.size() <= 32)) &&
+        (!('stateCode' in data) || data.stateCode == null || (data.stateCode is string && data.stateCode.size() <= 32)) &&
+        (!('reminderEnabled' in data) || data.reminderEnabled is bool) &&
+        (!('reminderLeadDays' in data) || (data.reminderLeadDays is int && data.reminderLeadDays >= 0 && data.reminderLeadDays <= 14)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'preferredLanguageCode', 'selectedStateCode', 'useNativeNumerals', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'preferredLanguageCode', 'selectedStateCode', 'useNativeNumerals', 'createdAt', 'updatedAt']) &&
+        isValidUserSettings(incoming(), userId);
+
+      allow update: if isValidUserSettings(incoming(), userId) &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguageCode', 'selectedStateCode', 'useNativeNumerals', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /events/{eventId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(eventId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(eventId) &&
+          incoming().keys().hasAll(['userId', 'title', 'dateIso', 'category', 'languageCode', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'notes', 'dateIso', 'timeLabel', 'category', 'stateCode', 'languageCode', 'reminderEnabled', 'reminderLeadDays', 'createdAt', 'updatedAt']) &&
+          isValidCalendarEvent(incoming(), userId);
+
+        allow update: if isValidCalendarEvent(incoming(), userId) &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(eventId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'dateIso', 'timeLabel', 'category', 'stateCode', 'languageCode', 'reminderEnabled', 'reminderLeadDays', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(eventId);
+      }
+    }
+  }
+}
