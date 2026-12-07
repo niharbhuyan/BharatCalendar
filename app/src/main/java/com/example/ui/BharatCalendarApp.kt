@@ -83,6 +83,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
+import com.example.ads.BharatAdsManager
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.firebase.CalendarRepository
 import com.example.data.firebase.attemptAutoSignIn
@@ -172,6 +173,7 @@ private fun CalendarShell(
     onAuthStateUpdated: () -> Unit
 ) {
     val context = LocalContext.current
+    val hostActivity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val shellKey = currentUserId ?: "guest"
@@ -1075,11 +1077,14 @@ private fun CalendarShell(
                     topBar = appTopBar,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
-                        PersistentLanguageBottomBar(
-                            activeLanguage = language,
-                            onSelectLanguage = calendarViewModel::selectLanguage,
-                            onOpenLanguageBottomSheet = { showOtherLanguagesDialog = true }
-                        )
+                        androidx.compose.foundation.layout.Column {
+                            AdaptiveBannerAdSlot()
+                            PersistentLanguageBottomBar(
+                                activeLanguage = language,
+                                onSelectLanguage = calendarViewModel::selectLanguage,
+                                onOpenLanguageBottomSheet = { showOtherLanguagesDialog = true }
+                            )
+                        }
                     }
                 ) { innerPadding ->
                     Row(
@@ -1093,7 +1098,12 @@ private fun CalendarShell(
                                 val label = tabLabels[tab].orEmpty()
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = { activeTab = tab },
+                                    onClick = {
+                                        if (activeTab != tab) {
+                                            activeTab = tab
+                                            BharatAdsManager.onTabTransition(hostActivity)
+                                        }
+                                    },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
@@ -1115,6 +1125,7 @@ private fun CalendarShell(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
                         androidx.compose.foundation.layout.Column {
+                            AdaptiveBannerAdSlot()
                             PersistentLanguageBottomBar(
                                 activeLanguage = language,
                                 onSelectLanguage = calendarViewModel::selectLanguage,
@@ -1126,7 +1137,12 @@ private fun CalendarShell(
                                     val label = tabLabels[tab].orEmpty()
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = { activeTab = tab },
+                                        onClick = {
+                                            if (activeTab != tab) {
+                                                activeTab = tab
+                                                BharatAdsManager.onTabTransition(hostActivity)
+                                            }
+                                        },
                                         icon = {
                                             Icon(
                                                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,

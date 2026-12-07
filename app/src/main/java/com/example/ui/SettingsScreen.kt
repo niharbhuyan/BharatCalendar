@@ -1115,6 +1115,7 @@ fun SettingsScreen(
                             notificationsCard()
                             widgetCard()
                             accountCard()
+                            AdMobSettingsCard()
                         }
                     }
                 }
@@ -1141,6 +1142,7 @@ fun SettingsScreen(
                 item { autoSyncCard() }
                 item { widgetCard() }
                 item { accountCard() }
+                item { AdMobSettingsCard() }
             }
         }
     }

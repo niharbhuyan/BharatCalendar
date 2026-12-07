@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.example.ads.BharatAdsManager
 import com.example.data.firebase.configureAppCheck
 import com.example.notifications.FestivalNotificationHelper
 import com.example.ui.BharatCalendarApp
@@ -30,6 +31,9 @@ class MainActivity : ComponentActivity() {
         FestivalNotificationHelper.createNotificationChannel(this)
         pendingFestivalDateIso = intent?.getStringExtra(FestivalNotificationHelper.EXTRA_FESTIVAL_DATE_ISO)
 
+        // STEP 2b: Initialize Google AdMob SDK & UMP consent asynchronously (non-blocking)
+        BharatAdsManager.initializeWithConsent(this)
+
         // STEP 3: Enable edge-to-edge display and render Bharat Calendar
         enableEdgeToEdge()
         setContent {
@@ -45,6 +49,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        BharatAdsManager.onActivityResumed(this)
     }
 
     override fun onNewIntent(intent: Intent) {

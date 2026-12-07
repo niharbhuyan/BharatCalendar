@@ -1192,6 +1192,9 @@ fun CalendarScreen(
                     }
                 }
             }
+            item(key = "admob_native_calendar_feed") {
+                NativeAdFeedCard()
+            }
         }
 
         BoxWithConstraints(

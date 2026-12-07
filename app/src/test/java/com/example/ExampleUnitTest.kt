@@ -1010,4 +1010,60 @@ class ExampleUnitTest {
     assertEquals("2026-12-08", nextDay.dateIso)
     assertNotEquals(today.periodRangeLabel, nextDay.periodRangeLabel)
   }
+
+  @Test
+  fun adMobConfigurationAndCooldownRulesAreValid() {
+    assertEquals(
+      "ca-app-pub-4880243637225183~3879669593",
+      com.example.ads.AdMobConfig.APP_ID
+    )
+    assertEquals(
+      "google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0",
+      com.example.ads.AdMobConfig.APP_ADS_TXT_LINE
+    )
+
+    // Verify all 6 production Ad Unit IDs resolve in Release mode
+    assertEquals(
+      "ca-app-pub-4880243637225183/1404328300",
+      com.example.ads.AdMobConfig.resolveUnitId(com.example.ads.AdMobFormat.BANNER, isDebugBuild = false)
+    )
+    assertEquals(
+      "ca-app-pub-4880243637225183/6314261247",
+      com.example.ads.AdMobConfig.resolveUnitId(com.example.ads.AdMobFormat.INTERSTITIAL, isDebugBuild = false)
+    )
+    assertEquals(
+      "ca-app-pub-4880243637225183/5152001620",
+      com.example.ads.AdMobConfig.resolveUnitId(com.example.ads.AdMobFormat.REWARDED, isDebugBuild = false)
+    )
+    assertEquals(
+      "ca-app-pub-4880243637225183/8067481561",
+      com.example.ads.AdMobConfig.resolveUnitId(com.example.ads.AdMobFormat.REWARDED_INTERSTITIAL, isDebugBuild = false)
+    )
+    assertEquals(
+      "ca-app-pub-4880243637225183/2890021557",
+      com.example.ads.AdMobConfig.resolveUnitId(com.example.ads.AdMobFormat.NATIVE, isDebugBuild = false)
+    )
+    assertEquals(
+      "ca-app-pub-4880243637225183/2086854582",
+      com.example.ads.AdMobConfig.resolveUnitId(com.example.ads.AdMobFormat.APP_OPEN, isDebugBuild = false)
+    )
+
+    // Verify all 6 formats safely resolve to Google sample test IDs in Debug builds
+    com.example.ads.AdMobFormat.entries.forEach { format ->
+      val debugId = com.example.ads.AdMobConfig.resolveUnitId(format, isDebugBuild = true)
+      assertTrue(debugId.startsWith("ca-app-pub-3940256099942544/"))
+    }
+
+    // Verify Interstitial cooldown & minimum tab-switch pacing
+    assertFalse(com.example.ads.AdMobConfig.canShowInterstitial(nowMs = 500_000L, lastShownMs = 0L, tabSwitchCount = 2))
+    assertTrue(com.example.ads.AdMobConfig.canShowInterstitial(nowMs = 500_000L, lastShownMs = 0L, tabSwitchCount = 3))
+    assertFalse(com.example.ads.AdMobConfig.canShowInterstitial(nowMs = 550_000L, lastShownMs = 500_000L, tabSwitchCount = 4))
+    assertTrue(com.example.ads.AdMobConfig.canShowInterstitial(nowMs = 625_000L, lastShownMs = 500_000L, tabSwitchCount = 3))
+
+    // Verify App Open 4-hour expiry and cooldown pacing
+    val hourMs = 60L * 60L * 1000L
+    assertTrue(com.example.ads.AdMobConfig.canShowAppOpen(nowMs = 10 * hourMs, lastShownMs = 0L, adLoadedAtMs = 9 * hourMs))
+    assertFalse(com.example.ads.AdMobConfig.canShowAppOpen(nowMs = 10 * hourMs, lastShownMs = 0L, adLoadedAtMs = 5 * hourMs))
+    assertFalse(com.example.ads.AdMobConfig.canShowAppOpen(nowMs = 10 * hourMs, lastShownMs = 8 * hourMs, adLoadedAtMs = 9 * hourMs))
+  }
 }
