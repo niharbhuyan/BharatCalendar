@@ -44,7 +44,8 @@ class OdiaCalendarSyncWorker(
         val result = syncService.fetchLiveOdiaUpdates(
             year = year,
             monthOneBased = month,
-            activeEdition = state.selectedEdition
+            activeEdition = state.selectedEdition,
+            isBackgroundAutoSync = !forceSync
         )
 
         return result.fold(

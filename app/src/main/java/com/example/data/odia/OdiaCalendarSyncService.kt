@@ -6,10 +6,10 @@ import com.example.data.panchang.classifyTransientAiError
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.Tool
-import com.google.firebase.ai.type.UnknownException
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
@@ -130,9 +130,9 @@ class OdiaCalendarSyncService {
             buffer.toString()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: UnknownException) {
-            if (!isTransientAiFailure(e)) throw e
-            Log.w(TAG, "Odia sync stream hit UnknownException; retrying unary generateContent", e)
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e) || e is QuotaExceededException) throw e
+            Log.w(TAG, "Odia sync stream hit ${e.javaClass.simpleName}; retrying unary generateContent", e)
             model.generateContent(prompt).text.orEmpty()
         }
     }
@@ -140,7 +140,8 @@ class OdiaCalendarSyncService {
     suspend fun fetchLiveOdiaUpdates(
         year: Int,
         monthOneBased: Int,
-        activeEdition: OdiaPanjikaEdition
+        activeEdition: OdiaPanjikaEdition,
+        isBackgroundAutoSync: Boolean = false
     ): Result<Pair<String, List<OdiaLiveUpdateNote>>> {
         val cal = Calendar.getInstance()
         val todayIso = "%04d-%02d-%02d".format(
@@ -162,11 +163,12 @@ class OdiaCalendarSyncService {
             val jsonText = runWithFallback(primaryJsonModel, fallbackJsonModel) { model ->
                 collectJsonWithStreamFallback(model, prompt)
             }
-            if (jsonText.isBlank()) {
+            val normalizedJson = jsonText.trim().trimStart('\uFEFF').trim()
+            if (normalizedJson.isBlank()) {
                 return Result.failure(IllegalStateException("Live Odia Panjika sync returned empty response."))
             }
 
-            val root = JSONObject(jsonText.trim())
+            val root = JSONObject(normalizedJson)
             val summary = root.optString("monthSummary").ifBlank {
                 "Auto-updated for ${activeEdition.odiaName}"
             }
@@ -200,10 +202,18 @@ class OdiaCalendarSyncService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "Odia live calendar sync timed out", e)
+            if (isBackgroundAutoSync) {
+                Log.w(TAG, "Odia background sync timed out; built-in Panjika remains active", e)
+            } else {
+                Log.e(TAG, "Odia live calendar sync timed out", e)
+            }
             Result.failure(Exception("Live Odia sync timed out. Built-in Panjika remains active."))
         } catch (e: Exception) {
-            Log.e(TAG, "Odia live calendar sync failed", e)
+            if (isBackgroundAutoSync) {
+                Log.w(TAG, "Odia background sync deferred (${e.message}); built-in Panjika remains active", e)
+            } else {
+                Log.e(TAG, "Odia live calendar sync failed", e)
+            }
             Result.failure(e)
         }
     }

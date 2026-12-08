@@ -1,5 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Bharat Calendar</string>
     <string name="panchang_widget_label">Daily Panchang</string>
     <string name="panchang_widget_description">Shows today\'s Tithi, Nakshatra, Yoga, Karana, and regional sunrise timings at a glance.</string>
+
+    <!-- Core Navigation -->
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_festivals">Holidays</string>
+    <string name="nav_ai_pandit">AI Guide</string>
+    <string name="nav_card_studio">Card Art</string>
+    <string name="nav_panjika">Panjika</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Daily Panchang Limbs & Solar Windows -->
+    <string name="panchang_title">Daily Panchang</string>
+    <string name="panchang_tithi">Tithi</string>
+    <string name="panchang_paksha">Paksha</string>
+    <string name="panchang_masa">Masa</string>
+    <string name="panchang_nakshatra">Nakshatra</string>
+    <string name="panchang_yoga">Yoga</string>
+    <string name="panchang_karana">Karana</string>
+    <string name="panchang_sunrise">Sunrise</string>
+    <string name="panchang_sunset">Sunset</string>
+    <string name="panchang_abhijit_muhurat">Abhijit Muhurat</string>
+    <string name="panchang_rahu_kaal">Rahu Kaal</string>
+
+    <!-- Actions & Common Labels -->
+    <string name="action_today">Today</string>
+    <string name="action_add_event">Add Event</string>
+    <string name="action_detect_location">Detect My State</string>
+    <string name="action_change_city">Change City</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Internationalization & Regional Settings -->
+    <string name="region_all_india">All India</string>
+    <string name="language_settings_title">App Language &amp; i18n</string>
+    <string name="follow_system_language">Follow Device System Language</string>
+    <string name="native_numerals_label">Use Native Script Numerals</string>
+    <string name="festival_visibility_title">Regional &amp; Religious Holiday Filters</string>
+
+    <!-- Plurals -->
+    <plurals name="holidays_count">
+        <item quantity="one">%d holiday</item>
+        <item quantity="other">%d holidays</item>
+    </plurals>
 </resources>

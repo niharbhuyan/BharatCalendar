@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">భారత్ క్యాలెండర్</string>
+    <string name="panchang_widget_label">దిన పంచాంగం</string>
+    <string name="panchang_widget_description">నేటి తిథి, నక్షత్రం, యోగం, కరణం మరియు ప్రాంతీయ సూర్యోదయ సమయాలను ఒక్క చూపులో చూడండి.</string>
+
+    <string name="nav_calendar">క్యాలెండర్</string>
+    <string name="nav_festivals">పండుగలు</string>
+    <string name="nav_ai_pandit">AI గైడ్</string>
+    <string name="nav_card_studio">కార్డ్ ఆర్ట్</string>
+    <string name="nav_panjika">పంచాంగం</string>
+    <string name="nav_settings">సెట్టింగ్‌లు</string>
+
+    <string name="panchang_title">దిన పంచాంగం</string>
+    <string name="panchang_tithi">తిథి</string>
+    <string name="panchang_paksha">పక్షం</string>
+    <string name="panchang_masa">మాసం</string>
+    <string name="panchang_nakshatra">నక్షత్రం</string>
+    <string name="panchang_yoga">యోగం</string>
+    <string name="panchang_karana">కరణం</string>
+    <string name="panchang_sunrise">సూర్యోదయం</string>
+    <string name="panchang_sunset">సూర్యాస్తమయం</string>
+    <string name="panchang_abhijit_muhurat">అభిజిత్ ముహూర్తం</string>
+    <string name="panchang_rahu_kaal">రాహుకాలం</string>
+
+    <string name="action_today">ఈరోజు</string>
+    <string name="action_add_event">ఈవెంట్ జోడించు</string>
+    <string name="action_detect_location">నా స్థానాన్ని గుర్తించు</string>
+    <string name="action_change_city">నగరం మార్చు</string>
+    <string name="action_save">సేవ్</string>
+    <string name="action_cancel">రద్దు</string>
+    <string name="action_delete">తొలగించు</string>
+
+    <string name="region_all_india">అఖిల భారతదేశం</string>
+    <string name="language_settings_title">యాప్ భాష</string>
+    <string name="follow_system_language">పరికర సిస్టమ్ భాషను అనుసరించండి</string>
+    <string name="native_numerals_label">తెలుగు అంకెలను ఉపయోగించు</string>
+    <string name="festival_visibility_title">ప్రాంతీయ &amp; మతపరమైన సెలవు ఫిల్టర్లు</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%d పండుగ</item>
+        <item quantity="other">%d పండుగలు</item>
+    </plurals>
+</resources>

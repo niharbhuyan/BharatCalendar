@@ -105,7 +105,7 @@ class ExampleUnitTest {
 
   @Test
   fun culturalWisdomTopicsAndViewModelDefaultsAreValid() {
-    assertEquals(4, CulturalWisdomTopic.entries.size)
+    assertEquals(5, CulturalWisdomTopic.entries.size)
     CulturalWisdomTopic.entries.forEach { topic ->
       assertTrue(topic.label.isNotBlank())
       assertTrue(topic.focusPrompt.isNotBlank())

@@ -106,6 +106,15 @@ object PanchangLocalization {
         "اکادشی", "دوادشی", "تیرس", "چودس", "اماوسیا"
     )
 
+    private val tithisAssamese = listOf(
+        "প্ৰতিপদ", "দ্বিতীয়া", "তৃতীয়া", "চতুৰ্থী", "পঞ্চমী",
+        "ষষ্ঠী", "সপ্তমী", "অষ্টমী", "নৱমী", "দশমী",
+        "একাদশী", "দ্বাদশী", "ত্ৰয়োদশী", "চতুৰ্দশী", "পূৰ্ণিমা",
+        "প্ৰতিপদ", "দ্বিতীয়া", "তৃতীয়া", "চতুৰ্থী", "পঞ্চমী",
+        "ষষ্ঠী", "সপ্তমী", "অষ্টমী", "নৱমী", "দশমী",
+        "একাদশী", "দ্বাদশী", "ত্ৰয়োদশী", "চতুৰ্দশী", "অমাৱস্যা"
+    )
+
     private val nakshatrasEn = listOf(
         "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra",
         "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni",
@@ -184,6 +193,22 @@ object PanchangLocalization {
         "ਹਸਤ", "ਚਿਤਰਾ", "ਸਵਾਤੀ", "ਵਿਸ਼ਾਖਾ", "ਅਨੁਰਾਧਾ", "ਜਯੇਸ਼ਠਾ",
         "ਮੂਲ", "ਪੂਰਵਾਸ਼ਾਢਾ", "ਉੱਤਰਾਸ਼ਾਢਾ", "ਸ਼੍ਰਵਣ", "ਧਨਿਸ਼ਠਾ",
         "ਸ਼ਤਭਿਸ਼ਾ", "ਪੂਰਵ ਭਾਦਰਪਦ", "ਉੱਤਰ ਭਾਦਰਪਦ", "ਰੇਵਤੀ"
+    )
+
+    private val nakshatrasUrdu = listOf(
+        "اشونی", "بھرنی", "کرتیکا", "روہنی", "مرگشرا", "آردرا",
+        "پنروسو", "پشیہ", "اشلیشا", "مگھا", "پوروا پھالگنی", "اترا پھالگنی",
+        "ہست", "چترا", "سواتی", "وشاکھا", "انورادھا", "جیشٹھا",
+        "مول", "پوروا اشاڑھا", "اترا اشاڑھا", "شرون", "دھنشٹھا",
+        "شتبھشا", "پوروا بھادرپد", "اترا بھادرپد", "ریوتی"
+    )
+
+    private val nakshatrasAssamese = listOf(
+        "অশ্বিনী", "ভৰণী", "কৃত্তিকা", "ৰোহিণী", "মৃগশিৰা", "আৰ্দ্ৰা",
+        "পুনৰ্বসু", "পুষ্যা", "অশ্লেষা", "মঘা", "পূৰ্বফল্গুনী", "উত্তৰফল্গুনী",
+        "হস্তা", "চিত্ৰা", "স্বাতী", "বিশাখা", "অনুৰাধা", "জ্যেষ্ঠা",
+        "মূলা", "পূৰ্বাষাঢ়া", "উত্তৰাষাঢ়া", "শ্ৰৱণা", "ধনিষ্ঠা",
+        "শতভিষা", "পূৰ্বভাদ্ৰপদ", "উত্তৰভাদ্ৰপদ", "ৰেৱতী"
     )
 
     private val yogasEn = listOf(
@@ -267,6 +292,33 @@ object PanchangLocalization {
         "ઇન્દ્ર", "વૈધૃતિ"
     )
 
+    private val yogasPunjabi = listOf(
+        "ਵਿਸ਼ਕੰਭ", "ਪ੍ਰੀਤੀ", "ਆਯੁਸ਼ਮਾਨ", "ਸੌਭਾਗਯ", "ਸ਼ੋਭਨ",
+        "ਅਤਿਗੰਡ", "ਸੁਕਰਮਾ", "ਧ੍ਰਿਤੀ", "ਸ਼ੂਲ", "ਗੰਡ",
+        "ਵ੍ਰਿੱਧੀ", "ਧਰੁਵ", "ਵਿਆਘਾਤ", "ਹਰਸ਼ਣ", "ਵਜਰ",
+        "ਸਿੱਧੀ", "ਵਿਅਤੀਪਾਤ", "ਵਰੀਯਾਨ", "ਪਰਿਘ", "ਸ਼ਿਵ",
+        "ਸਿੱਧ", "ਸਾਧਯ", "ਸ਼ੁਭ", "ਸ਼ੁਕਲ", "ਬ੍ਰਹਮ",
+        "ਇੰਦਰ", "ਵੈਧ੍ਰਿਤੀ"
+    )
+
+    private val yogasUrdu = listOf(
+        "وشکمبھ", "پریتی", "آیوشمان", "سوبھاگیہ", "شوبھن",
+        "اتی گنڈ", "سکرما", "دھرتی", "شول", "گنڈ",
+        "وردھی", "دھرو", "ویاگھات", "ہرشن", "وجر",
+        "سدھی", "ویتپات", "وریان", "پریگھ", "شیو",
+        "سدھ", "سادھیہ", "شبھ", "شکل", "برہم",
+        "اندر", "ویدھرتی"
+    )
+
+    private val yogasAssamese = listOf(
+        "বিষ্কম্ভ", "প্ৰীতি", "আয়ুষ্মান", "সৌভাগ্য", "শোভন",
+        "অতিগণ্ড", "সুকৰ্মা", "ধৃতি", "শূল", "গণ্ড",
+        "বৃদ্ধি", "ধ্ৰুৱ", "ব্যাঘাত", "হৰ্ষণ", "বজ্ৰ",
+        "সিদ্ধি", "ব্যতীপাত", "বৰীয়ান", "পৰিঘ", "শিৱ",
+        "সিদ্ধ", "সাধ্য", "শুভ", "শুক্ল", "ব্ৰহ্ম",
+        "ইন্দ্ৰ", "বৈধৃতি"
+    )
+
     private val movableKaranasEn = listOf("Bava", "Balava", "Kaulava", "Taitila", "Garaja", "Vanija", "Vishti (Bhadra)")
     private val movableKaranasDevanagari = listOf("बव", "बालव", "कौलव", "तैतिल", "गर", "वणिज", "विष्टि (भद्रा)")
     private val movableKaranasOdia = listOf("ବବ", "ବାଳବ", "କୌଳବ", "ତୈତିଳ", "ଗର", "ବଣିଜ", "ବିଷ୍ଟି (ଭଦ୍ରା)")
@@ -276,6 +328,58 @@ object PanchangLocalization {
     private val movableKaranasKannada = listOf("ಬವ", "ಬಾಲವ", "ಕೌಲವ", "ತೈತಿಲ", "ಗರಜ", "ವಣಿಜ", "ವಿಷ್ಟಿ (ಭದ್ರ)")
     private val movableKaranasMalayalam = listOf("ബവം", "ബാലവം", "കൗലവം", "തൈതുലം", "ഗരജം", "വണിജം", "വിഷ്ടി (ഭദ്ര)")
     private val movableKaranasGujarati = listOf("બવ", "બાલવ", "કૌલવ", "તૈતિલ", "ગરજ", "વણિજ", "વિષ્ટિ (ભદ્રા)")
+    private val movableKaranasPunjabi = listOf("ਬਵ", "ਬਾਲਵ", "ਕੌਲਵ", "ਤੈਤਿਲ", "ਗਰ", "ਵਣਿਜ", "ਵਿਸ਼ਟੀ (ਭਦਰਾ)")
+    private val movableKaranasUrdu = listOf("بو", "بالو", "کولو", "تیتل", "گرج", "ونج", "وشتی (بھدرا)")
+    private val movableKaranasAssamese = listOf("বৱ", "বালৱ", "কৌলৱ", "তৈতিল", "গৰ", "বণিজ", "বিষ্টি (ভদ্ৰা)")
+
+    private val rashisEn = listOf(
+        "Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya",
+        "Tula", "Vrishchika", "Dhanu", "Makara", "Kumbha", "Meena"
+    )
+    private val rashisDevanagari = listOf(
+        "मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या",
+        "तुला", "वृश्चिक", "धनु", "मकर", "कुंभ", "मीन"
+    )
+    private val rashisBengali = listOf(
+        "মেষ", "বৃষ", "মিথুন", "কর্কট", "সিংহ", "কন্যা",
+        "তুলা", "বৃশ্চিক", "ধনু", "মকর", "কুম্ভ", "মীন"
+    )
+    private val rashisAssamese = listOf(
+        "মেষ", "বৃষ", "মিথুন", "কৰ্কট", "সিংহ", "কন্যা",
+        "তুলা", "বৃশ্চিক", "ধনু", "মকৰ", "কুম্ভ", "মীন"
+    )
+    private val rashisTelugu = listOf(
+        "మేషం", "వృషభం", "మిథునం", "కర్కాటకం", "సింహం", "కన్య",
+        "తుల", "వృశ్చికం", "ధనుస్సు", "మకరం", "కుంభం", "మీనం"
+    )
+    private val rashisTamil = listOf(
+        "மேஷம்", "ரிஷபம்", "மிதுனம்", "கடகம்", "சிம்மம்", "கன்னி",
+        "துலாம்", "விருச்சிகம்", "தனுசு", "மகரம்", "கும்பம்", "மீனம்"
+    )
+    private val rashisUrdu = listOf(
+        "میش", "ورشبھ", "متھن", "کرک", "سنگھ", "کنیا",
+        "تلا", "ورشچک", "دھنو", "مکر", "کمبھ", "مین"
+    )
+    private val rashisGujarati = listOf(
+        "મેષ", "વૃષભ", "મિથુન", "કર્ક", "સિંહ", "કન્યા",
+        "તુલા", "વૃશ્ચિક", "ધનુ", "મકર", "કુંભ", "મીન"
+    )
+    private val rashisKannada = listOf(
+        "ಮೇಷ", "ವೃಷಭ", "ಮಿಥುನ", "ಕರ್ಕಾಟಕ", "ಸಿಂಹ", "ಕನ್ಯಾ",
+        "ತುಲಾ", "ವೃಶ್ಚಿಕ", "ಧನು", "ಮಕರ", "ಕುಂಭ", "ಮೀನ"
+    )
+    private val rashisOdia = listOf(
+        "ମେଷ", "ବୃଷ", "ମିଥୁନ", "କର୍କଟ", "ସିଂହ", "କନ୍ୟା",
+        "ତୁଳା", "ବିଛା", "ଧନୁ", "ମକର", "କୁମ୍ଭ", "ମୀନ"
+    )
+    private val rashisMalayalam = listOf(
+        "മേടം", "ഇടവം", "മിഥുനം", "കർക്കടകം", "ചിങ്ങം", "കന്നി",
+        "തുലാം", "വൃശ്ചികം", "ധനു", "മകരം", "കുംഭം", "മീനം"
+    )
+    private val rashisPunjabi = listOf(
+        "ਮੇਖ", "ਬ੍ਰਿਖ", "ਮਿਥੁਨ", "ਕਰਕ", "ਸਿੰਘ", "ਕੰਨਿਆ",
+        "ਤੁਲਾ", "ਬ੍ਰਿਸ਼ਚਕ", "ਧਨੁ", "ਮਕਰ", "ਕੁੰਭ", "ਮੀਨ"
+    )
 
     private fun isDevanagari(code: String): Boolean =
         code in setOf("hi", "mr", "sa", "ne", "mai", "kok", "doi", "brx")
@@ -283,7 +387,8 @@ object PanchangLocalization {
     fun tithiName(code: String, index: Int): String = when {
         isDevanagari(code) -> tithisDevanagari[index]
         code == "or" -> tithisOdia[index]
-        code == "bn" || code == "as" -> tithisBengali[index]
+        code == "bn" -> tithisBengali[index]
+        code == "as" -> tithisAssamese[index]
         code == "te" -> tithisTelugu[index]
         code == "ta" -> tithisTamil[index]
         code == "kn" -> tithisKannada[index]
@@ -297,7 +402,8 @@ object PanchangLocalization {
     fun pakshaName(code: String, isShukla: Boolean): String = when {
         isDevanagari(code) -> if (isShukla) "शुक्ल पक्ष" else "कृष्ण पक्ष"
         code == "or" -> if (isShukla) "ଶୁକ୍ଳ ପକ୍ଷ" else "କୃଷ୍ଣ ପକ୍ଷ"
-        code == "bn" || code == "as" -> if (isShukla) "শুক্লপক্ষ" else "কৃষ্ণপক্ষ"
+        code == "bn" -> if (isShukla) "শুক্লপক্ষ" else "কৃষ্ণপক্ষ"
+        code == "as" -> if (isShukla) "শুক্ল পক্ষ" else "কৃষ্ণ পক্ষ"
         code == "te" -> if (isShukla) "శుక్ల పక్షం" else "కృష్ణ పక్షం"
         code == "ta" -> if (isShukla) "சுக்ல பக்ஷம் (வளர்பிறை)" else "கிருஷ்ண பக்ஷம் (தேய்பிறை)"
         code == "kn" -> if (isShukla) "ಶುಕ್ಲ ಪಕ್ಷ" else "ಕೃಷ್ಣ ಪಕ್ಷ"
@@ -311,26 +417,49 @@ object PanchangLocalization {
     fun nakshatraName(code: String, index: Int): String = when {
         isDevanagari(code) -> nakshatrasDevanagari[index]
         code == "or" -> nakshatrasOdia[index]
-        code == "bn" || code == "as" -> nakshatrasBengali[index]
+        code == "bn" -> nakshatrasBengali[index]
+        code == "as" -> nakshatrasAssamese[index]
         code == "te" -> nakshatrasTelugu[index]
         code == "ta" -> nakshatrasTamil[index]
         code == "kn" -> nakshatrasKannada[index]
         code == "ml" -> nakshatrasMalayalam[index]
         code == "gu" -> nakshatrasGujarati[index]
         code == "pa" -> nakshatrasPunjabi[index]
+        code in setOf("ur", "ks", "sd") -> nakshatrasUrdu[index]
         else -> nakshatrasEn[index]
     }
 
     fun yogaName(code: String, index: Int): String = when {
         isDevanagari(code) -> yogasDevanagari[index]
         code == "or" -> yogasOdia[index]
-        code == "bn" || code == "as" -> yogasBengali[index]
+        code == "bn" -> yogasBengali[index]
+        code == "as" -> yogasAssamese[index]
         code == "te" -> yogasTelugu[index]
         code == "ta" -> yogasTamil[index]
         code == "kn" -> yogasKannada[index]
         code == "ml" -> yogasMalayalam[index]
         code == "gu" -> yogasGujarati[index]
+        code == "pa" -> yogasPunjabi[index]
+        code in setOf("ur", "ks", "sd") -> yogasUrdu[index]
         else -> yogasEn[index]
+    }
+
+    fun rashiName(code: String, index: Int): String {
+        val safeIdx = index.coerceIn(0, 11)
+        return when {
+            isDevanagari(code) -> rashisDevanagari[safeIdx]
+            code == "or" -> rashisOdia[safeIdx]
+            code == "bn" -> rashisBengali[safeIdx]
+            code == "as" -> rashisAssamese[safeIdx]
+            code == "te" -> rashisTelugu[safeIdx]
+            code == "ta" -> rashisTamil[safeIdx]
+            code == "kn" -> rashisKannada[safeIdx]
+            code == "ml" -> rashisMalayalam[safeIdx]
+            code == "gu" -> rashisGujarati[safeIdx]
+            code == "pa" -> rashisPunjabi[safeIdx]
+            code in setOf("ur", "ks", "sd") -> rashisUrdu[safeIdx]
+            else -> rashisEn[safeIdx]
+        }
     }
 
     fun karanaName(code: String, halfTithiIndex: Int): String {
@@ -346,20 +475,26 @@ object PanchangLocalization {
             val dev = listOf("किंस्तुघ्न", "शकुनि", "चतुष्पद", "नाग")
             val oria = listOf("କିଂସ୍ତୁଘ୍ନ", "ଶକୁନି", "ଚତୁଷ୍ପଦ", "ନାଗ")
             val bn = listOf("কিংস্তুঘ্ন", "শকুনি", "চতুষ্পদ", "নাগ")
+            val asList = listOf("কিংস্তুঘ্ন", "শকুনি", "চতুষ্পদ", "নাগ")
             val te = listOf("కింస్తుఘ్న", "శకుని", "చతుష్పాద", "నాగ")
             val ta = listOf("கிம்ஸ்துக்னம்", "சகுனி", "சதுஷ்பாதம்", "நாகவம்")
             val kn = listOf("ಕಿಂಸ್ತುಘ್ನ", "ಶಕುನಿ", "ಚತುಷ್ಪಾದ", "ನಾಗ")
             val ml = listOf("കിംസ്തുഘ്നം", "ശകുനി", "ചതുഷ്പാദം", "നാഗം")
             val gu = listOf("કિંસ્તુઘ્ન", "શકુનિ", "ચતુષ્પદ", "નાગ")
+            val pa = listOf("ਕਿੰਸਤੁਘਨ", "ਸ਼ਕੁਨੀ", "ਚਤੁਸ਼ਪਦ", "ਨਾਗ")
+            val ur = listOf("کنستگھن", "شکنی", "چتشپد", "ناگ")
             return when {
                 isDevanagari(code) -> dev[fixedKey]
                 code == "or" -> oria[fixedKey]
-                code == "bn" || code == "as" -> bn[fixedKey]
+                code == "bn" -> bn[fixedKey]
+                code == "as" -> asList[fixedKey]
                 code == "te" -> te[fixedKey]
                 code == "ta" -> ta[fixedKey]
                 code == "kn" -> kn[fixedKey]
                 code == "ml" -> ml[fixedKey]
                 code == "gu" -> gu[fixedKey]
+                code == "pa" -> pa[fixedKey]
+                code in setOf("ur", "ks", "sd") -> ur[fixedKey]
                 else -> en[fixedKey]
             }
         }
@@ -367,12 +502,15 @@ object PanchangLocalization {
         return when {
             isDevanagari(code) -> movableKaranasDevanagari[idx]
             code == "or" -> movableKaranasOdia[idx]
-            code == "bn" || code == "as" -> movableKaranasBengali[idx]
+            code == "bn" -> movableKaranasBengali[idx]
+            code == "as" -> movableKaranasAssamese[idx]
             code == "te" -> movableKaranasTelugu[idx]
             code == "ta" -> movableKaranasTamil[idx]
             code == "kn" -> movableKaranasKannada[idx]
             code == "ml" -> movableKaranasMalayalam[idx]
             code == "gu" -> movableKaranasGujarati[idx]
+            code == "pa" -> movableKaranasPunjabi[idx]
+            code in setOf("ur", "ks", "sd") -> movableKaranasUrdu[idx]
             else -> movableKaranasEn[idx]
         }
     }

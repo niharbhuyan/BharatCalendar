@@ -13,11 +13,11 @@ import com.google.firebase.ai.type.ImageConfig
 import com.google.firebase.ai.type.ImagePart
 import com.example.data.panchang.classifyTransientAiError
 import com.google.firebase.ai.type.ImageSize
+import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.ResponseModality
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.Tool
-import com.google.firebase.ai.type.UnknownException
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
@@ -95,10 +95,11 @@ enum class ImageAspectRatioOption(val label: String, val sdkRatio: AspectRatio) 
 }
 
 enum class CulturalWisdomTopic(val label: String, val focusPrompt: String) {
-    ALL("All Topics", "Indian festivals, verified festival dates, regional traditions, and Panchang significance"),
+    ALL("All Topics", "Indian festivals, verified festival dates, regional traditions, Hindu mythology, and Panchang significance"),
     FESTIVALS("Festivals", "real-time verified festival dates, histories, sacred stories, regional variations, and celebratory rituals of Indian festivals"),
-    TRADITIONS("Traditions", "cultural customs, regional heritage, vrats, folk practices, and festive cuisine"),
-    PANCHANG("Panchang", "Tithi, Nakshatra, Yoga, Karana, Muhurat, Rahu Kaal, and lunar-solar calendar astronomy")
+    TRADITIONS("Traditions", "cultural customs, Samskaras, regional heritage, vrats, folk practices, and festive cuisine"),
+    MYTHOLOGY("Mythology", "Hindu mythology, Puranas, Ramayana, Mahabharata, Dashavatara, Devi Mahatmyam, and philosophical symbolism"),
+    PANCHANG("Panchang", "Tithi, Nakshatra, Yoga, Karana, Muhurat rules, Rahu Kaal, and lunar-solar calendar astronomy")
 }
 
 data class AiDailyPanchangDetails(
@@ -201,16 +202,50 @@ class BharatAiService {
         )
     }
 
-    // 3. High Thinking deep reasoning model (gemini-4-argon, ThinkingLevel.HIGH, NO maxOutputTokens)
-    private val deepThinkingModel by lazy {
+    // 3. High Thinking Cultural Q&A models (gemini-4-hydrogen ThinkingLevel.HIGH -> gemini-3.5-flash-lite ThinkingLevel.MEDIUM failover, NO maxOutputTokens cap)
+    private val highThinkingCulturalInstruction: Content by lazy {
+        content {
+            text(
+                """
+                You are Bharat Calendar's Senior Vedic, Cultural & Indology Scholar specializing in:
+                1. Indian Traditions (Shodasha Samskaras, Vratas, Pujas, temple customs, regional dharma and etiquette)
+                2. Hindu Mythology (Ramayana, Mahabharata, Mahapuranas, Dashavatara, Devi Mahatmyam, symbolic philosophy, and regional retellings)
+                3. Panchang Rules & Calendar Astronomy (Udaya Tithi vs. Pradosha/Nishita/Madhyahna Vyapini rules, Amanta vs. Purnimanta months, Adhika Masa, Tithi, Nakshatra, Yoga, Karana, Bhadra, Panchaka, Choghadiya, Abhijit Muhurat, Rahu Kaal, and Drik vs. Surya Siddhanta Panjikas)
+                4. Regional Indian Festivals across all 28 states and 8 Union Territories.
+
+                Reason deeply and accurately before answering. Distinguish clearly between classical Dharmashastra/Puranic sources and regional folk traditions, avoid fabricating verses, and honor regional diversity respectfully.
+                Always respond in the user's requested Indian language and script when asked while preserving authentic Sanskrit and regional terms.
+                """.trimIndent()
+            )
+        }
+    }
+
+    private val highThinkingCulturalPrimaryModel by lazy {
         Firebase.ai.generativeModel(
-            modelName = "gemini-4-argon",
+            modelName = "gemini-4-hydrogen",
+            systemInstruction = highThinkingCulturalInstruction,
             generationConfig = generationConfig {
                 thinkingConfig = thinkingConfig {
                     thinkingLevel = ThinkingLevel.HIGH
                 }
             }
         )
+    }
+
+    private val highThinkingCulturalFallbackModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            systemInstruction = highThinkingCulturalInstruction,
+            generationConfig = generationConfig {
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = ThinkingLevel.MEDIUM
+                }
+            }
+        )
+    }
+
+    private val deepThinkingModel by lazy {
+        highThinkingCulturalPrimaryModel
     }
 
     // 4. Structured Daily Panchang JSON models (Tithi, Nakshatra, Yoga, Karana + timings)
@@ -430,8 +465,73 @@ class BharatAiService {
     }
 
     /**
+     * Streams a real-time Google Search-grounded lookup for upcoming regional Indian holidays
+     * and auspicious Muhurtas anchored on today's date, selected Indian State/UT, optional
+     * religious tradition, regional Panjika, and target Indian language.
+     * Uses gemini-4-hydrogen (ThinkingLevel.LOW, 25s timeout) with automatic failover to
+     * gemini-3.5-flash-lite (ThinkingLevel.MINIMAL, 35s timeout) on transient errors.
+     */
+    fun streamUpcomingRegionalHolidaysAndMuhurtas(
+        todayIso: String,
+        targetYear: Int,
+        state: IndianState,
+        almanacName: String,
+        scope: FestivalLookupScope,
+        language: IndianLanguage,
+        religionFilterLabel: String? = null,
+        customQuery: String = ""
+    ): Flow<StreamChunkResult> = flow {
+        val religionLine = religionFilterLabel?.takeIf { it.isNotBlank() }
+            ?.let { "Preferred Religious / Cultural Tradition Focus: $it\n" }
+            ?: "Religious Coverage: Include Hindu, Islamic, Sikh, Christian, Buddhist, Jain, Parsi/Zoroastrian, and Civic/State observances as relevant.\n"
+        val customLine = customQuery.trim().takeIf { it.isNotEmpty() }
+            ?.let { "User Lookup Query: $it\n" }
+            ?: ""
+
+        val prompt = """
+            Use live Google Search from authoritative Indian sources (official state government holiday gazettes, Drik Panchang, regional Panjikas, and trusted cultural almanacs) to fetch accurate, real-time upcoming Indian holidays and auspicious Muhurtas.
+            Current Reference Date (Today): $todayIso (Target Calendar Year: $targetYear)
+            Selected Indian State / UT: ${state.displayName} (${state.code})
+            Regional Almanac / Panjika Tradition: $almanacName
+            Lookup Mode: ${scope.label} — ${scope.promptDirective}
+            $religionLine$customLine
+            Target Language: ${language.englishName} (${language.nativeName}, script: ${language.scriptName}).
+
+            Format your response strictly using these tagged lines (one item per line, plain text, no markdown tables):
+            [SUMMARY] 2-3 concise sentences in ${language.englishName} (${language.nativeName}) summarizing the key upcoming holidays and auspicious Muhurtas for ${state.displayName}.
+            [FESTIVAL] YYYY-MM-DD | Festival Name in ${language.nativeName} (${language.scriptName}) | English Festival Name | Religion/Tradition | State/Region | Key Tithi, Puja Muhurat (IST), or Official Holiday Status
+            [MUHURTA] YYYY-MM-DD | Auspicious Muhurta Title in ${language.nativeName} & English | Exact IST Time Window (e.g., 07:12 AM - 11:45 AM IST) | Tithi & Nakshatra | Best Ceremony / Ritual Purpose
+
+            Provide 5 to 8 verified [FESTIVAL] entries and 3 to 5 verified [MUHURTA] entries anchored on or after $todayIso (or within $targetYear if the user asked for a specific festival/year). Ensure every Gregorian date is in strict YYYY-MM-DD format and every localized name uses authentic ${language.scriptName} script.
+        """.trimIndent()
+
+        var succeeded = false
+        try {
+            withTimeout(PRIMARY_TIMEOUT_MS) {
+                streamFromModel(searchGroundedPrimaryModel, prompt).collect { emit(it) }
+            }
+            succeeded = true
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Search-grounded upcoming lookup primary timed out; failing over to flash-lite", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) throw e
+            Log.w(TAG, "Search-grounded upcoming lookup primary hit transient error; failing over", e)
+        }
+
+        if (!succeeded) {
+            withTimeout(FALLBACK_TIMEOUT_MS) {
+                streamFromModel(searchGroundedFallbackModel, prompt).collect { emit(it) }
+            }
+        }
+    }
+
+    /**
      * Streams a complex cultural, astronomical Panchang, or multi-day festival planning query
-     * using gemini-4-carbon with ThinkingLevel.HIGH (and no maxOutputTokens).
+     * using High-Thinking reasoning (gemini-4-hydrogen ThinkingLevel.HIGH with failover to
+     * gemini-3.5-flash-lite ThinkingLevel.MEDIUM).
      */
     fun streamHighThinkingQuery(
         query: String,
@@ -440,7 +540,7 @@ class BharatAiService {
         stateName: String
     ): Flow<StreamChunkResult> = flow {
         val fullPrompt = """
-            You are a deeply knowledgeable scholar of Indian calendars (Vikram Samvat, Saka Samvat, Tamil/Malayalam solar, Bengali, Kashmiri, Islamic Hijri, and Nanakshahi calendars), Panchang astronomy, and Indian regional cultural traditions.
+            You are a deeply knowledgeable scholar of Indian calendars (Vikram Samvat, Saka Samvat, Tamil/Malayalam solar, Bengali, Kashmiri, Islamic Hijri, and Nanakshahi calendars), Panchang astronomy, Hindu mythology, and Indian regional cultural traditions.
             User's preferred language: $languageEnglishName ($languageNativeName).
             User's selected Indian region/state: $stateName.
             Provide a thorough, nuanced, well-structured answer in $languageEnglishName ($languageNativeName).
@@ -448,9 +548,122 @@ class BharatAiService {
             Complex Query: $query
         """.trimIndent()
 
-        withTimeout(DEEP_THINKING_TIMEOUT_MS) {
-            streamFromModel(deepThinkingModel, fullPrompt).collect { emit(it) }
+        var succeeded = false
+        try {
+            withTimeout(35_000L) {
+                streamFromModel(highThinkingCulturalPrimaryModel, fullPrompt).collect { emit(it) }
+            }
+            succeeded = true
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "High-thinking query primary timed out; failing over to flash-lite", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) throw e
+            Log.w(TAG, "High-thinking query primary hit transient error; failing over", e)
         }
+
+        if (!succeeded) {
+            withTimeout(25_000L) {
+                streamFromModel(highThinkingCulturalFallbackModel, fullPrompt).collect { emit(it) }
+            }
+        }
+    }
+
+    /**
+     * Multi-turn High-Thinking Cultural Q&A streaming engine for Indian Traditions,
+     * Hindu Mythology, Panchang Rules, and Regional Festivals.
+     * Uses gemini-4-hydrogen (ThinkingLevel.HIGH, 35s primary timeout) with automatic
+     * failover to gemini-3.5-flash-lite (ThinkingLevel.MEDIUM, 25s fallback timeout)
+     * while preserving full multi-turn conversation context.
+     */
+    fun streamHighThinkingCulturalQa(
+        question: String,
+        domain: CulturalQaDomain,
+        language: IndianLanguage,
+        stateName: String,
+        almanacName: String,
+        panchangContext: String,
+        priorTurns: List<HighThinkingQaTurn> = emptyList()
+    ): Flow<StreamChunkResult> = flow {
+        val history = mutableListOf<Content>()
+        priorTurns.takeLast(5).forEach { turn ->
+            history.add(content("user") { text("[Domain: ${turn.domain.title}] ${turn.question}") })
+            history.add(content("model") { text(turn.answer.rawText.take(1800)) })
+        }
+
+        val panchangBlock = if (panchangContext.isNotBlank()) {
+            "Current Active Panchang Context: $panchangContext\n"
+        } else {
+            ""
+        }
+
+        val prompt = """
+            Scholarly Domain: ${domain.title} (${domain.focusDirective})
+            User Language & Script: ${language.englishName} (${language.nativeName}, ${language.scriptName})
+            User Indian State / Region: $stateName
+            Regional Panjika / Almanac Tradition: $almanacName
+            $panchangBlock
+            Respond in ${language.englishName} (${language.nativeName}) using authentic ${language.scriptName} script where natural, keeping Sanskrit/regional terms clear.
+            Structure your scholarly answer using these exact tags (plain text, no markdown tables):
+            [ESSENCE] 2-3 clear sentences directly answering the core question.
+            [DEEP_ANALYSIS] Thorough, well-reasoned step-by-step cultural, mythological, or astronomical explanation (2-4 concise paragraphs or crisp bullet points).
+            [REGIONAL_PERSPECTIVE] How $stateName and other Indian regions or regional Panjikas ($almanacName) observe or interpret this topic.
+            [SCRIPTURAL_OR_PANCHANG_RULE] Key classical textual source (e.g., Purana, Itihasa, Dharma Sindhu, Nirnaya Sindhu, Surya Siddhanta) or exact Panchang astronomical rule involved.
+            [FOLLOW_UP] 3 concise, insightful follow-up questions the user might ask next, separated by |
+
+            User Question: $question
+        """.trimIndent()
+
+        var succeeded = false
+        try {
+            withTimeout(35_000L) {
+                streamChatFromModel(highThinkingCulturalPrimaryModel, history, prompt).collect { emit(it) }
+            }
+            succeeded = true
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "High-thinking Cultural Q&A primary timed out; failing over to flash-lite", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) throw e
+            Log.w(TAG, "High-thinking Cultural Q&A primary hit transient error; failing over", e)
+        }
+
+        if (!succeeded) {
+            withTimeout(25_000L) {
+                streamChatFromModel(highThinkingCulturalFallbackModel, history, prompt).collect { emit(it) }
+            }
+        }
+    }
+
+    private fun streamChatFromModel(
+        model: GenerativeModel,
+        history: List<Content>,
+        userMessage: String
+    ): Flow<StreamChunkResult> = flow {
+        val chat = model.startChat(history = history)
+        val buffer = StringBuilder()
+        chat.sendMessageStream(userMessage).collect { chunk ->
+            val delta = chunk.text
+            if (!delta.isNullOrEmpty()) {
+                buffer.append(delta)
+                emit(
+                    StreamChunkResult(
+                        accumulatedText = buffer.toString(),
+                        isComplete = false
+                    )
+                )
+            }
+        }
+        emit(
+            StreamChunkResult(
+                accumulatedText = buffer.toString(),
+                isComplete = true
+            )
+        )
     }
 
     private fun streamFromModel(
@@ -620,9 +833,9 @@ class BharatAiService {
                 buffer.toString()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: UnknownException) {
-                if (!isTransientAiFailure(e)) throw e
-                Log.w(TAG, "AI Daily Panchang stream hit UnknownException; retrying unary generateContent", e)
+            } catch (e: Exception) {
+                if (!isTransientAiFailure(e) || e is QuotaExceededException) throw e
+                Log.w(TAG, "AI Daily Panchang stream hit ${e.javaClass.simpleName}; retrying unary generateContent", e)
                 model.generateContent(prompt).text.orEmpty()
             }
         }
@@ -783,7 +996,7 @@ class BharatAiService {
             almanacName: String,
             fetchedEpochMs: Long = System.currentTimeMillis()
         ): AiDailyPanchangDetails {
-            val trimmed = jsonText.trim()
+            val trimmed = jsonText.trim().trimStart('\uFEFF').trim()
             if (trimmed.isBlank() || !trimmed.startsWith("{") || !trimmed.endsWith("}")) {
                 throw IllegalStateException("AI returned an empty or malformed daily Panchang response.")
             }

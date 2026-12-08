@@ -54,16 +54,22 @@ import androidx.compose.material.icons.rounded.MyLocation
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.data.panchang.AppAutoSyncState
+import com.example.data.panchang.MuhuratCalculationResult
+import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.MuhuratTimePreference
 import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanjikaComparisonMode
 import com.example.data.panchang.PanjikaComparisonReport
 import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
+import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
+import com.example.data.panchang.VedicRashi
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalCalendarStrings
 import com.example.ui.theme.LocalUltraHd4kConfig
+import com.example.viewmodel.MuhuratCalculatorConfig
 
 private enum class PanjikaScreenTraditionFilter(val label: String) {
     ALL("All (23)"),
@@ -97,7 +103,20 @@ fun PanjikaScreen(
     onToggleLiveMomentMode: (Boolean) -> Unit = {},
     onRequestLocationDetect: () -> Unit = {},
     onSelectLocationPreset: (PanchangLocationPreset) -> Unit = {},
-    onSetCustomLocation: (Double, Double, String, IndianState) -> Unit = { _, _, _, _ -> }
+    onSetCustomLocation: (Double, Double, String, IndianState) -> Unit = { _, _, _, _ -> },
+    muhuratConfig: MuhuratCalculatorConfig = MuhuratCalculatorConfig(),
+    calculatedMuhurats: List<MuhuratCalculationResult> = emptyList(),
+    userRashi: VedicRashi = VedicRashi.MESHA,
+    userNakshatraIndex: Int = 0,
+    onSelectMuhuratCeremony: (MuhuratCeremony) -> Unit = {},
+    onShiftMuhuratStartDateDays: (Int) -> Unit = {},
+    onResetMuhuratStartDateToday: () -> Unit = {},
+    onSelectMuhuratScanDays: (Int) -> Unit = {},
+    onSelectMuhuratTimePreference: (MuhuratTimePreference) -> Unit = {},
+    onToggleMuhuratPersonalMatch: (Boolean) -> Unit = {},
+    onUpdateKundaliProfile: (Int, Int) -> Unit = { _, _ -> },
+    onSaveMuhuratReminder: (MuhuratCalculationResult) -> Unit = {},
+    onAskAboutMuhurat: (String) -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val ultraHd = LocalUltraHd4kConfig.current
@@ -314,6 +333,62 @@ fun PanjikaScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "shubh_muhurta_calculator") {
+                val effectiveMuhurats = remember(
+                    calculatedMuhurats,
+                    muhuratConfig,
+                    language.code,
+                    selectedState,
+                    currentDatePanchang.latitude,
+                    currentDatePanchang.longitude,
+                    activeAlmanac.id,
+                    userRashi,
+                    userNakshatraIndex
+                ) {
+                    if (calculatedMuhurats.isNotEmpty()) {
+                        calculatedMuhurats
+                    } else {
+                        ShubhMuhurtaCalculatorEngine.calculateMuhurats(
+                            startYear = muhuratConfig.startDate.year,
+                            startMonth = muhuratConfig.startDate.month,
+                            startDay = muhuratConfig.startDate.day,
+                            ceremony = muhuratConfig.ceremony,
+                            language = language,
+                            state = selectedState,
+                            latitude = currentDatePanchang.latitude,
+                            longitude = currentDatePanchang.longitude,
+                            locationLabel = currentDatePanchang.locationLabel,
+                            almanacName = activeAlmanac.nativeName,
+                            daysToScan = muhuratConfig.daysToScan,
+                            timePreference = muhuratConfig.timePreference,
+                            includePersonalMatch = muhuratConfig.includePersonalMatch,
+                            userRashi = userRashi,
+                            userNakshatraIndex = userNakshatraIndex
+                        )
+                    }
+                }
+                ShubhMuhurtaCalculatorCard(
+                    config = muhuratConfig,
+                    results = effectiveMuhurats,
+                    language = language,
+                    locationLabel = currentDatePanchang.locationLabel,
+                    coordinatesLabel = currentDatePanchang.coordinatesLabel,
+                    almanacName = activeAlmanac.nativeName,
+                    userRashi = userRashi,
+                    userNakshatraIndex = userNakshatraIndex,
+                    onSelectCeremony = onSelectMuhuratCeremony,
+                    onShiftStartDateDays = onShiftMuhuratStartDateDays,
+                    onResetStartDateToday = onResetMuhuratStartDateToday,
+                    onSelectScanDays = onSelectMuhuratScanDays,
+                    onSelectTimePreference = onSelectMuhuratTimePreference,
+                    onTogglePersonalMatch = onToggleMuhuratPersonalMatch,
+                    onUpdateKundaliProfile = onUpdateKundaliProfile,
+                    onJumpToDateIso = onJumpToDateIso,
+                    onSaveMuhuratReminder = onSaveMuhuratReminder,
+                    onAskAboutMuhurat = onAskAboutMuhurat
+                )
             }
 
             item(key = "panjika_comparison_card") {

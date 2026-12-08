@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ভাৰত কেলেণ্ডাৰ</string>
+    <string name="panchang_widget_label">দৈনিক পঞ্জিকা</string>
+    <string name="panchang_widget_description">আজিৰ তিথি, নক্ষত্ৰ, যোগ, কৰণ আৰু স্থানীয় সূৰ্যোদয়ৰ সময় একেলগে চাওক।</string>
+
+    <string name="nav_calendar">কেলেণ্ডাৰ</string>
+    <string name="nav_festivals">উৎসৱ</string>
+    <string name="nav_ai_pandit">AI গাইড</string>
+    <string name="nav_card_studio">কাৰ্ড কলা</string>
+    <string name="nav_panjika">পঞ্জিকা</string>
+    <string name="nav_settings">ছেটিংছ</string>
+
+    <string name="panchang_title">দৈনিক পঞ্জিকা</string>
+    <string name="panchang_tithi">তিথি</string>
+    <string name="panchang_paksha">পক্ষ</string>
+    <string name="panchang_masa">মাহ</string>
+    <string name="panchang_nakshatra">নক্ষত্ৰ</string>
+    <string name="panchang_yoga">যোগ</string>
+    <string name="panchang_karana">কৰণ</string>
+    <string name="panchang_sunrise">সূৰ্যোদয়</string>
+    <string name="panchang_sunset">সূৰ্যাস্ত</string>
+    <string name="panchang_abhijit_muhurat">শুভ মুহূৰ্ত</string>
+    <string name="panchang_rahu_kaal">ৰাহুকাল</string>
+
+    <string name="action_today">আজি</string>
+    <string name="action_add_event">ইভেণ্ট যোগ কৰক</string>
+    <string name="action_detect_location">মোৰ ৰাজ্য চিনাক্ত কৰক</string>
+    <string name="action_change_city">চহৰ সলনি কৰক</string>
+    <string name="action_save">সংৰক্ষণ</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_delete">মচক</string>
+
+    <string name="region_all_india">সমগ্ৰ ভাৰত</string>
+    <string name="language_settings_title">এপৰ ভাষা</string>
+    <string name="follow_system_language">ডিভাইচৰ ছিষ্টেম ভাষা অনুসৰণ কৰক</string>
+    <string name="native_numerals_label">অসমীয়া সংখ্যা ব্যৱহাৰ কৰক</string>
+    <string name="festival_visibility_title">আঞ্চলিক আৰু ধৰ্মীয় বন্ধৰ ফিল্টাৰ</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%dটা উৎসৱ</item>
+        <item quantity="other">%dটা উৎসৱ</item>
+    </plurals>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ಭಾರತ್ ಕ್ಯಾಲೆಂಡರ್</string>
+    <string name="panchang_widget_label">ದೈನಂದಿನ ಪಂಚಾಂಗ</string>
+    <string name="panchang_widget_description">ಇಂದಿನ ತಿಥಿ, ನಕ್ಷತ್ರ, ಯೋಗ, ಕರಣ ಮತ್ತು ಸ್ಥಳೀಯ ಸೂರ್ಯೋದಯ ಸಮಯವನ್ನು ಒಂದೇ ನೋಟದಲ್ಲಿ ನೋಡಿ.</string>
+
+    <string name="nav_calendar">ಕ್ಯಾಲೆಂಡರ್</string>
+    <string name="nav_festivals">ಹಬ್ಬಗಳು</string>
+    <string name="nav_ai_pandit">AI ಮಾರ್ಗದರ್ಶಿ</string>
+    <string name="nav_card_studio">ಕಾರ್ಡ್ ಕಲೆ</string>
+    <string name="nav_panjika">ಪಂಚಾಂಗ</string>
+    <string name="nav_settings">ಸೆಟ್ಟಿಂಗ್‌ಗಳು</string>
+
+    <string name="panchang_title">ದೈನಂದಿನ ಪಂಚಾಂಗ</string>
+    <string name="panchang_tithi">ತಿಥಿ</string>
+    <string name="panchang_paksha">ಪಕ್ಷ</string>
+    <string name="panchang_masa">ಮಾಸ</string>
+    <string name="panchang_nakshatra">ನಕ್ಷತ್ರ</string>
+    <string name="panchang_yoga">ಯೋಗ</string>
+    <string name="panchang_karana">ಕರಣ</string>
+    <string name="panchang_sunrise">ಸೂರ್ಯೋದಯ</string>
+    <string name="panchang_sunset">ಸೂರ್ಯಾಸ್ತ</string>
+    <string name="panchang_abhijit_muhurat">ಅಭಿಜಿತ್ ಮುಹೂರ್ತ</string>
+    <string name="panchang_rahu_kaal">ರಾಹುಕಾಲ</string>
+
+    <string name="action_today">ಇಂದು</string>
+    <string name="action_add_event">ಕಾರ್ಯಕ್ರಮ ಸೇರಿಸಿ</string>
+    <string name="action_detect_location">ನನ್ನ ಸ್ಥಳ ಗುರುತಿಸಿ</string>
+    <string name="action_change_city">ನಗರ ಬದಲಿಸಿ</string>
+    <string name="action_save">ಉಳಿಸಿ</string>
+    <string name="action_cancel">ರದ್ದು</string>
+    <string name="action_delete">ಅಳಿಸಿ</string>
+
+    <string name="region_all_india">ಸಂಪೂರ್ಣ ಭಾರತ</string>
+    <string name="language_settings_title">ಆ್ಯಪ್ ಭಾಷೆ</string>
+    <string name="follow_system_language">ಸಾಧನದ ಸಿಸ್ಟಮ್ ಭಾಷೆಯನ್ನು ಅನುಸರಿಸಿ</string>
+    <string name="native_numerals_label">ಕನ್ನಡ ಅಂಕೆಗಳನ್ನು ಬಳಸಿ</string>
+    <string name="festival_visibility_title">ಪ್ರಾದೇಶಿಕ ಮತ್ತು ಧಾರ್ಮಿಕ ರಜೆ ಫಿಲ್ಟರ್‌ಗಳು</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%d ಹಬ್ಬ</item>
+        <item quantity="other">%d ಹಬ್ಬಗಳು</item>
+    </plurals>
+</resources>

@@ -6,14 +6,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.BharatAiService
 import com.example.data.ai.CardOverlayTheme
+import com.example.data.ai.CulturalQaDomain
+import com.example.data.ai.CulturalQaParser
 import com.example.data.ai.CulturalWisdomTopic
 import com.example.data.ai.FestivalGreetingCatalog
+import com.example.data.ai.FestivalLookupScope
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.ai.GroundedFestivalVerification
+import com.example.data.ai.GroundedLookupParser
+import com.example.data.ai.GroundedRegionalLookupResult
 import com.example.data.ai.GroundingSource
+import com.example.data.ai.HighThinkingQaTurn
 import com.example.data.ai.ImageAspectRatioOption
 import com.example.data.ai.ImageQualityTier
 import com.example.data.ai.ImageResolutionOption
+import com.example.data.holidays.IndianState
 import com.example.localization.IndianLanguage
 import com.google.firebase.ai.type.QuotaExceededException
 import kotlinx.coroutines.CancellationException
@@ -77,6 +84,51 @@ sealed interface GroundedFestivalUiState {
     data class Error(val festivalTitle: String, val message: String) : GroundedFestivalUiState
 }
 
+sealed interface GroundedLookupUiState {
+    data object Idle : GroundedLookupUiState
+    data class Loading(
+        val queryTitle: String,
+        val stateName: String,
+        val scope: FestivalLookupScope
+    ) : GroundedLookupUiState
+
+    data class Streaming(
+        val queryTitle: String,
+        val stateName: String,
+        val scope: FestivalLookupScope,
+        val partialPreview: String,
+        val sources: List<GroundingSource>,
+        val searchQueries: List<String>
+    ) : GroundedLookupUiState
+
+    data class Success(val result: GroundedRegionalLookupResult) : GroundedLookupUiState
+    data class Error(
+        val queryTitle: String,
+        val scope: FestivalLookupScope,
+        val message: String
+    ) : GroundedLookupUiState
+}
+
+sealed interface HighThinkingQaUiState {
+    data object Idle : HighThinkingQaUiState
+    data class Reasoning(
+        val domain: CulturalQaDomain,
+        val question: String
+    ) : HighThinkingQaUiState
+
+    data class Streaming(
+        val domain: CulturalQaDomain,
+        val question: String,
+        val previewText: String
+    ) : HighThinkingQaUiState
+
+    data class Error(
+        val domain: CulturalQaDomain,
+        val question: String,
+        val message: String
+    ) : HighThinkingQaUiState
+}
+
 sealed interface ImageStudioUiState {
     data object Idle : ImageStudioUiState
     data class Loading(val modelLabel: String, val sizeLabel: String, val ratioLabel: String) : ImageStudioUiState
@@ -120,6 +172,22 @@ class AiStudioViewModel(
     private val _groundedFestivalState = MutableStateFlow<GroundedFestivalUiState>(GroundedFestivalUiState.Idle)
     val groundedFestivalState: StateFlow<GroundedFestivalUiState> = _groundedFestivalState.asStateFlow()
 
+    private val _groundedLookupState = MutableStateFlow<GroundedLookupUiState>(GroundedLookupUiState.Idle)
+    val groundedLookupState: StateFlow<GroundedLookupUiState> = _groundedLookupState.asStateFlow()
+
+    // High-Thinking Cultural Q&A (Indian Traditions, Hindu Mythology, Panchang Rules, Regional Festivals)
+    private val _culturalQaDomain = MutableStateFlow(CulturalQaDomain.INDIAN_TRADITIONS)
+    val culturalQaDomain: StateFlow<CulturalQaDomain> = _culturalQaDomain.asStateFlow()
+
+    private val _culturalQaInput = MutableStateFlow("")
+    val culturalQaInput: StateFlow<String> = _culturalQaInput.asStateFlow()
+
+    private val _culturalQaState = MutableStateFlow<HighThinkingQaUiState>(HighThinkingQaUiState.Idle)
+    val culturalQaState: StateFlow<HighThinkingQaUiState> = _culturalQaState.asStateFlow()
+
+    private val _culturalQaThread = MutableStateFlow<List<HighThinkingQaTurn>>(emptyList())
+    val culturalQaThread: StateFlow<List<HighThinkingQaTurn>> = _culturalQaThread.asStateFlow()
+
     // Personalized Festival Greeting Card Studio state
     private val _selectedCardFestival = MutableStateFlow<GreetingCardFestival?>(null)
     val selectedCardFestival: StateFlow<GreetingCardFestival?> = _selectedCardFestival.asStateFlow()
@@ -162,6 +230,8 @@ class AiStudioViewModel(
 
     private var activeTextJob: Job? = null
     private var activeGroundedFestivalJob: Job? = null
+    private var activeGroundedLookupJob: Job? = null
+    private var activeHighThinkingQaJob: Job? = null
     private var activeImageJob: Job? = null
     private var activeWishJob: Job? = null
     private var lastAutoLanguageCode: String? = null
@@ -371,6 +441,203 @@ class AiStudioViewModel(
     fun dismissGroundedFestivalVerification() {
         activeGroundedFestivalJob?.cancel()
         _groundedFestivalState.value = GroundedFestivalUiState.Idle
+    }
+
+    fun lookupUpcomingFestivalsAndMuhurtas(
+        todayIso: String,
+        targetYear: Int,
+        state: IndianState,
+        almanacName: String,
+        scope: FestivalLookupScope,
+        language: IndianLanguage,
+        religionFilterLabel: String? = null,
+        customQuery: String = ""
+    ) {
+        val cleanCustom = customQuery.trim()
+        val effectiveScope = if (cleanCustom.isNotEmpty() && scope == FestivalLookupScope.CUSTOM) {
+            FestivalLookupScope.CUSTOM
+        } else {
+            scope
+        }
+        val queryTitle = when {
+            cleanCustom.isNotEmpty() -> cleanCustom
+            !religionFilterLabel.isNullOrBlank() -> "${effectiveScope.label} · $religionFilterLabel (${state.displayName})"
+            else -> "${effectiveScope.label} · ${state.displayName}"
+        }
+
+        activeGroundedLookupJob?.cancel()
+        activeGroundedLookupJob = viewModelScope.launch {
+            _groundedLookupState.value = GroundedLookupUiState.Loading(
+                queryTitle = queryTitle,
+                stateName = state.displayName,
+                scope = effectiveScope
+            )
+            try {
+                var finalText = ""
+                var finalSources = emptyList<GroundingSource>()
+                var finalQueries = emptyList<String>()
+
+                aiService.streamUpcomingRegionalHolidaysAndMuhurtas(
+                    todayIso = todayIso,
+                    targetYear = targetYear,
+                    state = state,
+                    almanacName = almanacName,
+                    scope = effectiveScope,
+                    language = language,
+                    religionFilterLabel = religionFilterLabel,
+                    customQuery = cleanCustom
+                ).collect { chunk ->
+                    finalText = chunk.accumulatedText
+                    finalSources = chunk.sources
+                    finalQueries = chunk.searchQueries
+                    if (finalText.isNotEmpty() && !chunk.isComplete) {
+                        _groundedLookupState.value = GroundedLookupUiState.Streaming(
+                            queryTitle = queryTitle,
+                            stateName = state.displayName,
+                            scope = effectiveScope,
+                            partialPreview = GroundedLookupParser.formatStreamingPreview(finalText),
+                            sources = finalSources,
+                            searchQueries = finalQueries
+                        )
+                    }
+                }
+
+                if (finalText.isNotBlank()) {
+                    val parsed = GroundedLookupParser.parse(
+                        queryTitle = queryTitle,
+                        stateName = state.displayName,
+                        languageCode = language.code,
+                        scope = effectiveScope,
+                        rawGroundedText = finalText,
+                        sources = finalSources,
+                        searchQueries = finalQueries
+                    )
+                    _groundedLookupState.value = GroundedLookupUiState.Success(parsed)
+                } else {
+                    _groundedLookupState.value = GroundedLookupUiState.Error(
+                        queryTitle = queryTitle,
+                        scope = effectiveScope,
+                        message = "Google Search grounding returned an empty response. Please try again."
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Search-grounded upcoming lookup timed out", e)
+                _groundedLookupState.value = GroundedLookupUiState.Error(
+                    queryTitle = queryTitle,
+                    scope = effectiveScope,
+                    message = "Live lookup timed out. Please retry in a moment."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Search-grounded upcoming lookup failed", e)
+                _groundedLookupState.value = GroundedLookupUiState.Error(
+                    queryTitle = queryTitle,
+                    scope = effectiveScope,
+                    message = e.localizedMessage ?: "Real-time festival & Muhurta lookup failed."
+                )
+            }
+        }
+    }
+
+    fun dismissGroundedLookup() {
+        activeGroundedLookupJob?.cancel()
+        _groundedLookupState.value = GroundedLookupUiState.Idle
+    }
+
+    fun selectCulturalQaDomain(domain: CulturalQaDomain) {
+        _culturalQaDomain.value = domain
+    }
+
+    fun setCulturalQaInput(text: String) {
+        _culturalQaInput.value = text
+    }
+
+    fun askHighThinkingCulturalQa(
+        question: String,
+        domainOverride: CulturalQaDomain? = null,
+        language: IndianLanguage,
+        stateName: String,
+        almanacName: String,
+        panchangContext: String = ""
+    ) {
+        val cleanQuestion = question.trim()
+        if (cleanQuestion.isEmpty()) return
+        val domain = domainOverride ?: _culturalQaDomain.value
+        _culturalQaDomain.value = domain
+        _culturalQaInput.value = ""
+
+        val priorTurnsSnapshot = _culturalQaThread.value
+
+        activeHighThinkingQaJob?.cancel()
+        activeHighThinkingQaJob = viewModelScope.launch {
+            _culturalQaState.value = HighThinkingQaUiState.Reasoning(
+                domain = domain,
+                question = cleanQuestion
+            )
+            try {
+                var finalText = ""
+                aiService.streamHighThinkingCulturalQa(
+                    question = cleanQuestion,
+                    domain = domain,
+                    language = language,
+                    stateName = stateName,
+                    almanacName = almanacName,
+                    panchangContext = panchangContext,
+                    priorTurns = priorTurnsSnapshot
+                ).collect { chunk ->
+                    finalText = chunk.accumulatedText
+                    if (finalText.isNotEmpty() && !chunk.isComplete) {
+                        _culturalQaState.value = HighThinkingQaUiState.Streaming(
+                            domain = domain,
+                            question = cleanQuestion,
+                            previewText = CulturalQaParser.formatStreamingPreview(finalText)
+                        )
+                    }
+                }
+
+                if (finalText.isNotBlank()) {
+                    val structured = CulturalQaParser.parse(finalText)
+                    val newTurn = HighThinkingQaTurn(
+                        domain = domain,
+                        question = cleanQuestion,
+                        answer = structured,
+                        stateName = stateName,
+                        languageCode = language.code
+                    )
+                    _culturalQaThread.value = (_culturalQaThread.value + newTurn).takeLast(12)
+                    _culturalQaState.value = HighThinkingQaUiState.Idle
+                } else {
+                    _culturalQaState.value = HighThinkingQaUiState.Error(
+                        domain = domain,
+                        question = cleanQuestion,
+                        message = "The AI scholar returned an empty response. Please try again."
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "High-thinking Cultural Q&A timed out", e)
+                _culturalQaState.value = HighThinkingQaUiState.Error(
+                    domain = domain,
+                    question = cleanQuestion,
+                    message = "Deep reasoning timed out. Tap Retry or ask a more focused question."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "High-thinking Cultural Q&A failed", e)
+                _culturalQaState.value = HighThinkingQaUiState.Error(
+                    domain = domain,
+                    question = cleanQuestion,
+                    message = e.localizedMessage ?: "High-thinking Cultural Q&A failed."
+                )
+            }
+        }
+    }
+
+    fun clearCulturalQaThread() {
+        activeHighThinkingQaJob?.cancel()
+        _culturalQaThread.value = emptyList()
+        _culturalQaState.value = HighThinkingQaUiState.Idle
     }
 
     fun clearWisdomHistory() {

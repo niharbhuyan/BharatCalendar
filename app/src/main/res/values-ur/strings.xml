@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">بھارت کیلنڈر</string>
+    <string name="panchang_widget_label">روزانہ پنچانگ</string>
+    <string name="panchang_widget_description">آج کی تتھی، نکشتر، یوگ، کرن اور مقامی طلوع آفتاب کے اوقات ایک نظر میں دیکھیں۔</string>
+
+    <string name="nav_calendar">کیلنڈر</string>
+    <string name="nav_festivals">تہوار</string>
+    <string name="nav_ai_pandit">AI گائیڈ</string>
+    <string name="nav_card_studio">کارڈ آرٹ</string>
+    <string name="nav_panjika">پنچانگ</string>
+    <string name="nav_settings">ترتیبات</string>
+
+    <string name="panchang_title">روزانہ پنچانگ</string>
+    <string name="panchang_tithi">تتھی</string>
+    <string name="panchang_paksha">پکش</string>
+    <string name="panchang_masa">مہینہ</string>
+    <string name="panchang_nakshatra">نکشتر</string>
+    <string name="panchang_yoga">یوگ</string>
+    <string name="panchang_karana">کرن</string>
+    <string name="panchang_sunrise">طلوع آفتاب</string>
+    <string name="panchang_sunset">غروب آفتاب</string>
+    <string name="panchang_abhijit_muhurat">مبارک وقت</string>
+    <string name="panchang_rahu_kaal">راہو کال</string>
+
+    <string name="action_today">آج</string>
+    <string name="action_add_event">ایونٹ شامل کریں</string>
+    <string name="action_detect_location">میرا مقام معلوم کریں</string>
+    <string name="action_change_city">شہر تبدیل کریں</string>
+    <string name="action_save">محفوظ کریں</string>
+    <string name="action_cancel">منسوخ</string>
+    <string name="action_delete">حذف کریں</string>
+
+    <string name="region_all_india">پورا بھارت</string>
+    <string name="language_settings_title">ایپ کی زبان</string>
+    <string name="follow_system_language">ڈیوائس کی سسٹم زبان استعمال کریں</string>
+    <string name="native_numerals_label">اردو ہندسے استعمال کریں</string>
+    <string name="festival_visibility_title">علاقائی اور مذہبی تعطیلات فلٹر</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%d تہوار</item>
+        <item quantity="other">%d تہوار</item>
+    </plurals>
+</resources>

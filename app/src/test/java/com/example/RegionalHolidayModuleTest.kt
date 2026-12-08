@@ -131,16 +131,16 @@ class RegionalHolidayModuleTest {
                 isLiveFetched = true
             ),
             HolidayRecord(
-                id = "live_tn_2026_1_16_thiruvalluvar_day",
+                id = "live_tn_2026_1_17_uzhavar_thirunal",
                 year = 2026,
                 month = 1,
-                day = 16,
-                defaultName = "Thiruvalluvar Day",
-                localizedNames = mapOf("ta" to "திருவள்ளுவர் தினம்"),
+                day = 17,
+                defaultName = "Uzhavar Thirunal",
+                localizedNames = mapOf("ta" to "உழவர் திருநாள்"),
                 states = setOf(IndianState.TAMIL_NADU),
                 significance = CulturalSignificance.REGIONAL_STATE,
-                tradition = "Tamil Literary Heritage",
-                description = "Celebrated in Tamil Nadu on the day after Pongal.",
+                tradition = "Tamil Farmers' Harvest Day",
+                description = "Celebrated in Tamil Nadu to honor farmers and agriculture.",
                 gazetted = true,
                 religion = HolidayReligion.CIVIC_CULTURAL,
                 isLiveFetched = true
@@ -155,7 +155,7 @@ class RegionalHolidayModuleTest {
         )
 
         assertEquals(1, merged.count { it.month == 1 && it.day == 15 && it.defaultName == "Thai Pongal" })
-        assertTrue(merged.any { it.defaultName == "Thiruvalluvar Day" && it.isLiveFetched })
+        assertTrue(merged.any { it.defaultName == "Uzhavar Thirunal" && it.isLiveFetched })
     }
 
     @Test

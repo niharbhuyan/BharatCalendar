@@ -540,6 +540,13 @@ fun AdMobSettingsCard(
                         text = AdMobConfig.APP_ADS_TXT_LINE,
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
                     )
+                    Text(
+                        text = "URL: ${com.example.ads.PlayPolicyComplianceConfig.generateUrls().adMobAppAdsTxtUrl}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     OutlinedButton(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

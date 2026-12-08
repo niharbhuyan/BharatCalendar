@@ -7,6 +7,7 @@ import com.example.data.panchang.JapamalaState
 import com.example.data.panchang.LunarAnniversaryRecord
 import com.example.data.panchang.LunarAnniversaryType
 import com.example.data.panchang.SankalpProfile
+import com.example.localization.I18nLocaleManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,14 +42,32 @@ class GuestCalendarStore(context: Context) {
 
     fun hasSelectedLanguage(): Boolean = prefs.getBoolean(KEY_HAS_SELECTED_LANGUAGE, false)
 
+    fun getFollowSystemLanguage(): Boolean = prefs.getBoolean(KEY_FOLLOW_SYSTEM_LANGUAGE, false)
+
+    fun setFollowSystemLanguage(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FOLLOW_SYSTEM_LANGUAGE, enabled).apply()
+    }
+
     fun markLanguageSelected(languageCode: String) {
+        val normalized = I18nLocaleManager.normalizeLanguageCode(languageCode)
         prefs.edit()
-            .putString(KEY_LANGUAGE, languageCode)
+            .putString(KEY_LANGUAGE, normalized)
             .putBoolean(KEY_HAS_SELECTED_LANGUAGE, true)
+            .putBoolean(KEY_FOLLOW_SYSTEM_LANGUAGE, false)
             .apply()
     }
 
-    fun getLanguageCode(): String = prefs.getString(KEY_LANGUAGE, "hi") ?: "hi"
+    fun getLanguageCode(): String {
+        if (getFollowSystemLanguage()) {
+            return I18nLocaleManager.resolveSystemLanguageCode()
+        }
+        val stored = prefs.getString(KEY_LANGUAGE, null)
+        if (!stored.isNullOrBlank()) {
+            return I18nLocaleManager.normalizeLanguageCode(stored)
+        }
+        val detected = I18nLocaleManager.resolveSystemLanguageCode()
+        return if (detected != "en") detected else "hi"
+    }
 
     fun getStateCode(): String = prefs.getString(KEY_STATE, "ALL_INDIA") ?: "ALL_INDIA"
 
@@ -56,7 +75,7 @@ class GuestCalendarStore(context: Context) {
 
     fun saveSettings(languageCode: String, stateCode: String, useNativeNumerals: Boolean) {
         prefs.edit()
-            .putString(KEY_LANGUAGE, languageCode)
+            .putString(KEY_LANGUAGE, I18nLocaleManager.normalizeLanguageCode(languageCode))
             .putString(KEY_STATE, stateCode)
             .putBoolean(KEY_NATIVE_NUMERALS, useNativeNumerals)
             .apply()
@@ -575,44 +594,60 @@ class GuestCalendarStore(context: Context) {
         lastActiveDateIso = prefs.getString(KEY_JAPA_LAST_DATE_ISO, "") ?: ""
     )
 
-    private companion object {
+    companion object {
         const val PREFS_NAME = "bharat_calendar_guest_prefs"
-        const val KEY_LANGUAGE = "preferred_language_code"
-        const val KEY_HAS_SELECTED_LANGUAGE = "has_selected_language"
-        const val KEY_STATE = "selected_state_code"
-        const val KEY_NATIVE_NUMERALS = "use_native_numerals"
-        const val KEY_LATITUDE = "last_latitude_bits"
-        const val KEY_LONGITUDE = "last_longitude_bits"
-        const val KEY_LOCALITY = "last_locality"
-        const val KEY_NOTIFICATIONS_ENABLED = "festival_notifications_enabled"
-        const val KEY_NOTIFICATION_LEAD_DAYS = "festival_notification_lead_days"
-        const val KEY_REGIONAL_ONLY_ALERTS = "festival_regional_only_alerts"
-        const val KEY_NOTIFIED_FESTIVAL_KEYS = "notified_festival_keys"
-        const val KEY_NOTIFIED_EVENT_KEYS = "notified_personal_event_keys"
-        const val KEY_EVENTS_JSON = "guest_events_json"
-        const val KEY_CACHED_SYNCED_EVENTS_JSON = "cached_synced_events_json"
-        const val KEY_SELECTED_PANJIKAS_JSON = "selected_panjikas_by_lang_json"
-        const val KEY_ULTRA_HD_4K_ENABLED = "ultra_hd_4k_enabled"
-        const val KEY_USER_RASHI_INDEX = "user_rashi_index"
-        const val KEY_USER_NAKSHATRA_INDEX = "user_nakshatra_index"
-        const val KEY_CHECKED_SAMAGRI_IDS = "checked_puja_samagri_ids"
-        const val KEY_DAILY_PANCHANG_NOTIFICATIONS_ENABLED = "daily_panchang_notifications_enabled"
-        const val KEY_DAILY_PANCHANG_NOTIFICATION_HOUR = "daily_panchang_notification_hour"
-        const val KEY_LAST_NOTIFIED_PANCHANG_DATE_ISO = "last_notified_panchang_date_iso"
-        const val KEY_LUNAR_ANNIVERSARIES_JSON = "lunar_anniversaries_json"
-        const val KEY_SANKALP_NAME = "sankalp_devotee_name"
-        const val KEY_SANKALP_GOTRA = "sankalp_gotra"
-        const val KEY_SANKALP_ISHTA = "sankalp_ishta_devata"
-        const val KEY_JAPA_BEAD_COUNT = "japamala_bead_count"
-        const val KEY_JAPA_MALAS_TODAY = "japamala_malas_today"
-        const val KEY_JAPA_TOTAL_MALAS = "japamala_total_malas"
-        const val KEY_JAPA_MANTRA_ID = "japamala_mantra_id"
-        const val KEY_JAPA_LAST_DATE_ISO = "japamala_last_date_iso"
-        const val KEY_FAVORITE_BABY_NAME_IDS = "favorite_baby_name_ids"
-        const val KEY_CHECKED_RECIPE_INGREDIENT_IDS = "checked_recipe_ingredient_ids"
-        const val KEY_NUMEROLOGY_DOB_YEAR = "numerology_dob_year"
-        const val KEY_NUMEROLOGY_DOB_MONTH = "numerology_dob_month"
-        const val KEY_NUMEROLOGY_DOB_DAY = "numerology_dob_day"
-        val DATE_ISO_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+        private const val KEY_LANGUAGE = "preferred_language_code"
+        private const val KEY_HAS_SELECTED_LANGUAGE = "has_selected_language"
+        private const val KEY_FOLLOW_SYSTEM_LANGUAGE = "follow_system_language"
+
+        /**
+         * Reads the user's effective app language code for [android.app.Activity.attachBaseContext].
+         * Returns `null` when "Follow Device System Language" is enabled so Android resolves
+         * system resources directly.
+         */
+        fun readEffectiveLanguageCode(context: Context): String? {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(KEY_FOLLOW_SYSTEM_LANGUAGE, false)) {
+                return null
+            }
+            val stored = prefs.getString(KEY_LANGUAGE, null) ?: return null
+            return I18nLocaleManager.normalizeLanguageCode(stored)
+        }
+
+        private const val KEY_STATE = "selected_state_code"
+        private const val KEY_NATIVE_NUMERALS = "use_native_numerals"
+        private const val KEY_LATITUDE = "last_latitude_bits"
+        private const val KEY_LONGITUDE = "last_longitude_bits"
+        private const val KEY_LOCALITY = "last_locality"
+        private const val KEY_NOTIFICATIONS_ENABLED = "festival_notifications_enabled"
+        private const val KEY_NOTIFICATION_LEAD_DAYS = "festival_notification_lead_days"
+        private const val KEY_REGIONAL_ONLY_ALERTS = "festival_regional_only_alerts"
+        private const val KEY_NOTIFIED_FESTIVAL_KEYS = "notified_festival_keys"
+        private const val KEY_NOTIFIED_EVENT_KEYS = "notified_personal_event_keys"
+        private const val KEY_EVENTS_JSON = "guest_events_json"
+        private const val KEY_CACHED_SYNCED_EVENTS_JSON = "cached_synced_events_json"
+        private const val KEY_SELECTED_PANJIKAS_JSON = "selected_panjikas_by_lang_json"
+        private const val KEY_ULTRA_HD_4K_ENABLED = "ultra_hd_4k_enabled"
+        private const val KEY_USER_RASHI_INDEX = "user_rashi_index"
+        private const val KEY_USER_NAKSHATRA_INDEX = "user_nakshatra_index"
+        private const val KEY_CHECKED_SAMAGRI_IDS = "checked_puja_samagri_ids"
+        private const val KEY_DAILY_PANCHANG_NOTIFICATIONS_ENABLED = "daily_panchang_notifications_enabled"
+        private const val KEY_DAILY_PANCHANG_NOTIFICATION_HOUR = "daily_panchang_notification_hour"
+        private const val KEY_LAST_NOTIFIED_PANCHANG_DATE_ISO = "last_notified_panchang_date_iso"
+        private const val KEY_LUNAR_ANNIVERSARIES_JSON = "lunar_anniversaries_json"
+        private const val KEY_SANKALP_NAME = "sankalp_devotee_name"
+        private const val KEY_SANKALP_GOTRA = "sankalp_gotra"
+        private const val KEY_SANKALP_ISHTA = "sankalp_ishta_devata"
+        private const val KEY_JAPA_BEAD_COUNT = "japamala_bead_count"
+        private const val KEY_JAPA_MALAS_TODAY = "japamala_malas_today"
+        private const val KEY_JAPA_TOTAL_MALAS = "japamala_total_malas"
+        private const val KEY_JAPA_MANTRA_ID = "japamala_mantra_id"
+        private const val KEY_JAPA_LAST_DATE_ISO = "japamala_last_date_iso"
+        private const val KEY_FAVORITE_BABY_NAME_IDS = "favorite_baby_name_ids"
+        private const val KEY_CHECKED_RECIPE_INGREDIENT_IDS = "checked_recipe_ingredient_ids"
+        private const val KEY_NUMEROLOGY_DOB_YEAR = "numerology_dob_year"
+        private const val KEY_NUMEROLOGY_DOB_MONTH = "numerology_dob_month"
+        private const val KEY_NUMEROLOGY_DOB_DAY = "numerology_dob_day"
+        private val DATE_ISO_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }

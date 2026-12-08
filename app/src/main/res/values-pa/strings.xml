@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ਭਾਰਤ ਕੈਲੰਡਰ</string>
+    <string name="panchang_widget_label">ਰੋਜ਼ਾਨਾ ਪੰਚਾਂਗ</string>
+    <string name="panchang_widget_description">ਅੱਜ ਦੀ ਤਿਥੀ, ਨਕਸ਼ਤਰ, ਯੋਗ, ਕਰਣ ਅਤੇ ਸਥਾਨਕ ਸੂਰਜ ਚੜ੍ਹਨ ਦਾ ਸਮਾਂ ਇੱਕ ਝਲਕ ਵਿੱਚ ਵੇਖੋ।</string>
+
+    <string name="nav_calendar">ਕੈਲੰਡਰ</string>
+    <string name="nav_festivals">ਤਿਉਹਾਰ</string>
+    <string name="nav_ai_pandit">AI ਗਾਈਡ</string>
+    <string name="nav_card_studio">ਕਾਰਡ ਕਲਾ</string>
+    <string name="nav_panjika">ਪੰਚਾਂਗ</string>
+    <string name="nav_settings">ਸੈਟਿੰਗਾਂ</string>
+
+    <string name="panchang_title">ਰੋਜ਼ਾਨਾ ਪੰਚਾਂਗ</string>
+    <string name="panchang_tithi">ਤਿਥੀ</string>
+    <string name="panchang_paksha">ਪੱਖ</string>
+    <string name="panchang_masa">ਮਹੀਨਾ</string>
+    <string name="panchang_nakshatra">ਨਕਸ਼ਤਰ</string>
+    <string name="panchang_yoga">ਯੋਗ</string>
+    <string name="panchang_karana">ਕਰਣ</string>
+    <string name="panchang_sunrise">ਸੂਰਜ ਚੜ੍ਹਨਾ</string>
+    <string name="panchang_sunset">ਸੂਰਜ ਡੁੱਬਣਾ</string>
+    <string name="panchang_abhijit_muhurat">ਸ਼ੁਭ ਮੁਹੂਰਤ</string>
+    <string name="panchang_rahu_kaal">ਰਾਹੂਕਾਲ</string>
+
+    <string name="action_today">ਅੱਜ</string>
+    <string name="action_add_event">ਇਵੈਂਟ ਜੋੜੋ</string>
+    <string name="action_detect_location">ਮੇਰਾ ਰਾਜ ਲੱਭੋ</string>
+    <string name="action_change_city">ਸ਼ਹਿਰ ਬਦਲੋ</string>
+    <string name="action_save">ਸੰਭਾਲੋ</string>
+    <string name="action_cancel">ਰੱਦ ਕਰੋ</string>
+    <string name="action_delete">ਹਟਾਓ</string>
+
+    <string name="region_all_india">ਸਾਰਾ ਭਾਰਤ</string>
+    <string name="language_settings_title">ਐਪ ਦੀ ਭਾਸ਼ਾ</string>
+    <string name="follow_system_language">ਡਿਵਾਈਸ ਦੀ ਸਿਸਟਮ ਭਾਸ਼ਾ ਵਰਤੋ</string>
+    <string name="native_numerals_label">ਪੰਜਾਬੀ ਅੰਕ ਵਰਤੋ</string>
+    <string name="festival_visibility_title">ਖੇਤਰੀ ਅਤੇ ਧਾਰਮਿਕ ਛੁੱਟੀਆਂ ਦੇ ਫਿਲਟਰ</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%d ਤਿਉਹਾਰ</item>
+        <item quantity="other">%d ਤਿਉਹਾਰ</item>
+    </plurals>
+</resources>

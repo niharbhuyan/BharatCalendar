@@ -14,9 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.ads.BharatAdsManager
 import com.example.data.firebase.configureAppCheck
+import com.example.data.local.GuestCalendarStore
+import com.example.localization.I18nLocaleManager
 import com.example.notifications.FestivalNotificationHelper
 import com.example.ui.BharatCalendarApp
 import com.example.ui.theme.BharatCalendarTheme
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private var pendingFestivalDateIso by mutableStateOf<String?>(null)
@@ -24,17 +27,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // STEP 1: Configure Firebase App Check with launch intent BEFORE Compose UI or ViewModels
+        // STEP 1: Configure Firebase App Check with launch intent BEFORE any other initialization, UI, or ViewModels
         configureAppCheck(this, intent)
 
-        // STEP 2: Create festival notification channel & capture notification deep-link if present
-        FestivalNotificationHelper.createNotificationChannel(this)
+        // Restore persisted Locale without replacing Activity's base ContextImpl via
+        // createConfigurationContext (which breaks PhoneWindow content container resolution
+        // during Android 13+ LocaleManager activity relaunches).
+        GuestCalendarStore.readEffectiveLanguageCode(this)?.let { persistedLang ->
+            Locale.setDefault(I18nLocaleManager.localeFor(persistedLang))
+        }
+
+        // STEP 2: Capture notification deep-link if present
         pendingFestivalDateIso = intent?.getStringExtra(FestivalNotificationHelper.EXTRA_FESTIVAL_DATE_ISO)
 
-        // STEP 2b: Initialize Google AdMob SDK & UMP consent asynchronously (non-blocking)
-        BharatAdsManager.initializeWithConsent(this)
-
-        // STEP 3: Enable edge-to-edge display and render Bharat Calendar
+        // STEP 3: Enable edge-to-edge display and render Bharat Calendar immediately
         enableEdgeToEdge()
         setContent {
             BharatCalendarTheme {
@@ -49,6 +55,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        // STEP 4: Defer non-critical channel setup & Google AdMob UMP consent IPC until after first frame
+        window.decorView.post {
+            if (!isFinishing && !isDestroyed) {
+                FestivalNotificationHelper.createNotificationChannel(this)
+                BharatAdsManager.initializeWithConsent(this)
+            }
+        }
     }
 
     override fun onResume() {
@@ -59,6 +73,9 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.hasExtra("FIREBASE_APPCHECK_DEBUG_TOKEN")) {
+            configureAppCheck(this, intent)
+        }
         intent.getStringExtra(FestivalNotificationHelper.EXTRA_FESTIVAL_DATE_ISO)?.let { dateIso ->
             pendingFestivalDateIso = dateIso
         }

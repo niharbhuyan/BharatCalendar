@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">भारत कैलेंडर</string>
+    <string name="panchang_widget_label">दैनिक पंचांग</string>
+    <string name="panchang_widget_description">आज की तिथि, नक्षत्र, योग, करण और स्थानीय सूर्योदय समय एक नज़र में देखें।</string>
+
+    <string name="nav_calendar">कैलेंडर</string>
+    <string name="nav_festivals">त्योहार</string>
+    <string name="nav_ai_pandit">एआई गाइड</string>
+    <string name="nav_card_studio">कार्ड कला</string>
+    <string name="nav_panjika">पंजिका</string>
+    <string name="nav_settings">सेटिंग्स</string>
+
+    <string name="panchang_title">दैनिक पंचांग</string>
+    <string name="panchang_tithi">तिथि</string>
+    <string name="panchang_paksha">पक्ष</string>
+    <string name="panchang_masa">मास</string>
+    <string name="panchang_nakshatra">नक्षत्र</string>
+    <string name="panchang_yoga">योग</string>
+    <string name="panchang_karana">करण</string>
+    <string name="panchang_sunrise">सूर्योदय</string>
+    <string name="panchang_sunset">सूर्यास्त</string>
+    <string name="panchang_abhijit_muhurat">अभिजीत मुहूर्त</string>
+    <string name="panchang_rahu_kaal">राहुकाल</string>
+
+    <string name="action_today">आज</string>
+    <string name="action_add_event">इवेंट जोड़ें</string>
+    <string name="action_detect_location">मेरा राज्य पहचानें</string>
+    <string name="action_change_city">शहर बदलें</string>
+    <string name="action_save">सहेजें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_delete">हटाएं</string>
+
+    <string name="region_all_india">संपूर्ण भारत</string>
+    <string name="language_settings_title">ऐप की भाषा</string>
+    <string name="follow_system_language">डिवाइस की सिस्टम भाषा अपनाएं</string>
+    <string name="native_numerals_label">स्थानीय अंकों का उपयोग करें</string>
+    <string name="festival_visibility_title">क्षेत्रीय और धार्मिक अवकाश फ़िल्टर</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%d त्योहार</item>
+        <item quantity="other">%d त्योहार</item>
+    </plurals>
+</resources>

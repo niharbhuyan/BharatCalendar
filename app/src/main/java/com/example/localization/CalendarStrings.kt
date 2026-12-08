@@ -55,7 +55,10 @@ data class CalendarStrings(
     val legendNational: String,
     val legendRegional: String,
     val legendPersonal: String,
-    val sakaLabel: String
+    val sakaLabel: String,
+    val navPanjika: String = "Panjika",
+    val followSystemLanguageLabel: String = "Follow Device System Language",
+    val changeCityLabel: String = "Change City"
 )
 
 val LocalCalendarStrings = compositionLocalOf { LocalizationFramework.stringsFor("en") }
@@ -110,7 +113,10 @@ object LocalizationFramework {
         legendNational = "National / Pan-India",
         legendRegional = "Regional State",
         legendPersonal = "My Event",
-        sakaLabel = "Saka"
+        sakaLabel = "Saka",
+        navPanjika = "Panjika",
+        followSystemLanguageLabel = "Follow Device System Language",
+        changeCityLabel = "Change City"
     )
 
     private val bundles: Map<String, CalendarStrings> = mapOf(
@@ -164,7 +170,10 @@ object LocalizationFramework {
             legendNational = "राष्ट्रीय",
             legendRegional = "क्षेत्रीय राज्य",
             legendPersonal = "मेरा कार्यक्रम",
-            sakaLabel = "शक"
+            sakaLabel = "शक",
+            navPanjika = "पंजिका",
+            followSystemLanguageLabel = "डिवाइस की सिस्टम भाषा अपनाएं",
+            changeCityLabel = "शहर बदलें"
         ),
         "bn" to CalendarStrings(
             appTitle = "ভারত ক্যালেন্ডার",
@@ -215,7 +224,10 @@ object LocalizationFramework {
             legendNational = "জাতীয়",
             legendRegional = "আঞ্চলিক",
             legendPersonal = "আমার ইভেন্ট",
-            sakaLabel = "শকাব্দ"
+            sakaLabel = "শকাব্দ",
+            navPanjika = "পঞ্জিকা",
+            followSystemLanguageLabel = "ডিভাইসের সিস্টেম ভাষা অনুসরণ করুন",
+            changeCityLabel = "শহর পরিবর্তন করুন"
         ),
         "te" to CalendarStrings(
             appTitle = "భారత్ క్యాలెండర్",
@@ -266,7 +278,10 @@ object LocalizationFramework {
             legendNational = "జాతీయ",
             legendRegional = "ప్రాంతీయ",
             legendPersonal = "నా ఈవెంట్",
-            sakaLabel = "శక"
+            sakaLabel = "శక",
+            navPanjika = "పంచాంగం",
+            followSystemLanguageLabel = "పరికర సిస్టమ్ భాషను అనుసరించండి",
+            changeCityLabel = "నగరం మార్చు"
         ),
         "mr" to CalendarStrings(
             appTitle = "भारत दिनदर्शिका",
@@ -317,7 +332,10 @@ object LocalizationFramework {
             legendNational = "राष्ट्रीय",
             legendRegional = "प्रादेशिक",
             legendPersonal = "माझा कार्यक्रम",
-            sakaLabel = "शके"
+            sakaLabel = "शके",
+            navPanjika = "पंचांग",
+            followSystemLanguageLabel = "डिव्हाइसची सिस्टीम भाषा वापरा",
+            changeCityLabel = "शहर बदला"
         ),
         "ta" to CalendarStrings(
             appTitle = "பாரத் நாட்காட்டி",
@@ -368,7 +386,10 @@ object LocalizationFramework {
             legendNational = "தேசியம்",
             legendRegional = "மாநிலம்",
             legendPersonal = "என் நிகழ்வு",
-            sakaLabel = "சக ஆண்டு"
+            sakaLabel = "சக ஆண்டு",
+            navPanjika = "பஞ்சாங்கம்",
+            followSystemLanguageLabel = "சாதன கணினி மொழியைப் பின்பற்று",
+            changeCityLabel = "நகரத்தை மாற்று"
         ),
         "ur" to CalendarStrings(
             appTitle = "بھارت کیلنڈر",
@@ -419,7 +440,10 @@ object LocalizationFramework {
             legendNational = "قومی",
             legendRegional = "علاقائی",
             legendPersonal = "میرا ایونٹ",
-            sakaLabel = "سکا"
+            sakaLabel = "سکا",
+            navPanjika = "پنچانگ",
+            followSystemLanguageLabel = "ڈیوائس کی سسٹم زبان استعمال کریں",
+            changeCityLabel = "شہر تبدیل کریں"
         ),
         "gu" to CalendarStrings(
             appTitle = "ભારત કેલેન્ડર",
@@ -470,7 +494,10 @@ object LocalizationFramework {
             legendNational = "રાષ્ટ્રીય",
             legendRegional = "પ્રાદેશિક",
             legendPersonal = "મારી ઇવેન્ટ",
-            sakaLabel = "શક"
+            sakaLabel = "શક",
+            navPanjika = "પંચાંગ",
+            followSystemLanguageLabel = "ડિવાઇસની સિસ્ટમ ભાષા અનુસરો",
+            changeCityLabel = "શહેર બદલો"
         ),
         "kn" to CalendarStrings(
             appTitle = "ಭಾರತ್ ಕ್ಯಾಲೆಂಡರ್",
@@ -521,7 +548,10 @@ object LocalizationFramework {
             legendNational = "ರಾಷ್ಟ್ರೀಯ",
             legendRegional = "ಪ್ರಾದೇಶಿಕ",
             legendPersonal = "ನನ್ನ ಕಾರ್ಯಕ್ರಮ",
-            sakaLabel = "ಶಕ"
+            sakaLabel = "ಶಕ",
+            navPanjika = "ಪಂಚಾಂಗ",
+            followSystemLanguageLabel = "ಸಾಧನದ ಸಿಸ್ಟಮ್ ಭಾಷೆಯನ್ನು ಅನುಸರಿಸಿ",
+            changeCityLabel = "ನಗರ ಬದಲಿಸಿ"
         ),
         "or" to CalendarStrings(
             appTitle = "ଭାରତ କ୍ୟାଲେଣ୍ଡର",
@@ -572,7 +602,10 @@ object LocalizationFramework {
             legendNational = "ଜାତୀୟ",
             legendRegional = "ଆଞ୍ଚଳିକ",
             legendPersonal = "ମୋ ଇଭେଣ୍ଟ",
-            sakaLabel = "ଶକାବ୍ଦ"
+            sakaLabel = "ଶକାବ୍ଦ",
+            navPanjika = "ପାଞ୍ଜି",
+            followSystemLanguageLabel = "ଡିଭାଇସ୍ ସିଷ୍ଟମ୍ ଭାଷା ଅନୁସରଣ କରନ୍ତୁ",
+            changeCityLabel = "ସହର ବଦଳାନ୍ତୁ"
         ),
         "ml" to CalendarStrings(
             appTitle = "ഭാരത് കലണ്ടർ",
@@ -623,7 +656,10 @@ object LocalizationFramework {
             legendNational = "ദേശീയം",
             legendRegional = "പ്രാദേശികം",
             legendPersonal = "എന്റെ ഇവന്റ്",
-            sakaLabel = "ശകവർഷം"
+            sakaLabel = "ശകവർഷം",
+            navPanjika = "പഞ്ചാംഗം",
+            followSystemLanguageLabel = "ഉപകരണ സിസ്റ്റം ഭാഷ പിന്തുടരുക",
+            changeCityLabel = "നഗരം മാറ്റുക"
         ),
         "pa" to CalendarStrings(
             appTitle = "ਭਾਰਤ ਕੈਲੰਡਰ",
@@ -674,7 +710,10 @@ object LocalizationFramework {
             legendNational = "ਰਾਸ਼ਟਰੀ",
             legendRegional = "ਖੇਤਰੀ",
             legendPersonal = "ਮੇਰਾ ਇਵੈਂਟ",
-            sakaLabel = "ਸ਼ਕ"
+            sakaLabel = "ਸ਼ਕ",
+            navPanjika = "ਪੰਚਾਂਗ",
+            followSystemLanguageLabel = "ਡਿਵਾਈਸ ਦੀ ਸਿਸਟਮ ਭਾਸ਼ਾ ਵਰਤੋ",
+            changeCityLabel = "ਸ਼ਹਿਰ ਬਦਲੋ"
         ),
         "as" to CalendarStrings(
             appTitle = "ভাৰত কেলেণ্ডাৰ",
@@ -725,7 +764,10 @@ object LocalizationFramework {
             legendNational = "ৰাষ্ট্ৰীয়",
             legendRegional = "আঞ্চলিক",
             legendPersonal = "মোৰ ইভেণ্ট",
-            sakaLabel = "শকাব্দ"
+            sakaLabel = "শকাব্দ",
+            navPanjika = "পঞ্জিকা",
+            followSystemLanguageLabel = "ডিভাইচৰ ছিষ্টেম ভাষা অনুসৰণ কৰক",
+            changeCityLabel = "চহৰ সলনি কৰক"
         ),
         "ks" to CalendarStrings(
             appTitle = "بھارت کیلنڈر",
@@ -776,12 +818,15 @@ object LocalizationFramework {
             legendNational = "قومی",
             legendRegional = "علاقائی",
             legendPersonal = "میون ایونٹ",
-            sakaLabel = "سکا"
+            sakaLabel = "سکا",
+            navPanjika = "پنچانگ",
+            followSystemLanguageLabel = "ڈیوائس سسٹم زَبان اِستعمال کٔرِو",
+            changeCityLabel = "شہر بدلاوِو"
         )
     )
 
     fun stringsFor(languageCode: String): CalendarStrings {
-        val code = languageCode.lowercase()
+        val code = I18nLocaleManager.normalizeLanguageCode(languageCode)
         bundles[code]?.let { return it }
         val hindiBase = bundles["hi"] ?: english
         val bengaliBase = bundles["bn"] ?: english

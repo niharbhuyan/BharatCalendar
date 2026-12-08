@@ -110,7 +110,9 @@ import com.example.data.panchang.KundaliDailyCompatibility
 import com.example.data.panchang.LiveTempleNitiStatus
 import com.example.data.panchang.LongWeekendOpportunity
 import com.example.data.panchang.LunarAnniversaryType
+import com.example.data.panchang.MuhuratCalculationResult
 import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.MuhuratTimePreference
 import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.PanjikaComparisonMode
@@ -136,6 +138,7 @@ import com.example.ui.theme.RegionalHolidayTeal
 import com.example.viewmodel.AiDailyPanchangUiState
 import com.example.viewmodel.CalendarDate
 import com.example.viewmodel.FirestoreUiState
+import com.example.viewmodel.MuhuratCalculatorConfig
 import java.util.Calendar
 
 @Composable
@@ -273,7 +276,14 @@ fun CalendarScreen(
     panchangUseLiveMoment: Boolean = false,
     onTogglePanchangLiveMomentMode: (Boolean) -> Unit = {},
     onSelectPanchangLocationPreset: (PanchangLocationPreset) -> Unit = {},
-    onSetCustomPanchangLocation: (Double, Double, String, IndianState) -> Unit = { _, _, _, _ -> }
+    onSetCustomPanchangLocation: (Double, Double, String, IndianState) -> Unit = { _, _, _, _ -> },
+    muhuratCalculatorConfig: MuhuratCalculatorConfig = MuhuratCalculatorConfig(ceremony = selectedMuhuratCeremony, startDate = selectedDate),
+    calculatedShubhMuhurats: List<MuhuratCalculationResult> = emptyList(),
+    onShiftMuhuratStartDateDays: (Int) -> Unit = {},
+    onResetMuhuratStartDateToday: () -> Unit = {},
+    onSelectMuhuratScanDays: (Int) -> Unit = {},
+    onSelectMuhuratTimePreference: (MuhuratTimePreference) -> Unit = {},
+    onToggleMuhuratPersonalMatch: (Boolean) -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val ultraHd4k = LocalUltraHd4kConfig.current
@@ -751,7 +761,35 @@ fun CalendarScreen(
                     onSelectHoroscopeRashi = onSelectHoroscopeRashi,
                     onSelectHoroscopePeriod = onSelectHoroscopePeriod,
                     onToggleHoroscopeAutoUpdate = onToggleHoroscopeAutoUpdate,
-                    onRefreshHoroscopeNow = onRefreshHoroscopeNow
+                    onRefreshHoroscopeNow = onRefreshHoroscopeNow,
+                    muhuratConfig = muhuratCalculatorConfig,
+                    calculatedMuhurats = calculatedShubhMuhurats,
+                    panchangLocationLabel = panchang.locationLabel,
+                    panchangCoordinatesLabel = panchang.coordinatesLabel,
+                    panchangAlmanacName = activeAlmanac.nativeName,
+                    onShiftMuhuratStartDateDays = onShiftMuhuratStartDateDays,
+                    onResetMuhuratStartDateToday = onResetMuhuratStartDateToday,
+                    onSelectMuhuratScanDays = onSelectMuhuratScanDays,
+                    onSelectMuhuratTimePreference = onSelectMuhuratTimePreference,
+                    onToggleMuhuratPersonalMatch = onToggleMuhuratPersonalMatch,
+                    onSaveMuhuratReminder = { result ->
+                        val category = when (result.ceremony) {
+                            MuhuratCeremony.BUSINESS_LAUNCH -> com.example.data.firebase.EventCategory.WORK
+                            MuhuratCeremony.VIVAH, MuhuratCeremony.GRIHA_PRAVESH -> com.example.data.firebase.EventCategory.FAMILY
+                            else -> com.example.data.firebase.EventCategory.VRAT
+                        }
+                        val topSlot = result.auspiciousSlots.firstOrNull()?.timeRangeLabel ?: result.abhijitWindow
+                        onAddOrEditEvent(
+                            null,
+                            "${result.ceremony.title} Muhurat (${result.grade.label})",
+                            "${result.tithiSummary} · ${result.nakshatraSummary} · Best Window: $topSlot · Avoid Rahu Kaal ${result.avoidRahuKaal}",
+                            result.dateIso,
+                            topSlot,
+                            category,
+                            true,
+                            1
+                        )
+                    }
                 )
             }
 

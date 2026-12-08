@@ -229,7 +229,7 @@ fun StateAndReligionHolidayControlCard(
                                     )
                                 }
                             },
-                            label = { Text(religion.shortLabel) },
+                            label = { Text(religion.localizedLabel(language.code)) },
                             modifier = Modifier.testTag("religion_toggle_chip_${religion.name.lowercase()}")
                         )
                     }
@@ -538,7 +538,7 @@ fun FestivalVisibilityBottomSheet(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
-                                label = { Text("${religion.shortLabel} ($count)") },
+                                label = { Text("${religion.localizedLabel(language.code)} ($count)") },
                                 modifier = Modifier.testTag("sheet_religion_chip_${religion.name.lowercase()}")
                             )
                         }
@@ -591,8 +591,7 @@ fun FestivalVisibilityBottomSheet(
                     prefs = visibilityPrefs
                 )
                 val isPinned = prefKey in visibilityPrefs.pinnedHolidayKeys
-                val dateLabel = "${language.formatNumber(holiday.day, useNativeNumerals)} " +
-                    language.months.getOrElse(holiday.month - 1) { "" }.take(3)
+                val dateLabel = holiday.localizedFormattedDate(language, useNativeNumerals)
 
                 Surface(
                     color = if (isEffectiveVisible) {
@@ -636,7 +635,7 @@ fun FestivalVisibilityBottomSheet(
                                 text = buildString {
                                     append(dateLabel)
                                     append(" · ")
-                                    append(holiday.religion.shortLabel)
+                                    append(holiday.religion.localizedLabel(language.code))
                                     if (holiday.gazetted) append(" · Gazetted")
                                     if (holiday.isLiveFetched) append(" · Live")
                                     if (!isEffectiveVisible && !isManuallyHidden) append(" · Filtered by category")
@@ -721,7 +720,7 @@ fun FestivalVisibilityPreferencesCard(
                         } else {
                             { Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(15.dp)) }
                         },
-                        label = { Text(religion.shortLabel) },
+                        label = { Text(religion.localizedLabel(language.code)) },
                         modifier = Modifier.testTag("settings_religion_chip_${religion.name.lowercase()}")
                     )
                 }

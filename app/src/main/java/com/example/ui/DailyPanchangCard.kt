@@ -443,11 +443,11 @@ fun DailyPanchangCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.EditLocationAlt,
-                                    contentDescription = "Change Panchang City or Coordinates",
+                                    contentDescription = strings.changeCityLabel,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Text("Change City", style = MaterialTheme.typography.labelSmall)
+                                Text(strings.changeCityLabel, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

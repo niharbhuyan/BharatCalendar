@@ -7,10 +7,10 @@ import com.example.localization.IndianLanguage
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.Tool
-import com.google.firebase.ai.type.UnknownException
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
@@ -135,9 +135,9 @@ class UniversalCalendarSyncService {
             buffer.toString()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: UnknownException) {
-            if (!isTransientAiFailure(e)) throw e
-            Log.w(TAG, "Stream framing hit UnknownException; retrying unary generateContent", e)
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e) || e is QuotaExceededException) throw e
+            Log.w(TAG, "Stream framing hit ${e.javaClass.simpleName}; retrying unary generateContent", e)
             model.generateContent(prompt).text.orEmpty()
         }
     }
@@ -149,7 +149,8 @@ class UniversalCalendarSyncService {
         day: Int,
         language: IndianLanguage,
         state: IndianState,
-        selectedAlmanac: RegionalAlmanacEdition? = null
+        selectedAlmanac: RegionalAlmanacEdition? = null,
+        isBackgroundAutoSync: Boolean = false
     ): Result<LiveLanguagePanjikaSnapshot> {
         val profile = RegionalPanjikaCatalog.forLanguage(language.code)
         val primaryAlmanac = selectedAlmanac ?: profile.almanacs.first()
@@ -169,11 +170,12 @@ class UniversalCalendarSyncService {
             val jsonText = runWithFallback(primaryJsonModel, fallbackJsonModel) { model ->
                 collectJsonWithStreamFallback(model, prompt)
             }
-            if (jsonText.isBlank()) {
+            val normalizedJson = jsonText.trim().trimStart('\uFEFF').trim()
+            if (normalizedJson.isBlank()) {
                 return Result.failure(IllegalStateException("Daily Panjika auto-update returned empty output."))
             }
 
-            val root = JSONObject(jsonText.trim())
+            val root = JSONObject(normalizedJson)
             val eraSummary = root.optString("eraSummary").ifBlank {
                 "${profile.nativeEraName} $eraYear"
             }
@@ -225,10 +227,18 @@ class UniversalCalendarSyncService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "Daily Panjika sync timed out", e)
+            if (isBackgroundAutoSync) {
+                Log.w(TAG, "Daily Panjika background sync timed out; using built-in astronomical Panchang", e)
+            } else {
+                Log.e(TAG, "Daily Panjika sync timed out", e)
+            }
             Result.failure(Exception("Daily Panjika sync timed out. Local astronomical Panchang active."))
         } catch (e: Exception) {
-            Log.e(TAG, "Daily Panjika sync failed", e)
+            if (isBackgroundAutoSync) {
+                Log.w(TAG, "Daily Panjika background sync deferred (${e.message}); using built-in astronomical Panchang", e)
+            } else {
+                Log.e(TAG, "Daily Panjika sync failed", e)
+            }
             Result.failure(e)
         }
     }

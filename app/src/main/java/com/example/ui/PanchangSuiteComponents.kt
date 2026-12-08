@@ -68,13 +68,16 @@ import com.example.data.panchang.KundaliDailyCompatibility
 import com.example.data.panchang.LiveTempleNitiStatus
 import com.example.data.panchang.LongWeekendOpportunity
 import com.example.data.panchang.LunarAnniversaryType
+import com.example.data.panchang.MuhuratCalculationResult
 import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.MuhuratTimePreference
 import com.example.data.panchang.PanjikaComparisonMode
 import com.example.data.panchang.PanjikaComparisonReport
 import com.example.data.panchang.PlanetaryTransitEvent
 import com.example.data.panchang.ResolvedLunarAnniversary
 import com.example.data.panchang.SankalpProfile
 import com.example.data.panchang.ShubhMuhuratWindow
+import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
 import com.example.data.panchang.VastuDishaShoolEngine
 import com.example.data.panchang.VedicHoroscopeEngine
 import com.example.data.panchang.VedicHoroscopeReport
@@ -82,6 +85,7 @@ import com.example.data.panchang.VedicRashi
 import com.example.data.panchang.VratObservanceEntry
 import com.example.localization.IndianLanguage
 import com.example.viewmodel.CalendarDate
+import com.example.viewmodel.MuhuratCalculatorConfig
 
 private enum class PanchangSuiteTab(val title: String) {
     HOROSCOPE("Horoscope · Rashifal"),
@@ -165,6 +169,17 @@ fun PanchangSuiteCard(
     onSelectHoroscopePeriod: (HoroscopePeriod) -> Unit = {},
     onToggleHoroscopeAutoUpdate: (Boolean) -> Unit = {},
     onRefreshHoroscopeNow: () -> Unit = {},
+    muhuratConfig: MuhuratCalculatorConfig = MuhuratCalculatorConfig(ceremony = selectedCeremony, startDate = selectedDate),
+    calculatedMuhurats: List<MuhuratCalculationResult> = emptyList(),
+    panchangLocationLabel: String = selectedState.displayName,
+    panchangCoordinatesLabel: String = "",
+    panchangAlmanacName: String = "Drik Siddhanta",
+    onShiftMuhuratStartDateDays: (Int) -> Unit = {},
+    onResetMuhuratStartDateToday: () -> Unit = {},
+    onSelectMuhuratScanDays: (Int) -> Unit = {},
+    onSelectMuhuratTimePreference: (MuhuratTimePreference) -> Unit = {},
+    onToggleMuhuratPersonalMatch: (Boolean) -> Unit = {},
+    onSaveMuhuratReminder: (MuhuratCalculationResult) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeTab by remember { mutableStateOf(PanchangSuiteTab.HOROSCOPE) }
@@ -265,13 +280,76 @@ fun PanchangSuiteCard(
                     onJumpToDate = onJumpToDate,
                     onSaveToCalendar = onSaveLongWeekendToCalendar
                 )
-                PanchangSuiteTab.SHUBH_MUHURAT -> ShubhMuhuratFinderSection(
-                    selectedCeremony = selectedCeremony,
-                    muhurats = upcomingMuhurats,
-                    onSelectCeremony = onSelectCeremony,
-                    onJumpToDate = onJumpToDate,
-                    onAskAi = onAskAiAboutItem
-                )
+                PanchangSuiteTab.SHUBH_MUHURAT -> {
+                    val effectiveResults = remember(
+                        calculatedMuhurats,
+                        muhuratConfig,
+                        language.code,
+                        selectedState,
+                        panchangLocationLabel,
+                        panchangAlmanacName,
+                        kundaliCompatibility.userRashi,
+                        kundaliCompatibility.userNakshatraIndex
+                    ) {
+                        if (calculatedMuhurats.isNotEmpty()) {
+                            calculatedMuhurats
+                        } else {
+                            ShubhMuhurtaCalculatorEngine.calculateMuhurats(
+                                startYear = muhuratConfig.startDate.year,
+                                startMonth = muhuratConfig.startDate.month,
+                                startDay = muhuratConfig.startDate.day,
+                                ceremony = muhuratConfig.ceremony,
+                                language = language,
+                                state = selectedState,
+                                locationLabel = panchangLocationLabel,
+                                almanacName = panchangAlmanacName,
+                                daysToScan = muhuratConfig.daysToScan,
+                                timePreference = muhuratConfig.timePreference,
+                                includePersonalMatch = muhuratConfig.includePersonalMatch,
+                                userRashi = kundaliCompatibility.userRashi,
+                                userNakshatraIndex = kundaliCompatibility.userNakshatraIndex
+                            )
+                        }
+                    }
+                    if (effectiveResults.isNotEmpty() || upcomingMuhurats.isEmpty()) {
+                        ShubhMuhurtaCalculatorCard(
+                            config = muhuratConfig,
+                            results = effectiveResults,
+                            language = language,
+                            locationLabel = panchangLocationLabel,
+                            coordinatesLabel = panchangCoordinatesLabel.ifBlank { "%.2f°N, %.2f°E".format(selectedState.centerLat, selectedState.centerLon) },
+                            almanacName = panchangAlmanacName,
+                            userRashi = kundaliCompatibility.userRashi,
+                            userNakshatraIndex = kundaliCompatibility.userNakshatraIndex,
+                            onSelectCeremony = onSelectCeremony,
+                            onShiftStartDateDays = onShiftMuhuratStartDateDays,
+                            onResetStartDateToday = onResetMuhuratStartDateToday,
+                            onSelectScanDays = onSelectMuhuratScanDays,
+                            onSelectTimePreference = onSelectMuhuratTimePreference,
+                            onTogglePersonalMatch = onToggleMuhuratPersonalMatch,
+                            onUpdateKundaliProfile = onUpdateKundaliProfile,
+                            onJumpToDateIso = { iso ->
+                                val parts = iso.split("-")
+                                val y = parts.getOrNull(0)?.toIntOrNull()
+                                val m = parts.getOrNull(1)?.toIntOrNull()
+                                val d = parts.getOrNull(2)?.toIntOrNull()
+                                if (y != null && m != null && d != null) {
+                                    onJumpToDate(CalendarDate(y, m, d))
+                                }
+                            },
+                            onSaveMuhuratReminder = onSaveMuhuratReminder,
+                            onAskAboutMuhurat = onAskAiAboutItem
+                        )
+                    } else {
+                        ShubhMuhuratFinderSection(
+                            selectedCeremony = selectedCeremony,
+                            muhurats = upcomingMuhurats,
+                            onSelectCeremony = onSelectCeremony,
+                            onJumpToDate = onJumpToDate,
+                            onAskAi = onAskAiAboutItem
+                        )
+                    }
+                }
                 PanchangSuiteTab.VRAT_TRACKER -> VratParanaTrackerSection(
                     observances = monthVratObservances,
                     onJumpToDate = onJumpToDate,

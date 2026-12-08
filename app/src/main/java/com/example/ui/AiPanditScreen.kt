@@ -53,10 +53,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -64,8 +72,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.ai.CulturalQaDomain
 import com.example.data.ai.CulturalWisdomTopic
 import com.example.data.ai.GroundingSource
+import com.example.data.ai.HighThinkingQaTurn
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.localization.IndianLanguage
@@ -74,6 +84,7 @@ import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.AiQueryMode
 import com.example.viewmodel.AiTextUiState
 import com.example.viewmodel.CulturalWisdomQa
+import com.example.viewmodel.HighThinkingQaUiState
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -91,12 +102,30 @@ fun AiPanditScreen(
     onQueryChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onSelectQuickPrompt: (String, AiQueryMode) -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    activeAlmanacName: String = "Drik Panchang",
+    culturalQaDomain: CulturalQaDomain = CulturalQaDomain.INDIAN_TRADITIONS,
+    culturalQaInput: String = "",
+    culturalQaState: HighThinkingQaUiState = HighThinkingQaUiState.Idle,
+    culturalQaThread: List<HighThinkingQaTurn> = emptyList(),
+    onSelectCulturalQaDomain: (CulturalQaDomain) -> Unit = {},
+    onCulturalQaInputChange: (String) -> Unit = {},
+    onAskHighThinkingCulturalQa: (String, CulturalQaDomain?) -> Unit = { _, _ -> },
+    onClearCulturalQaThread: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val uriHandler = LocalUriHandler.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     val audioSpeaker = rememberPanchangAudioSpeaker()
+    var showHighThinkingQa by rememberSaveable { mutableStateOf(true) }
+
+    // If an external tab (Calendar/Festivals) launches a Live Search or Cultural Wisdom query,
+    // automatically reveal the Live Search / Wisdom panel so the streaming answer is visible immediately.
+    LaunchedEffect(uiState) {
+        if (uiState is AiTextUiState.Loading || uiState is AiTextUiState.Streaming) {
+            showHighThinkingQa = false
+        }
+    }
 
     val voiceInputLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -576,12 +605,71 @@ fun AiPanditScreen(
         }
     }
 
-    BoxWithConstraints(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .testTag("cultural_wisdom_screen"),
-        contentAlignment = Alignment.TopCenter
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            SegmentedButton(
+                selected = showHighThinkingQa,
+                onClick = { showHighThinkingQa = true },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                icon = {
+                    Icon(Icons.Rounded.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+                modifier = Modifier.testTag("tab_high_thinking_cultural_qa")
+            ) {
+                Text("Cultural Q&A", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            SegmentedButton(
+                selected = !showHighThinkingQa,
+                onClick = { showHighThinkingQa = false },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                icon = {
+                    Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+                modifier = Modifier.testTag("tab_live_search_wisdom")
+            ) {
+                Text("Live Search & Wisdom", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+
+        if (showHighThinkingQa) {
+            HighThinkingCulturalQaContent(
+                language = language,
+                selectedState = selectedState,
+                activeAlmanacName = activeAlmanacName,
+                panchang = panchang,
+                selectedDomain = culturalQaDomain,
+                questionInput = culturalQaInput,
+                qaState = culturalQaState,
+                qaThread = culturalQaThread,
+                onSelectDomain = onSelectCulturalQaDomain,
+                onQuestionInputChange = onCulturalQaInputChange,
+                onSubmitQuestion = onAskHighThinkingCulturalQa,
+                onClearThread = onClearCulturalQaThread,
+                onVerifyLiveDates = { q ->
+                    showHighThinkingQa = false
+                    onSelectQuickPrompt(q, AiQueryMode.LIVE_SEARCH)
+                },
+                modifier = Modifier.weight(1f)
+            )
+            return
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.TopCenter
+        ) {
         if (maxWidth >= 1000.dp) {
             Row(
                 modifier = Modifier
@@ -625,6 +713,7 @@ fun AiPanditScreen(
                 historyItems()
             }
         }
+        }
     }
 }
 
@@ -663,6 +752,12 @@ private fun buildStarters(
             "Why are lamps (diyas), rangoli/alpana/kolam, and mango leaves used in Indian auspicious rituals?",
             "Explain traditional Vrat fasting etiquette, Sankalpa, and Parana customs",
             "Describe traditional festive foods and temple customs unique to ${state.displayName}"
+        )
+
+        CulturalWisdomTopic.MYTHOLOGY -> listOf(
+            "Explain the philosophical symbolism of Samudra Manthan and the emergence of Lakshmi and Dhanvantari",
+            "How are the Dashavatara narratives connected to major Indian festivals throughout the year?",
+            "Share regional Ramayana, Mahabharata, and Devi legends celebrated in ${state.displayName}"
         )
 
         CulturalWisdomTopic.PANCHANG -> listOf(

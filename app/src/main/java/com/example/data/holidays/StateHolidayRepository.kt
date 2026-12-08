@@ -97,7 +97,8 @@ class StateHolidayRepository(
         val result = fetcherService.fetchRegionalHolidays(
             state = state,
             year = year,
-            language = language
+            language = language,
+            isBackgroundAutoSync = !force
         )
 
         return result.fold(
@@ -121,8 +122,12 @@ class StateHolidayRepository(
                 Result.success(fetchedList)
             },
             onFailure = { error ->
-                val msg = error.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "Live fetch unavailable; curated ${state.displayName} calendar active."
+                val msg = if (force) {
+                    error.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Live fetch unavailable; curated ${state.displayName} calendar active."
+                } else {
+                    null
+                }
                 _stateFlow.value = _stateFlow.value.copy(
                     isFetching = false,
                     activeState = state,

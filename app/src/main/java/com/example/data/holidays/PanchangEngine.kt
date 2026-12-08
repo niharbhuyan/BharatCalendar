@@ -206,11 +206,9 @@ object PanchangEngine {
         val masaName = language.hinduMonths.getOrElse(hinduMonthIdx) {
             IndianLanguage.DEFAULT_HINDU_MONTHS[hinduMonthIdx]
         }
-        val moonRashiName = language.hinduMonths.getOrElse(moonRashiIdx) {
-            IndianLanguage.DEFAULT_HINDU_MONTHS[moonRashiIdx]
-        }
-
         val langCode = language.code.lowercase()
+        val moonRashiName = PanchangLocalization.rashiName(langCode, moonRashiIdx)
+        val sunRashiName = PanchangLocalization.rashiName(langCode, hinduMonthIdx)
         val tithiName = PanchangLocalization.tithiName(langCode, tithiIndex)
         val nextTithiName = PanchangLocalization.tithiName(langCode, (tithiIndex + 1) % 30)
         val pakshaName = PanchangLocalization.pakshaName(langCode, isShukla)
@@ -277,7 +275,7 @@ object PanchangEngine {
             nextKaranaName = nextKaranaName,
             karanaProgressPercent = karanaProgress,
             moonRashiName = moonRashiName,
-            sunRashiName = masaName,
+            sunRashiName = sunRashiName,
             solarNoonTime = formatIstMinutes(dayMidpointMin.roundToInt()),
             brahmaMuhurta = "${formatIstMinutes(brahmaStart)} – ${formatIstMinutes(brahmaEnd)}",
             yamagandaKaal = "${formatIstMinutes(yamaStart)} – ${formatIstMinutes(yamaEnd)}",

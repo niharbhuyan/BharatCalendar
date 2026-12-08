@@ -5,9 +5,9 @@ import com.example.localization.IndianLanguage
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ThinkingLevel
-import com.google.firebase.ai.type.UnknownException
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
@@ -75,9 +75,9 @@ class HoroscopeLiveSyncService {
             buffer.toString()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: UnknownException) {
-            if (!classifyTransientAiError(e)) throw e
-            Log.w(TAG, "Horoscope stream hit UnknownException; retrying unary generateContent", e)
+        } catch (e: Exception) {
+            if (!classifyTransientAiError(e) || e is QuotaExceededException) throw e
+            Log.w(TAG, "Horoscope stream hit ${e.javaClass.simpleName}; retrying unary generateContent", e)
             model.generateContent(prompt).text.orEmpty()
         }
     }
@@ -103,7 +103,8 @@ class HoroscopeLiveSyncService {
 
     suspend fun fetchLiveHoroscopeSnapshot(
         report: VedicHoroscopeReport,
-        language: IndianLanguage
+        language: IndianLanguage,
+        isBackgroundAutoSync: Boolean = false
     ): Result<LiveAiHoroscopeSnapshot> {
         val prompt = """
             Generate an authentic, warm, culturally grounded Vedic Daily & Weekly Horoscope (Rashifal) for:
@@ -118,10 +119,11 @@ class HoroscopeLiveSyncService {
 
         return try {
             val jsonText = runWithFallback(prompt)
-            if (jsonText.isBlank()) {
+            val normalizedJson = jsonText.trim().trimStart('\uFEFF').trim()
+            if (normalizedJson.isBlank()) {
                 return Result.failure(IllegalStateException("Live Horoscope sync returned empty response."))
             }
-            val root = JSONObject(jsonText.trim())
+            val root = JSONObject(normalizedJson)
             val dailyPred = root.optString("dailyPrediction").trim()
             if (dailyPred.isBlank()) {
                 return Result.failure(IllegalStateException("Live Horoscope response missing daily prediction."))
@@ -144,10 +146,18 @@ class HoroscopeLiveSyncService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "Live horoscope sync timed out", e)
+            if (isBackgroundAutoSync) {
+                Log.w(TAG, "Background horoscope sync timed out; astronomical Rashifal remains active", e)
+            } else {
+                Log.e(TAG, "Live horoscope sync timed out", e)
+            }
             Result.failure(Exception("Horoscope sync timed out. Astronomical Rashifal remains active."))
         } catch (e: Exception) {
-            Log.e(TAG, "Live horoscope sync failed", e)
+            if (isBackgroundAutoSync) {
+                Log.w(TAG, "Background horoscope sync deferred (${e.message}); astronomical Rashifal remains active", e)
+            } else {
+                Log.e(TAG, "Live horoscope sync failed", e)
+            }
             Result.failure(e)
         }
     }

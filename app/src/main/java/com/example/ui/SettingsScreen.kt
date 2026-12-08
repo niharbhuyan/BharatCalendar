@@ -73,9 +73,11 @@ import com.example.data.holidays.IndianState
 import com.example.data.holidays.StateHolidayFetchState
 import com.example.data.holidays.VisibilityPreset
 import com.example.data.panchang.AppAutoSyncState
+import com.example.localization.I18nCoreLanguage
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalI18nState
 import com.example.notifications.DailyPanchangNotificationScheduler
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.LocationUiState
@@ -90,6 +92,7 @@ import java.util.Date
 fun SettingsScreen(
     activeLanguage: IndianLanguage,
     useNativeNumerals: Boolean,
+    followSystemLanguage: Boolean = false,
     selectedState: IndianState,
     locationUiState: LocationUiState,
     notificationsEnabled: Boolean,
@@ -106,6 +109,7 @@ fun SettingsScreen(
     userDisplayName: String?,
     onSelectLanguage: (String) -> Unit,
     onToggleNativeNumerals: (Boolean) -> Unit,
+    onToggleFollowSystemLanguage: (Boolean) -> Unit = {},
     onSelectState: (IndianState) -> Unit,
     onDetectLocation: (autoSuggestLanguage: Boolean) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
@@ -357,6 +361,20 @@ fun SettingsScreen(
     }
 
     val languageCard: @Composable () -> Unit = {
+            val i18nState = LocalI18nState.current
+            val todayCal = remember { Calendar.getInstance() }
+            val liveFormattedDate = remember(i18nState) {
+                i18nState.formatFullDate(
+                    year = todayCal.get(Calendar.YEAR),
+                    monthOneBased = todayCal.get(Calendar.MONTH) + 1,
+                    day = todayCal.get(Calendar.DAY_OF_MONTH),
+                    weekdayIndexZeroSun = todayCal.get(Calendar.DAY_OF_WEEK) - 1
+                )
+            }
+            val detectedSystemLang = remember(i18nState.detectedSystemLanguageCode) {
+                IndianLanguageRegistry.byCode(i18nState.detectedSystemLanguageCode)
+            }
+
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
@@ -367,17 +385,101 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Translate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            text = strings.languageSettingsTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Translate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column {
+                                Text(
+                                    text = strings.languageSettingsTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "12 Core Indic i18n Locales · Android Per-App Language Ready",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "${i18nState.bcp47Tag} · ${if (i18nState.isRtl) "RTL" else "LTR"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    // Live i18n locale, script, date & plural preview strip
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("i18n_framework_status_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "${activeLanguage.nativeName} (${activeLanguage.englishName}) · ${activeLanguage.scriptName}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = liveFormattedDate,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "${i18nState.formatHolidayCount(5)} · ${i18nState.formatRelativeDays(1)} · ${activeLanguage.formatNumber(2026, useNativeNumerals)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+
+                    // Follow Device System Language Toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.followSystemLanguageLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Detected device locale: ${detectedSystemLang.nativeName} (${detectedSystemLang.englishName})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = followSystemLanguage,
+                            onCheckedChange = onToggleFollowSystemLanguage,
+                            modifier = Modifier.testTag("follow_system_language_switch")
                         )
                     }
 
+                    // Native Numerals Toggle
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -399,6 +501,35 @@ fun SettingsScreen(
                             onCheckedChange = onToggleNativeNumerals,
                             modifier = Modifier.testTag("native_numerals_switch")
                         )
+                    }
+
+                    // 12 Core Indic Languages Quick-Switch Chips
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "12 Core Indic Languages (Instant Switch)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            I18nCoreLanguage.entries.forEach { core ->
+                                val selected = activeLanguage.code.equals(core.isoCode, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectLanguage(core.isoCode) },
+                                    label = {
+                                        Text(
+                                            text = "${core.nativeName} · ${core.numeralSample}",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("i18n_core_chip_${core.isoCode}")
+                                )
+                            }
+                        }
                     }
 
                     OutlinedTextField(
@@ -1160,6 +1291,7 @@ fun SettingsScreen(
                             widgetCard()
                             accountCard()
                             AdMobSettingsCard()
+                            PlayPolicyAndAdMobUrlsCard()
                         }
                     }
                 }
@@ -1207,6 +1339,7 @@ fun SettingsScreen(
                 item { widgetCard() }
                 item { accountCard() }
                 item { AdMobSettingsCard() }
+                item { PlayPolicyAndAdMobUrlsCard() }
             }
         }
     }

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">भारत दिनदर्शिका</string>
+    <string name="panchang_widget_label">दैनिक पंचांग</string>
+    <string name="panchang_widget_description">आजची तिथी, नक्षत्र, योग, करण आणि स्थानिक सूर्योदयाची वेळ एका दृष्टीक्षेपात पहा.</string>
+
+    <string name="nav_calendar">दिनदर्शिका</string>
+    <string name="nav_festivals">सण-उत्सव</string>
+    <string name="nav_ai_pandit">एआय मार्गदर्शक</string>
+    <string name="nav_card_studio">कार्ड कला</string>
+    <string name="nav_panjika">पंचांग</string>
+    <string name="nav_settings">सेटिंग्ज</string>
+
+    <string name="panchang_title">दैनिक पंचांग</string>
+    <string name="panchang_tithi">तिथी</string>
+    <string name="panchang_paksha">पक्ष</string>
+    <string name="panchang_masa">मास</string>
+    <string name="panchang_nakshatra">नक्षत्र</string>
+    <string name="panchang_yoga">योग</string>
+    <string name="panchang_karana">करण</string>
+    <string name="panchang_sunrise">सूर्योदय</string>
+    <string name="panchang_sunset">सूर्यास्त</string>
+    <string name="panchang_abhijit_muhurat">अभिजीत मुहूर्त</string>
+    <string name="panchang_rahu_kaal">राहुकाळ</string>
+
+    <string name="action_today">आज</string>
+    <string name="action_add_event">कार्यक्रम जोडा</string>
+    <string name="action_detect_location">माझे राज्य शोधा</string>
+    <string name="action_change_city">शहर बदला</string>
+    <string name="action_save">जतन करा</string>
+    <string name="action_cancel">रद्द करा</string>
+    <string name="action_delete">हटवा</string>
+
+    <string name="region_all_india">संपूर्ण भारत</string>
+    <string name="language_settings_title">अ‍ॅपची भाषा</string>
+    <string name="follow_system_language">डिव्हाइसची सिस्टीम भाषा वापरा</string>
+    <string name="native_numerals_label">मराठी अंक वापरा</string>
+    <string name="festival_visibility_title">प्रादेशिक व धार्मिक सुट्ट्यांचे फिल्टर</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%d सण</item>
+        <item quantity="other">%d सण</item>
+    </plurals>
+</resources>

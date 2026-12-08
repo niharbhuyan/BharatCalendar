@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ଭାରତ କ୍ୟାଲେଣ୍ଡର</string>
+    <string name="panchang_widget_label">ଦୈନିକ ପାଞ୍ଜି</string>
+    <string name="panchang_widget_description">ଆଜିର ତିଥି, ନକ୍ଷତ୍ର, ଯୋଗ, କରଣ ଏବଂ ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ ସମୟ ଏକ ନଜରରେ ଦେଖନ୍ତୁ।</string>
+
+    <string name="nav_calendar">କ୍ୟାଲେଣ୍ଡର</string>
+    <string name="nav_festivals">ପର୍ବପର୍ବାଣି</string>
+    <string name="nav_ai_pandit">AI ଗାଇଡ୍</string>
+    <string name="nav_card_studio">କାର୍ଡ କଳା</string>
+    <string name="nav_panjika">ପାଞ୍ଜି</string>
+    <string name="nav_settings">ସେଟିଂସ୍</string>
+
+    <string name="panchang_title">ଦୈନିକ ପାଞ୍ଜି</string>
+    <string name="panchang_tithi">ତିଥି</string>
+    <string name="panchang_paksha">ପକ୍ଷ</string>
+    <string name="panchang_masa">ମାସ</string>
+    <string name="panchang_nakshatra">ନକ୍ଷତ୍ର</string>
+    <string name="panchang_yoga">ଯୋଗ</string>
+    <string name="panchang_karana">କରଣ</string>
+    <string name="panchang_sunrise">ସୂର୍ଯ୍ୟୋଦୟ</string>
+    <string name="panchang_sunset">ସୂର୍ଯ୍ୟାସ୍ତ</string>
+    <string name="panchang_abhijit_muhurat">ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ</string>
+    <string name="panchang_rahu_kaal">ରାହୁକାଳ</string>
+
+    <string name="action_today">ଆଜି</string>
+    <string name="action_add_event">ଇଭେଣ୍ଟ ଯୋଡନ୍ତୁ</string>
+    <string name="action_detect_location">ମୋ ରାଜ୍ୟ ଚିହ୍ନଟ କରନ୍ତୁ</string>
+    <string name="action_change_city">ସହର ବଦଳାନ୍ତୁ</string>
+    <string name="action_save">ସଂରକ୍ଷଣ</string>
+    <string name="action_cancel">ବାତିଲ୍</string>
+    <string name="action_delete">ମିଟାନ୍ତୁ</string>
+
+    <string name="region_all_india">ସମଗ୍ର ଭାରତ</string>
+    <string name="language_settings_title">ଆପ୍ ଭାଷା</string>
+    <string name="follow_system_language">ଡିଭାଇସ୍ ସିଷ୍ଟମ୍ ଭାଷା ଅନୁସରଣ କରନ୍ତୁ</string>
+    <string name="native_numerals_label">ଓଡ଼ିଆ ଅଙ୍କ ବ୍ୟବହାର କରନ୍ତୁ</string>
+    <string name="festival_visibility_title">ଆଞ୍ଚଳିକ ଓ ଧାର୍ମିକ ଛୁଟି ଫିଲ୍ଟର୍</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%dଟି ପର୍ବ</item>
+        <item quantity="other">%dଟି ପର୍ବ</item>
+    </plurals>
+</resources>

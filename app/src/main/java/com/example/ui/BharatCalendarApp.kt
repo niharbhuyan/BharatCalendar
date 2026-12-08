@@ -99,7 +99,9 @@ import com.example.data.firebase.onGoogleSignInClicked
 import com.example.data.firebase.signOutUser
 import com.example.data.holidays.LocationStateDetector
 import com.example.data.local.GuestCalendarStore
+import com.example.localization.I18nLocaleManager
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalI18nState
 import com.example.localization.LocalizationFramework
 import com.example.notifications.FestivalNotificationHelper
 import com.example.ui.theme.LocalUltraHd4kConfig
@@ -146,6 +148,7 @@ fun BharatCalendarApp(
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     LaunchedEffect(Unit) {
+        delay(250L)
         if (Firebase.auth.currentUser == null) {
             attemptAutoSignIn(
                 context = rootContext,
@@ -173,6 +176,7 @@ fun BharatCalendarApp(
             currentUserId = user?.uid,
             userEmail = user?.email,
             userDisplayName = user?.displayName,
+            credentialManager = rootCredentialManager,
             deepLinkDateIso = deepLinkDateIso,
             onDeepLinkHandled = onDeepLinkHandled,
             onAuthStateUpdated = { currentUser = Firebase.auth.currentUser }
@@ -185,6 +189,7 @@ private fun CalendarShell(
     currentUserId: String?,
     userEmail: String?,
     userDisplayName: String?,
+    credentialManager: CredentialManager,
     deepLinkDateIso: String?,
     onDeepLinkHandled: () -> Unit,
     onAuthStateUpdated: () -> Unit
@@ -194,7 +199,6 @@ private fun CalendarShell(
     val haptics = LocalHapticFeedback.current
     val themePrefs by com.example.ui.theme.ThemePreferenceStore.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
     val shellKey = currentUserId ?: "guest"
 
     val calendarViewModel: CalendarViewModel = viewModel(
@@ -225,6 +229,7 @@ private fun CalendarShell(
     val aiViewModel: AiStudioViewModel = viewModel(key = "ai_$shellKey")
 
     val hasSelectedLanguage by calendarViewModel.hasSelectedLanguage.collectAsStateWithLifecycle()
+    val followSystemLanguage by calendarViewModel.followSystemLanguage.collectAsStateWithLifecycle()
     val language by calendarViewModel.selectedLanguage.collectAsStateWithLifecycle()
     val useNativeNumerals by calendarViewModel.useNativeNumerals.collectAsStateWithLifecycle()
     val ultraHd4kEnabled by calendarViewModel.ultraHd4kEnabled.collectAsStateWithLifecycle()
@@ -269,6 +274,8 @@ private fun CalendarShell(
     val activeRegionalAlmanac by calendarViewModel.activeRegionalAlmanac.collectAsStateWithLifecycle()
     val aiDailyPanchangState by calendarViewModel.aiDailyPanchangState.collectAsStateWithLifecycle()
     val upcomingShubhMuhurats by calendarViewModel.upcomingShubhMuhurats.collectAsStateWithLifecycle()
+    val muhuratCalculatorConfig by calendarViewModel.muhuratCalculatorConfig.collectAsStateWithLifecycle()
+    val calculatedShubhMuhurats by calendarViewModel.calculatedShubhMuhurats.collectAsStateWithLifecycle()
     val selectedMuhuratCeremony by calendarViewModel.selectedMuhuratCeremony.collectAsStateWithLifecycle()
     val choghadiyaTimeline by calendarViewModel.choghadiyaTimeline.collectAsStateWithLifecycle()
     val monthVratObservances by calendarViewModel.monthVratObservances.collectAsStateWithLifecycle()
@@ -298,6 +305,11 @@ private fun CalendarShell(
     val aiTextState by aiViewModel.aiTextState.collectAsStateWithLifecycle()
     val wisdomHistory by aiViewModel.wisdomHistory.collectAsStateWithLifecycle()
     val groundedFestivalState by aiViewModel.groundedFestivalState.collectAsStateWithLifecycle()
+    val groundedLookupState by aiViewModel.groundedLookupState.collectAsStateWithLifecycle()
+    val culturalQaDomain by aiViewModel.culturalQaDomain.collectAsStateWithLifecycle()
+    val culturalQaInput by aiViewModel.culturalQaInput.collectAsStateWithLifecycle()
+    val culturalQaState by aiViewModel.culturalQaState.collectAsStateWithLifecycle()
+    val culturalQaThread by aiViewModel.culturalQaThread.collectAsStateWithLifecycle()
     val selectedCardFestival by aiViewModel.selectedCardFestival.collectAsStateWithLifecycle()
     val greetingTitleText by aiViewModel.greetingTitleText.collectAsStateWithLifecycle()
     val greetingMessageText by aiViewModel.greetingMessageText.collectAsStateWithLifecycle()
@@ -339,9 +351,14 @@ private fun CalendarShell(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
+        var skippedInitialResume = false
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                calendarViewModel.onAppForegroundOrDateTick()
+                if (!skippedInitialResume) {
+                    skippedInitialResume = true
+                } else {
+                    calendarViewModel.onAppForegroundOrDateTick()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -355,6 +372,7 @@ private fun CalendarShell(
     }
 
     LaunchedEffect(appAutoSyncState.autoRefreshEnabled, appAutoSyncState.autoUpdateEnabled) {
+        delay(200L)
         calendarViewModel.onAppForegroundOrDateTick()
         while (appAutoSyncState.autoRefreshEnabled) {
             delay(60_000L)
@@ -482,18 +500,25 @@ private fun CalendarShell(
     val localizedStrings = remember(language.code) {
         LocalizationFramework.stringsFor(language.code)
     }
-    val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val i18nState = remember(language.code, useNativeNumerals, followSystemLanguage) {
+        I18nLocaleManager.buildState(
+            languageCode = language.code,
+            useNativeNumerals = useNativeNumerals,
+            isFollowingSystemLocale = followSystemLanguage
+        )
+    }
 
     CompositionLocalProvider(
         LocalCalendarStrings provides localizedStrings,
-        LocalLayoutDirection provides layoutDirection
+        LocalI18nState provides i18nState,
+        LocalLayoutDirection provides i18nState.layoutDirection
     ) {
         val tabLabels = mapOf(
             AppTab.CALENDAR to localizedStrings.navCalendar,
             AppTab.FESTIVALS to localizedStrings.navFestivals,
             AppTab.AI_PANDIT to localizedStrings.navAiPandit,
             AppTab.CARD_STUDIO to localizedStrings.navCardStudio,
-            AppTab.PANJIKA to "Panjika",
+            AppTab.PANJIKA to localizedStrings.navPanjika,
             AppTab.SETTINGS to localizedStrings.navSettings
         )
 
@@ -814,7 +839,16 @@ private fun CalendarShell(
                             panchangUseLiveMoment = panchangUseLiveMoment,
                             onTogglePanchangLiveMomentMode = calendarViewModel::togglePanchangLiveMomentMode,
                             onSelectPanchangLocationPreset = calendarViewModel::selectPanchangLocationPreset,
-                            onSetCustomPanchangLocation = calendarViewModel::setCustomPanchangLocation
+                            onSetCustomPanchangLocation = calendarViewModel::setCustomPanchangLocation,
+                            muhuratCalculatorConfig = muhuratCalculatorConfig,
+                            calculatedShubhMuhurats = calculatedShubhMuhurats,
+                            onShiftMuhuratStartDateDays = calendarViewModel::shiftMuhuratStartDateDays,
+                            onResetMuhuratStartDateToday = {
+                                calendarViewModel.setMuhuratStartDate(com.example.viewmodel.CalendarDate.today())
+                            },
+                            onSelectMuhuratScanDays = calendarViewModel::setMuhuratScanDays,
+                            onSelectMuhuratTimePreference = calendarViewModel::setMuhuratTimePreference,
+                            onToggleMuhuratPersonalMatch = calendarViewModel::toggleMuhuratPersonalMatch
                         )
 
                         AppTab.FESTIVALS -> FestivalsScreen(
@@ -941,7 +975,35 @@ private fun CalendarShell(
                             onTogglePinHoliday = calendarViewModel::togglePinHoliday,
                             onApplyVisibilityPreset = calendarViewModel::applyHolidayVisibilityPreset,
                             onRestoreAllHiddenHolidays = calendarViewModel::restoreAllHiddenHolidays,
-                            onResetHolidayVisibilityPreferences = calendarViewModel::resetHolidayVisibilityPreferences
+                            onResetHolidayVisibilityPreferences = calendarViewModel::resetHolidayVisibilityPreferences,
+                            groundedLookupState = groundedLookupState,
+                            onRunGroundedLookup = { scope, customQuery ->
+                                val now = java.util.Calendar.getInstance()
+                                val todayIso = "%04d-%02d-%02d".format(
+                                    now.get(java.util.Calendar.YEAR),
+                                    now.get(java.util.Calendar.MONTH) + 1,
+                                    now.get(java.util.Calendar.DAY_OF_MONTH)
+                                )
+                                val religionHint = if (
+                                    scope != com.example.data.ai.FestivalLookupScope.MULTI_FAITH &&
+                                    holidayVisibilityPrefs.visibleReligions.size in 1..2
+                                ) {
+                                    holidayVisibilityPrefs.visibleReligions.joinToString(", ") { it.displayName }
+                                } else {
+                                    null
+                                }
+                                aiViewModel.lookupUpcomingFestivalsAndMuhurtas(
+                                    todayIso = todayIso,
+                                    targetYear = displayedYear,
+                                    state = selectedState,
+                                    almanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
+                                    scope = scope,
+                                    language = language,
+                                    religionFilterLabel = religionHint,
+                                    customQuery = customQuery
+                                )
+                            },
+                            onDismissGroundedLookup = aiViewModel::dismissGroundedLookup
                         )
 
                         AppTab.AI_PANDIT -> {
@@ -979,7 +1041,25 @@ private fun CalendarShell(
                                         panchangContext = panchangSummary
                                     )
                                 },
-                                onClearHistory = aiViewModel::clearWisdomHistory
+                                onClearHistory = aiViewModel::clearWisdomHistory,
+                                activeAlmanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
+                                culturalQaDomain = culturalQaDomain,
+                                culturalQaInput = culturalQaInput,
+                                culturalQaState = culturalQaState,
+                                culturalQaThread = culturalQaThread,
+                                onSelectCulturalQaDomain = aiViewModel::selectCulturalQaDomain,
+                                onCulturalQaInputChange = aiViewModel::setCulturalQaInput,
+                                onAskHighThinkingCulturalQa = { question, domainOverride ->
+                                    aiViewModel.askHighThinkingCulturalQa(
+                                        question = question,
+                                        domainOverride = domainOverride,
+                                        language = language,
+                                        stateName = selectedState.displayName,
+                                        almanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
+                                        panchangContext = panchangSummary
+                                    )
+                                },
+                                onClearCulturalQaThread = aiViewModel::clearCulturalQaThread
                             )
                         }
 
@@ -1050,12 +1130,61 @@ private fun CalendarShell(
                             onToggleLiveMomentMode = calendarViewModel::togglePanchangLiveMomentMode,
                             onRequestLocationDetect = { triggerLocationDetection(false) },
                             onSelectLocationPreset = calendarViewModel::selectPanchangLocationPreset,
-                            onSetCustomLocation = calendarViewModel::setCustomPanchangLocation
+                            onSetCustomLocation = calendarViewModel::setCustomPanchangLocation,
+                            muhuratConfig = muhuratCalculatorConfig,
+                            calculatedMuhurats = calculatedShubhMuhurats,
+                            userRashi = kundaliDailyCompatibility.userRashi,
+                            userNakshatraIndex = kundaliDailyCompatibility.userNakshatraIndex,
+                            onSelectMuhuratCeremony = calendarViewModel::selectMuhuratCeremony,
+                            onShiftMuhuratStartDateDays = calendarViewModel::shiftMuhuratStartDateDays,
+                            onResetMuhuratStartDateToday = {
+                                calendarViewModel.setMuhuratStartDate(com.example.viewmodel.CalendarDate.today())
+                            },
+                            onSelectMuhuratScanDays = calendarViewModel::setMuhuratScanDays,
+                            onSelectMuhuratTimePreference = calendarViewModel::setMuhuratTimePreference,
+                            onToggleMuhuratPersonalMatch = calendarViewModel::toggleMuhuratPersonalMatch,
+                            onUpdateKundaliProfile = calendarViewModel::updateUserKundaliProfile,
+                            onSaveMuhuratReminder = { result ->
+                                val category = when (result.ceremony) {
+                                    com.example.data.panchang.MuhuratCeremony.BUSINESS_LAUNCH ->
+                                        com.example.data.firebase.EventCategory.WORK
+                                    com.example.data.panchang.MuhuratCeremony.VIVAH,
+                                    com.example.data.panchang.MuhuratCeremony.GRIHA_PRAVESH ->
+                                        com.example.data.firebase.EventCategory.FAMILY
+                                    else -> com.example.data.firebase.EventCategory.VRAT
+                                }
+                                val topSlot = result.auspiciousSlots.firstOrNull()?.timeRangeLabel ?: result.abhijitWindow
+                                calendarViewModel.addOrUpdateEvent(
+                                    existingEventId = null,
+                                    title = "${result.ceremony.title} Muhurat (${result.grade.label})",
+                                    notes = "${result.tithiSummary} · ${result.nakshatraSummary} · Best Window: $topSlot · Avoid Rahu Kaal ${result.avoidRahuKaal}",
+                                    dateIso = result.dateIso,
+                                    timeLabel = topSlot,
+                                    category = category,
+                                    reminderEnabled = true,
+                                    reminderLeadDays = 1
+                                )
+                            },
+                            onAskAboutMuhurat = { prompt ->
+                                val panchangSummary =
+                                    "${panchang.dateIso}: ${panchang.hinduMasaName}, Tithi ${panchang.tithiName} (${panchang.pakshaName}), Nakshatra ${panchang.nakshatraName}"
+                                openPrimaryTab(AppTab.AI_PANDIT)
+                                aiViewModel.submitQuery(
+                                    query = prompt,
+                                    mode = AiQueryMode.CULTURAL_WISDOM,
+                                    languageEnglishName = language.englishName,
+                                    languageNativeName = language.nativeName,
+                                    stateName = selectedState.displayName,
+                                    panchangContext = panchangSummary,
+                                    topicOverride = com.example.data.ai.CulturalWisdomTopic.PANCHANG
+                                )
+                            }
                         )
 
                         AppTab.SETTINGS -> SettingsScreen(
                             activeLanguage = language,
                             useNativeNumerals = useNativeNumerals,
+                            followSystemLanguage = followSystemLanguage,
                             selectedState = selectedState,
                             locationUiState = locationUiState,
                             notificationsEnabled = notificationsEnabled,
@@ -1072,6 +1201,7 @@ private fun CalendarShell(
                             userDisplayName = userDisplayName,
                             onSelectLanguage = calendarViewModel::selectLanguage,
                             onToggleNativeNumerals = calendarViewModel::toggleNativeNumerals,
+                            onToggleFollowSystemLanguage = calendarViewModel::toggleFollowSystemLanguage,
                             onSelectState = calendarViewModel::selectState,
                             onDetectLocation = { autoSuggest -> triggerLocationDetection(autoSuggest) },
                             onToggleNotifications = { enabled ->

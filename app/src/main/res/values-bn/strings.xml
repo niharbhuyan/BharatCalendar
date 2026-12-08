@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ভারত ক্যালেন্ডার</string>
+    <string name="panchang_widget_label">দৈনিক পঞ্জিকা</string>
+    <string name="panchang_widget_description">আজকের তিথি, নক্ষত্র, যোগ, করণ এবং স্থানীয় সূর্যোদয়ের সময় এক নজরে দেখুন।</string>
+
+    <string name="nav_calendar">ক্যালেন্ডার</string>
+    <string name="nav_festivals">উৎসব</string>
+    <string name="nav_ai_pandit">এআই গাইড</string>
+    <string name="nav_card_studio">কার্ড আর্ট</string>
+    <string name="nav_panjika">পঞ্জিকা</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <string name="panchang_title">দৈনিক পঞ্জিকা</string>
+    <string name="panchang_tithi">তিথি</string>
+    <string name="panchang_paksha">পক্ষ</string>
+    <string name="panchang_masa">মাস</string>
+    <string name="panchang_nakshatra">নক্ষত্র</string>
+    <string name="panchang_yoga">যোগ</string>
+    <string name="panchang_karana">করণ</string>
+    <string name="panchang_sunrise">সূর্যোদয়</string>
+    <string name="panchang_sunset">সূর্যাস্ত</string>
+    <string name="panchang_abhijit_muhurat">অভিজিৎ মুহূর্ত</string>
+    <string name="panchang_rahu_kaal">রাহুকাল</string>
+
+    <string name="action_today">আজ</string>
+    <string name="action_add_event">ইভেন্ট যোগ করুন</string>
+    <string name="action_detect_location">আমার অবস্থান খুঁজুন</string>
+    <string name="action_change_city">শহর পরিবর্তন করুন</string>
+    <string name="action_save">সংরক্ষণ</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_delete">মুছুন</string>
+
+    <string name="region_all_india">সারা ভারত</string>
+    <string name="language_settings_title">অ্যাপের ভাষা</string>
+    <string name="follow_system_language">ডিভাইসের সিস্টেম ভাষা অনুসরণ করুন</string>
+    <string name="native_numerals_label">বাংলা সংখ্যা ব্যবহার করুন</string>
+    <string name="festival_visibility_title">আঞ্চলিক ও ধর্মীয় ছুটি ফিল্টার</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%dটি উৎসব</item>
+        <item quantity="other">%dটি উৎসব</item>
+    </plurals>
+</resources>

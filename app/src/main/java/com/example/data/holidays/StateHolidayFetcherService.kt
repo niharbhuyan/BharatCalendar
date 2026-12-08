@@ -6,9 +6,9 @@ import com.example.localization.IndianLanguage
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ThinkingLevel
-import com.google.firebase.ai.type.UnknownException
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
@@ -34,7 +34,7 @@ class StateHolidayFetcherService {
             "day" to Schema.integer(description = "Gregorian day of month 1 to 31"),
             "defaultName" to Schema.string(description = "Standard English name of the regional or religious holiday"),
             "localizedName" to Schema.string(description = "Authentic localized holiday name in the user's selected Indian language"),
-            "religion" to Schema.string(description = "One of: HINDU, ISLAMIC, SIKH, CHRISTIAN, BUDDHIST, JAIN, CIVIC_CULTURAL"),
+            "religion" to Schema.string(description = "One of: HINDU, ISLAMIC, SIKH, CHRISTIAN, BUDDHIST, JAIN, PARSI_ZOROASTRIAN, CIVIC_CULTURAL"),
             "significance" to Schema.string(description = "One of: REGIONAL_STATE, RELIGIOUS, HARVEST_SEASONAL, NATIONAL, CULTURAL_HERITAGE"),
             "tradition" to Schema.string(description = "Short regional or religious tradition tag, e.g. Marathi New Year or Tamil Harvest"),
             "description" to Schema.string(description = "1-2 sentence cultural and state significance summary"),
@@ -87,9 +87,9 @@ class StateHolidayFetcherService {
             buffer.toString()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: UnknownException) {
-            if (!classifyTransientAiError(e)) throw e
-            Log.w(TAG, "State holiday stream hit UnknownException; retrying unary generateContent", e)
+        } catch (e: Exception) {
+            if (!classifyTransientAiError(e) || e is QuotaExceededException) throw e
+            Log.w(TAG, "State holiday stream hit ${e.javaClass.simpleName}; retrying unary generateContent", e)
             model.generateContent(prompt).text.orEmpty()
         }
     }
@@ -116,7 +116,8 @@ class StateHolidayFetcherService {
     suspend fun fetchRegionalHolidays(
         state: IndianState,
         year: Int,
-        language: IndianLanguage
+        language: IndianLanguage,
+        isBackgroundAutoSync: Boolean = false
     ): Result<List<HolidayRecord>> {
         val stateTarget = if (state == IndianState.ALL_INDIA) {
             "Major Pan-India & Multi-State Regional Festivals across India"
@@ -157,10 +158,18 @@ class StateHolidayFetcherService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "State holiday fetch timed out for ${state.code} $year", e)
+            if (isBackgroundAutoSync) {
+                Log.w(TAG, "State holiday background fetch timed out for ${state.code} $year; curated catalog active", e)
+            } else {
+                Log.e(TAG, "State holiday fetch timed out for ${state.code} $year", e)
+            }
             Result.failure(Exception("Holiday fetch timed out; showing curated ${state.displayName} catalog."))
         } catch (e: Exception) {
-            Log.e(TAG, "State holiday fetch failed for ${state.code} $year", e)
+            if (isBackgroundAutoSync) {
+                Log.w(TAG, "State holiday background fetch deferred for ${state.code} $year (${e.message}); curated catalog active", e)
+            } else {
+                Log.e(TAG, "State holiday fetch failed for ${state.code} $year", e)
+            }
             Result.failure(e)
         }
     }
@@ -172,7 +181,7 @@ class StateHolidayFetcherService {
             year: Int,
             languageCode: String
         ): List<HolidayRecord> {
-            val trimmed = rawJson.trim()
+            val trimmed = rawJson.trim().trimStart('\uFEFF').trim()
             if (trimmed.isBlank()) return emptyList()
 
             val parsedRoot = runCatching { MiniJsonReader(trimmed).readValue() }.getOrNull() ?: return emptyList()

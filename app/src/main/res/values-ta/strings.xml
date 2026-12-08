@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">பாரத் நாட்காட்டி</string>
+    <string name="panchang_widget_label">தினசரி பஞ்சாங்கம்</string>
+    <string name="panchang_widget_description">இன்றைய திதி, நட்சத்திரம், யோகம், கரணம் மற்றும் உள்ளூர் சூரிய உதய நேரத்தை ஒரே பார்வையில் காண்க.</string>
+
+    <string name="nav_calendar">நாட்காட்டி</string>
+    <string name="nav_festivals">விழாக்கள்</string>
+    <string name="nav_ai_pandit">AI வழிகாட்டி</string>
+    <string name="nav_card_studio">வாழ்த்து அட்டை</string>
+    <string name="nav_panjika">பஞ்சாங்கம்</string>
+    <string name="nav_settings">அமைப்புகள்</string>
+
+    <string name="panchang_title">தினசரி பஞ்சாங்கம்</string>
+    <string name="panchang_tithi">திதி</string>
+    <string name="panchang_paksha">பட்சம்</string>
+    <string name="panchang_masa">மாதம்</string>
+    <string name="panchang_nakshatra">நட்சத்திரம்</string>
+    <string name="panchang_yoga">யோகம்</string>
+    <string name="panchang_karana">கரணம்</string>
+    <string name="panchang_sunrise">சூரிய உதயம்</string>
+    <string name="panchang_sunset">சூரிய அஸ்தமனம்</string>
+    <string name="panchang_abhijit_muhurat">நல்ல நேரம்</string>
+    <string name="panchang_rahu_kaal">ராகு காலம்</string>
+
+    <string name="action_today">இன்று</string>
+    <string name="action_add_event">நிகழ்வு சேர்</string>
+    <string name="action_detect_location">என் இடத்தைக் கண்டறி</string>
+    <string name="action_change_city">நகரத்தை மாற்று</string>
+    <string name="action_save">சேமி</string>
+    <string name="action_cancel">ரத்து</string>
+    <string name="action_delete">நீக்கு</string>
+
+    <string name="region_all_india">இந்தியா முழுவதும்</string>
+    <string name="language_settings_title">செயலி மொழி</string>
+    <string name="follow_system_language">சாதன கணினி மொழியைப் பின்பற்று</string>
+    <string name="native_numerals_label">தமிழ் எண்களைப் பயன்படுத்து</string>
+    <string name="festival_visibility_title">மாநில &amp; மத விடுமுறை வடிகட்டிகள்</string>
+
+    <plurals name="holidays_count">
+        <item quantity="one">%d விழா</item>
+        <item quantity="other">%d விழாக்கள்</item>
+    </plurals>
+</resources>

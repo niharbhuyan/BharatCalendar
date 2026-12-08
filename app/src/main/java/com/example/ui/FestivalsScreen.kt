@@ -67,9 +67,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.ai.FestivalLookupScope
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.ai.GroundingSource
 import com.example.data.holidays.CulturalSignificance
+import com.example.data.holidays.HolidayLocalizationCatalog
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.HolidayVisibilityPreferences
@@ -97,6 +99,7 @@ import com.example.ui.theme.NationalHolidayGold
 import com.example.ui.theme.RegionalHolidayTeal
 import com.example.viewmodel.CalendarDate
 import com.example.viewmodel.GroundedFestivalUiState
+import com.example.viewmodel.GroundedLookupUiState
 import com.example.viewmodel.LocationUiState
 
 @Composable
@@ -162,7 +165,10 @@ fun FestivalsScreen(
     onTogglePinHoliday: (HolidayRecord) -> Unit = {},
     onApplyVisibilityPreset: (VisibilityPreset) -> Unit = {},
     onRestoreAllHiddenHolidays: () -> Unit = {},
-    onResetHolidayVisibilityPreferences: () -> Unit = {}
+    onResetHolidayVisibilityPreferences: () -> Unit = {},
+    groundedLookupState: GroundedLookupUiState = GroundedLookupUiState.Idle,
+    onRunGroundedLookup: (FestivalLookupScope, String) -> Unit = { _, _ -> },
+    onDismissGroundedLookup: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val ultraHd4k = LocalUltraHd4kConfig.current
@@ -254,6 +260,19 @@ fun FestivalsScreen(
                         activeAlmanac = activeAlmanac,
                         onSelectAlmanac = { edition -> onSelectPanjika(language.code, edition.id) },
                         onOpenAllLanguagesPanjikas = onOpenAllLanguagesPanjikas
+                    )
+
+                    GroundedFestivalLookupCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        displayedYear = displayedYear,
+                        selectedState = selectedState,
+                        activeAlmanacName = activeAlmanac.nativeName,
+                        lookupState = groundedLookupState,
+                        onRunLookup = onRunGroundedLookup,
+                        onJumpToDateIso = onJumpToDateIso,
+                        onOpenSourceUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                        onDismissResult = onDismissGroundedLookup
                     )
 
                     GroundedFestivalVerifierSection(
@@ -406,7 +425,7 @@ fun FestivalsScreen(
                             onClick = {
                                 onSignificanceChange(if (significanceFilter == sig) null else sig)
                             },
-                            label = { Text(sig.displayName) }
+                            label = { Text(HolidayLocalizationCatalog.localizedSignificanceLabel(sig, language.code)) }
                         )
                     }
                 }
@@ -493,7 +512,7 @@ fun FestivalsScreen(
                                             color = MaterialTheme.colorScheme.secondaryContainer
                                         ) {
                                             Text(
-                                                text = holiday.religion.shortLabel,
+                                                text = holiday.religion.localizedLabel(language.code),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -516,13 +535,19 @@ fun FestivalsScreen(
                                 }
                                 if (holiday.localizedTitle(language.code) != holiday.defaultName) {
                                     Text(
-                                        text = holiday.defaultName,
+                                        text = "${holiday.defaultName} · ${holiday.localizedFormattedDate(language, useNativeNumerals)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Text(
+                                        text = holiday.localizedFormattedDate(language, useNativeNumerals),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Text(
-                                    text = "${holiday.significance.displayName} · ${holiday.tradition}" +
+                                    text = "${HolidayLocalizationCatalog.localizedSignificanceLabel(holiday.significance, language.code)} · ${holiday.tradition}" +
                                         if (holiday.gazetted) " · Gazetted" else "",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = accent

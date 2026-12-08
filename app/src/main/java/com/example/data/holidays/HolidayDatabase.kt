@@ -21,24 +21,36 @@ enum class HolidayReligion(val displayName: String, val shortLabel: String) {
     CHRISTIAN("Christian", "Christian"),
     BUDDHIST("Buddhist", "Buddhist"),
     JAIN("Jain", "Jain"),
+    PARSI_ZOROASTRIAN("Parsi / Zoroastrian", "Parsi"),
     CIVIC_CULTURAL("Civic, State & Heritage", "Civic / State");
+
+    fun localizedLabel(languageCode: String): String =
+        HolidayLocalizationCatalog.localizedReligionLabel(this, languageCode)
 
     companion object {
         fun fromRaw(raw: String?, tradition: String = "", title: String = ""): HolidayReligion {
             val combined = listOfNotNull(raw, tradition, title).joinToString(" ").lowercase()
             return when {
+                "parsi" in combined || "zoroast" in combined || "navroz" in combined ||
+                    "pateti" in combined || "khordad" in combined -> PARSI_ZOROASTRIAN
                 "islam" in combined || "eid" in combined || "muharram" in combined ||
-                    "ramadan" in combined || "bakrid" in combined || "milad" in combined -> ISLAMIC
+                    "ramadan" in combined || "bakrid" in combined || "milad" in combined ||
+                    "shab-e" in combined || "jumat" in combined -> ISLAMIC
                 "sikh" in combined || "guru nanak" in combined || "guru gobind" in combined ||
+                    "guru arjan" in combined || "guru tegh" in combined || "hola mohalla" in combined ||
                     "gurpurab" in combined || "bandi chhor" in combined || "vaishakhi" in combined -> SIKH
-                "christ" in combined || "good friday" in combined || "easter" in combined -> CHRISTIAN
+                "christ" in combined || "good friday" in combined || "easter" in combined ||
+                    "epiphany" in combined || "francis xavier" in combined -> CHRISTIAN
                 "buddh" in combined || "vesak" in combined || "losar" in combined ||
-                    "saga dawa" in combined || "hemis" in combined -> BUDDHIST
-                "jain" in combined || "mahavir" in combined || "paryushan" in combined -> JAIN
+                    "saga dawa" in combined || "hemis" in combined || "pang lhabsol" in combined ||
+                    "losoong" in combined || "asalha" in combined -> BUDDHIST
+                "jain" in combined || "mahavir" in combined || "paryushan" in combined ||
+                    "samvatsari" in combined -> JAIN
                 "national" in combined || "republic" in combined || "independence" in combined ||
                     "gandhi" in combined || "ambedkar" in combined || "statehood" in combined ||
                     "foundation" in combined || "liberation" in combined || "gregorian" in combined ||
-                    "hornbill" in combined || "chapchar" in combined -> CIVIC_CULTURAL
+                    "hornbill" in combined || "chapchar" in combined || "rajyotsava" in combined ||
+                    "diwas" in combined || "dibasa" in combined -> CIVIC_CULTURAL
                 "hindu" in combined || "puja" in combined || "shiv" in combined ||
                     "krishna" in combined || "rama" in combined || "ganesh" in combined ||
                     "diwali" in combined || "holi" in combined || "navratri" in combined ||
@@ -47,7 +59,8 @@ enum class HolidayReligion(val displayName: String, val shortLabel: String) {
                     "chhath" in combined || "rath yatra" in combined || "raksha" in combined ||
                     "vishu" in combined || "nuakhai" in combined || "lohri" in combined ||
                     "karwa" in combined || "teej" in combined || "thaipusam" in combined ||
-                    "sarhul" in combined -> HINDU
+                    "sarhul" in combined || "hanuman" in combined || "ekadashi" in combined ||
+                    "dhanteras" in combined || "purnima" in combined || "gita" in combined -> HINDU
                 else -> CIVIC_CULTURAL
             }
         }
@@ -74,7 +87,17 @@ data class HolidayRecord(
     val isLiveFetched: Boolean = false
 ) {
     fun localizedTitle(languageCode: String): String =
-        localizedNames[languageCode.lowercase()] ?: defaultName
+        HolidayLocalizationCatalog.localizedFestivalName(
+            canonicalKey = canonicalPreferenceKey(),
+            defaultName = defaultName,
+            explicitLocalizedNames = localizedNames,
+            languageCode = languageCode
+        )
+
+    fun localizedFormattedDate(
+        language: com.example.localization.IndianLanguage,
+        useNativeNumerals: Boolean
+    ): String = HolidayLocalizationCatalog.formatLocalizedDate(this, language, useNativeNumerals)
 
     fun isApplicableTo(state: IndianState): Boolean =
         state == IndianState.ALL_INDIA ||
@@ -877,7 +900,7 @@ object HolidayDatabase {
     )
 
     val allHolidays: List<HolidayRecord> by lazy {
-        templates.flatMap { tpl ->
+        val primary = templates.flatMap { tpl ->
             tpl.datesByYear.map { (yr, md) ->
                 HolidayRecord(
                     id = "${tpl.key}_$yr",
@@ -895,8 +918,42 @@ object HolidayDatabase {
                     isLiveFetched = false
                 )
             }
-        }.sortedWith(compareBy({ it.year }, { it.month }, { it.day }))
+        }
+        val extended = RegionalHolidayCatalog.extendedTemplates.flatMap { tpl ->
+            tpl.datesByYear.map { (yr, md) ->
+                HolidayRecord(
+                    id = "${tpl.key}_$yr",
+                    year = yr,
+                    month = md.first,
+                    day = md.second,
+                    defaultName = tpl.defaultName,
+                    localizedNames = tpl.localizedNames,
+                    states = tpl.states,
+                    significance = tpl.significance,
+                    tradition = tpl.tradition,
+                    description = tpl.description,
+                    gazetted = tpl.gazetted,
+                    religion = tpl.religion,
+                    isLiveFetched = false
+                )
+            }
+        }
+        (primary + extended)
+            .distinctBy { it.id }
+            .sortedWith(compareBy({ it.year }, { it.month }, { it.day }, { it.defaultName }))
     }
+
+    /**
+     * Returns state-specific (non-pan-India) holidays for a given [IndianState] and [year].
+     */
+    fun stateSpecificHolidays(state: IndianState, year: Int): List<HolidayRecord> =
+        allHolidays.filter { it.year == year && !it.isPanIndia() && it.states.contains(state) }
+
+    /**
+     * Returns all holidays matching a specific [HolidayReligion] for a [year].
+     */
+    fun holidaysByReligion(religion: HolidayReligion, year: Int): List<HolidayRecord> =
+        allHolidays.filter { it.year == year && it.religion == religion }
 
     /**
      * Merges curated holidays with state-specific live-fetched holidays for the target year/state,
@@ -979,19 +1036,28 @@ object HolidayDatabase {
             set(java.util.Calendar.SECOND, 0)
             set(java.util.Calendar.MILLISECOND, 0)
         }
-        val results = mutableListOf<UpcomingHoliday>()
+        val offsetByDateKey = HashMap<Int, Int>(safeDays + 1)
+        var minYear = Int.MAX_VALUE
+        var maxYear = Int.MIN_VALUE
         for (offset in 0..safeDays) {
             val y = cursor.get(java.util.Calendar.YEAR)
             val m = cursor.get(java.util.Calendar.MONTH) + 1
             val d = cursor.get(java.util.Calendar.DAY_OF_MONTH)
-            val matches = holidaysForDate(y, m, d, state).filter { holiday ->
-                if (regionalOnly && state != IndianState.ALL_INDIA) !holiday.isPanIndia() else true
-            }
-            matches.forEach { holiday ->
-                results.add(UpcomingHoliday(holiday = holiday, daysUntil = offset))
-            }
+            if (y < minYear) minYear = y
+            if (y > maxYear) maxYear = y
+            offsetByDateKey[y * 10000 + m * 100 + d] = offset
             cursor.add(java.util.Calendar.DAY_OF_MONTH, 1)
         }
+        val results = mutableListOf<UpcomingHoliday>()
+        for (holiday in allHolidays) {
+            if (holiday.year !in minYear..maxYear) continue
+            if (!holiday.isApplicableTo(state)) continue
+            if (regionalOnly && state != IndianState.ALL_INDIA && holiday.isPanIndia()) continue
+            val offset = offsetByDateKey[holiday.year * 10000 + holiday.month * 100 + holiday.day]
+                ?: continue
+            results.add(UpcomingHoliday(holiday = holiday, daysUntil = offset))
+        }
+        results.sortWith(compareBy({ it.daysUntil }, { it.holiday.defaultName }))
         return results
     }
 

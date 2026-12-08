@@ -59,7 +59,8 @@ class AppDailyAutoSyncWorker(
             monthOneBased = month,
             day = day,
             language = language,
-            state = state
+            state = state,
+            isBackgroundAutoSync = true
         )
 
         universalResult.fold(
@@ -81,7 +82,12 @@ class AppDailyAutoSyncWorker(
         if (odiaStore.currentState().autoUpdateEnabled) {
             val odiaSync = OdiaCalendarSyncService()
             val edition = odiaStore.currentState().selectedEdition
-            odiaSync.fetchLiveOdiaUpdates(year, month, edition).onSuccess { (summary, notes) ->
+            odiaSync.fetchLiveOdiaUpdates(
+                year = year,
+                monthOneBased = month,
+                activeEdition = edition,
+                isBackgroundAutoSync = true
+            ).onSuccess { (summary, notes) ->
                 odiaStore.saveLiveSyncResult(
                     notes = notes,
                     syncedEpochMs = System.currentTimeMillis(),
@@ -106,7 +112,11 @@ class AppDailyAutoSyncWorker(
                 state = state
             )
             com.example.data.panchang.HoroscopeLiveSyncService()
-                .fetchLiveHoroscopeSnapshot(dailyReport, language)
+                .fetchLiveHoroscopeSnapshot(
+                    report = dailyReport,
+                    language = language,
+                    isBackgroundAutoSync = true
+                )
                 .onSuccess { snapshot ->
                     horoscopeStore.saveSnapshot(
                         snapshot = snapshot,
