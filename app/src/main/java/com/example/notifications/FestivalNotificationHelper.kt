@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -141,8 +143,10 @@ object FestivalNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val brandLargeIcon = decodeBrandLargeIcon(context)
         val notification = NotificationCompat.Builder(context, DAILY_PANCHANG_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_bharat)
+            .apply { if (brandLargeIcon != null) setLargeIcon(brandLargeIcon) }
             .setContentTitle(content.title)
             .setContentText(content.summaryLine)
             .setStyle(NotificationCompat.BigTextStyle().bigText(content.bigTextBody))
@@ -201,8 +205,10 @@ object FestivalNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val brandLargeIcon = decodeBrandLargeIcon(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_bharat)
+            .apply { if (brandLargeIcon != null) setLargeIcon(brandLargeIcon) }
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -254,8 +260,10 @@ object FestivalNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val brandLargeIcon = decodeBrandLargeIcon(context)
         val notification = NotificationCompat.Builder(context, EVENT_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_bharat)
+            .apply { if (brandLargeIcon != null) setLargeIcon(brandLargeIcon) }
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -270,5 +278,11 @@ object FestivalNotificationHelper {
         } catch (_: SecurityException) {
             false
         }
+    }
+
+    private fun decodeBrandLargeIcon(context: Context): Bitmap? {
+        return runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.bharat_calendar_emblem_round)
+        }.getOrNull()
     }
 }

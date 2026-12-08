@@ -448,7 +448,8 @@ object FestivalShareExporter {
         customGreetingWish: String,
         senderName: String,
         includePanchangOnCard: Boolean,
-        ultraHd4k: Boolean = false
+        ultraHd4k: Boolean = false,
+        logoBitmap: Bitmap? = null
     ): Bitmap {
         val width = if (ultraHd4k) 2160 else 1200
         val height = if (ultraHd4k) 2700 else 1500
@@ -467,13 +468,20 @@ object FestivalShareExporter {
             shader = bgShader
         })
 
-        // 2. Subtle festive radial glow at top-center
+        // 2. Subtle festive radial glow & heritage emblem watermark
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(26, 255, 224, 130)
             style = Paint.Style.FILL
         }
         canvas.drawCircle(width * 0.5f, height * 0.22f, minDim * 0.42f, glowPaint)
         canvas.drawCircle(width * 0.5f, height * 0.22f, minDim * 0.28f, glowPaint)
+        if (logoBitmap != null) {
+            val wmSize = minDim * 0.54f
+            val wmLeft = (width - wmSize) / 2f
+            val wmTop = (height - wmSize) / 2f
+            val wmPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 22 }
+            canvas.drawBitmap(logoBitmap, null, RectF(wmLeft, wmTop, wmLeft + wmSize, wmTop + wmSize), wmPaint)
+        }
 
         // 3. Double heritage gold frame
         val outerInset = minDim * 0.038f
@@ -872,12 +880,21 @@ fun FestivalShareBottomSheet(
     var includePanchangOnCard by remember(payload.id) { mutableStateOf(true) }
     var reminderHoursBefore by remember(payload.id) { mutableIntStateOf(24) }
 
+    val brandLogoBitmap = remember(context) {
+        runCatching {
+            android.graphics.BitmapFactory.decodeResource(
+                context.resources,
+                com.example.R.drawable.bharat_calendar_emblem_round
+            )
+        }.getOrNull()
+    }
     val previewBitmap = remember(
         payload,
         selectedPalette,
         customWishText,
         senderName,
-        includePanchangOnCard
+        includePanchangOnCard,
+        brandLogoBitmap
     ) {
         FestivalShareExporter.renderFestivalShareCardBitmap(
             payload = payload,
@@ -885,7 +902,8 @@ fun FestivalShareBottomSheet(
             customGreetingWish = customWishText,
             senderName = senderName,
             includePanchangOnCard = includePanchangOnCard,
-            ultraHd4k = false // fast preview; export uses ultraHd4kEnabled
+            ultraHd4k = false, // fast preview; export uses ultraHd4kEnabled
+            logoBitmap = brandLogoBitmap
         )
     }
 
@@ -1110,7 +1128,8 @@ fun FestivalShareBottomSheet(
                                 customGreetingWish = customWishText,
                                 senderName = senderName,
                                 includePanchangOnCard = includePanchangOnCard,
-                                ultraHd4k = true
+                                ultraHd4k = true,
+                                logoBitmap = brandLogoBitmap
                             )
                         } else {
                             previewBitmap

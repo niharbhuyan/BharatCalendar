@@ -16,11 +16,18 @@ import com.example.data.firebase.UserSettings
 import com.example.data.holidays.CulturalSignificance
 import com.example.data.holidays.HolidayDatabase
 import com.example.data.holidays.HolidayRecord
+import com.example.data.holidays.HolidayReligion
+import com.example.data.holidays.HolidayVisibilityEngine
+import com.example.data.holidays.HolidayVisibilityPreferences
+import com.example.data.holidays.HolidayVisibilityStore
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.LocationDetectionResult
 import com.example.data.holidays.LocationStateDetector
 import com.example.data.holidays.PanchangEngine
 import com.example.data.holidays.PanchangInfo
+import com.example.data.holidays.StateHolidayFetchState
+import com.example.data.holidays.StateHolidayRepository
+import com.example.data.holidays.VisibilityPreset
 import com.example.data.local.GuestCalendarStore
 import com.example.data.odia.OdiaAutoUpdateState
 import com.example.data.odia.OdiaCalendarCatalog
@@ -49,6 +56,7 @@ import com.example.data.panchang.LongWeekendPlannerEngine
 import com.example.data.panchang.LunarAnniversaryEngine
 import com.example.data.panchang.LunarAnniversaryType
 import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.PanjikaComparisonEngine
 import com.example.data.panchang.PanjikaComparisonMode
@@ -269,13 +277,20 @@ class CalendarViewModel(
     private val _isSyncingCloud = MutableStateFlow(false)
     val isSyncingCloud: StateFlow<Boolean> = _isSyncingCloud.asStateFlow()
 
+    private val stateHolidayRepository = StateHolidayRepository(appContext)
+    private val holidayVisibilityStore = HolidayVisibilityStore(appContext)
+
+    val stateHolidayFetchState: StateFlow<StateHolidayFetchState> = stateHolidayRepository.stateFlow
+    val holidayVisibilityPrefs: StateFlow<HolidayVisibilityPreferences> = holidayVisibilityStore.stateFlow
+
     val nextUpcomingFestival: StateFlow<HolidayDatabase.UpcomingHoliday?> =
-        combine(_selectedState, _regionalOnlyAlerts) { state, regionalOnly ->
-            HolidayDatabase.nextUpcomingHoliday(
+        combine(_selectedState, _regionalOnlyAlerts, holidayVisibilityPrefs) { state, regionalOnly, prefs ->
+            HolidayDatabase.upcomingHolidaysWithinDays(
                 fromCalendar = Calendar.getInstance(),
+                withinDays = 365,
                 state = state,
                 regionalOnly = regionalOnly
-            )
+            ).firstOrNull { HolidayVisibilityEngine.isHolidayVisible(it.holiday, state, prefs) }
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
@@ -338,15 +353,30 @@ class CalendarViewModel(
             MutableStateFlow<FirestoreUiState<UserSettings?>>(FirestoreUiState.Success(null)).asStateFlow()
         }
 
+    private val _panchangUseLiveMoment = MutableStateFlow(false)
+    val panchangUseLiveMoment: StateFlow<Boolean> = _panchangUseLiveMoment.asStateFlow()
+
     val selectedDatePanchang: StateFlow<PanchangInfo> =
         combine(
             _selectedDate,
             selectedLanguage,
             _selectedState,
-            _locationAnchor
-        ) { date, lang, state, anchor ->
-            val label = if (anchor.isGpsLocation && !anchor.locality.isNullOrBlank()) {
-                "${anchor.locality}, ${state.displayName}"
+            _locationAnchor,
+            _panchangUseLiveMoment,
+            _currentMinuteTick
+        ) { args ->
+            val date = args[0] as CalendarDate
+            val lang = args[1] as IndianLanguage
+            val state = args[2] as IndianState
+            val anchor = args[3] as ActiveLocationAnchor
+            val useLive = args[4] as Boolean
+            val minuteTick = args[5] as Int
+            val label = if (!anchor.locality.isNullOrBlank()) {
+                if (anchor.locality.contains(state.displayName, ignoreCase = true)) {
+                    anchor.locality
+                } else {
+                    "${anchor.locality}, ${state.displayName}"
+                }
             } else {
                 state.displayName
             }
@@ -359,7 +389,8 @@ class CalendarViewModel(
                 latitude = anchor.latitude,
                 longitude = anchor.longitude,
                 locationLabel = label,
-                isGpsLocation = anchor.isGpsLocation
+                isGpsLocation = anchor.isGpsLocation,
+                observationMinuteIst = if (useLive) minuteTick else null
             )
         }.stateIn(
             viewModelScope,
@@ -369,24 +400,68 @@ class CalendarViewModel(
                 monthOneBased = today.month,
                 day = today.day,
                 language = IndianLanguageRegistry.byCode(guestStore.getLanguageCode()),
-                state = IndianState.fromCode(guestStore.getStateCode())
+                state = IndianState.fromCode(guestStore.getStateCode()),
+                latitude = savedAnchor?.latitude,
+                longitude = savedAnchor?.longitude,
+                locationLabel = savedAnchor?.locality ?: IndianState.fromCode(guestStore.getStateCode()).displayName,
+                isGpsLocation = savedAnchor != null
             )
         )
 
+    val allStateHolidaysForYear: StateFlow<List<HolidayRecord>> =
+        combine(_displayedYear, _selectedState, stateHolidayFetchState) { year, state, fetchState ->
+            HolidayDatabase.mergeCuratedAndFetchedHolidays(
+                curated = HolidayDatabase.allHolidays,
+                fetched = fetchState.holidaysFor(state, year),
+                state = state,
+                year = year
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val hiddenHolidaysCount: StateFlow<Int> =
+        combine(allStateHolidaysForYear, _selectedState, holidayVisibilityPrefs) { allForYear, state, prefs ->
+            HolidayVisibilityEngine.countHiddenByPreferences(allForYear, state, prefs)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 0)
+
     val monthHolidays: StateFlow<List<HolidayRecord>> =
-        combine(_displayedYear, _displayedMonth, _selectedState) { year, month, state ->
-            HolidayDatabase.holidaysForMonth(year, month, state)
+        combine(
+            allStateHolidaysForYear,
+            _displayedMonth,
+            _selectedState,
+            holidayVisibilityPrefs
+        ) { allForYear, month, state, prefs ->
+            val monthMatches = allForYear.filter { it.month == month }
+            HolidayVisibilityEngine.filterVisibleHolidays(
+                holidays = monthMatches,
+                activeState = state,
+                prefs = prefs
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     val filteredYearHolidays: StateFlow<List<HolidayRecord>> =
         combine(
-            _displayedYear,
+            allStateHolidaysForYear,
             _selectedState,
             _holidaySignificanceFilter,
             _holidaySearchQuery,
-            _selectedLanguageCode
-        ) { year, state, sig, query, langCode ->
-            HolidayDatabase.filterHolidays(year, state, sig, query, langCode)
+            _selectedLanguageCode,
+            holidayVisibilityPrefs
+        ) { args ->
+            @Suppress("UNCHECKED_CAST")
+            val allForYear = args[0] as List<HolidayRecord>
+            val state = args[1] as IndianState
+            val sig = args[2] as CulturalSignificance?
+            val query = args[3] as String
+            val langCode = args[4] as String
+            val prefs = args[5] as HolidayVisibilityPreferences
+            HolidayVisibilityEngine.filterVisibleHolidays(
+                holidays = allForYear,
+                activeState = state,
+                prefs = prefs,
+                significanceFilter = sig,
+                searchQuery = query,
+                languageCode = langCode
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     // --- All Odia Calendars & Auto-Update State ---
@@ -557,6 +632,58 @@ class CalendarViewModel(
 
     // --- Lunar Anniversaries, Daily Sankalp, Japamala, Grahan/Gochar & Panjika Comparison (Auto-Updating) ---
     private val _systemDateTick = MutableStateFlow(today)
+
+    val currentDatePanchang: StateFlow<PanchangInfo> =
+        combine(
+            _systemDateTick,
+            selectedLanguage,
+            _selectedState,
+            _locationAnchor,
+            _panchangUseLiveMoment,
+            _currentMinuteTick
+        ) { args ->
+            val sysDate = args[0] as CalendarDate
+            val lang = args[1] as IndianLanguage
+            val state = args[2] as IndianState
+            val anchor = args[3] as ActiveLocationAnchor
+            val useLive = args[4] as Boolean
+            val minuteTick = args[5] as Int
+            val label = if (!anchor.locality.isNullOrBlank()) {
+                if (anchor.locality.contains(state.displayName, ignoreCase = true)) {
+                    anchor.locality
+                } else {
+                    "${anchor.locality}, ${state.displayName}"
+                }
+            } else {
+                state.displayName
+            }
+            PanchangEngine.computeForDate(
+                year = sysDate.year,
+                monthOneBased = sysDate.month,
+                day = sysDate.day,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude,
+                locationLabel = label,
+                isGpsLocation = anchor.isGpsLocation,
+                observationMinuteIst = if (useLive) minuteTick else null
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            PanchangEngine.computeForDate(
+                year = today.year,
+                monthOneBased = today.month,
+                day = today.day,
+                language = IndianLanguageRegistry.byCode(guestStore.getLanguageCode()),
+                state = IndianState.fromCode(guestStore.getStateCode()),
+                latitude = savedAnchor?.latitude,
+                longitude = savedAnchor?.longitude,
+                locationLabel = savedAnchor?.locality ?: IndianState.fromCode(guestStore.getStateCode()).displayName,
+                isGpsLocation = savedAnchor != null
+            )
+        )
 
     val resolvedLunarAnniversaries: StateFlow<List<ResolvedLunarAnniversary>> =
         combine(
@@ -867,7 +994,11 @@ class CalendarViewModel(
     }
 
     fun setDisplayedYear(year: Int) {
-        _displayedYear.value = year.coerceIn(2025, 2027)
+        val safeYear = year.coerceIn(2025, 2027)
+        _displayedYear.value = safeYear
+        if (appAutoSyncStore.currentState().autoUpdateEnabled) {
+            fetchStateHolidaysNow(state = _selectedState.value, year = safeYear, force = false)
+        }
     }
 
     fun completeLaunchLanguageSelection(languageCode: String, useNativeNumerals: Boolean = _useNativeNumerals.value) {
@@ -937,6 +1068,10 @@ class CalendarViewModel(
             locality = null,
             isGpsLocation = false
         )
+        _locationUiState.value = LocationUiState.Detected(
+            state = state,
+            detail = "Region: ${state.displayName} (%.2f°N, %.2f°E)".format(state.centerLat, state.centerLon)
+        )
         persistSettings()
         FestivalAlertScheduler.syncPeriodicSchedule(
             appContext,
@@ -944,6 +1079,82 @@ class CalendarViewModel(
         )
         if (appAutoSyncStore.currentState().autoUpdateEnabled) {
             syncDailyPanjikaNow(force = false)
+            fetchStateHolidaysNow(state = state, year = _displayedYear.value, force = false)
+        }
+    }
+
+    fun togglePanchangLiveMomentMode(useLive: Boolean) {
+        _panchangUseLiveMoment.value = useLive
+        _currentMinuteTick.value = Calendar.getInstance().let {
+            it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE)
+        }
+        _actionMessage.value = if (useLive) {
+            "Panchang set to Live Instantaneous Moment (Tatkalika)"
+        } else {
+            "Panchang set to Local Sunrise Anchor (Udaya)"
+        }
+    }
+
+    fun selectPanchangLocationPreset(preset: PanchangLocationPreset) {
+        _selectedState.value = preset.state
+        guestStore.saveLocationAnchor(
+            latitude = preset.latitude,
+            longitude = preset.longitude,
+            locality = preset.cityName
+        )
+        _locationAnchor.value = ActiveLocationAnchor(
+            latitude = preset.latitude,
+            longitude = preset.longitude,
+            locality = preset.cityName,
+            isGpsLocation = false
+        )
+        _locationUiState.value = LocationUiState.Detected(
+            state = preset.state,
+            detail = "Location: ${preset.cityName}, ${preset.state.displayName} (${preset.coordinatesBadge})"
+        )
+        persistSettings()
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+        _actionMessage.value = "Panchang location set to ${preset.cityName} (${preset.coordinatesBadge})"
+        if (_hasSelectedLanguage.value) {
+            fetchTodayAiPanchang(force = false)
+        }
+        if (appAutoSyncStore.currentState().autoUpdateEnabled) {
+            fetchStateHolidaysNow(state = preset.state, year = _displayedYear.value, force = false)
+        }
+    }
+
+    fun setCustomPanchangLocation(
+        latitude: Double,
+        longitude: Double,
+        localityLabel: String,
+        state: IndianState = _selectedState.value
+    ) {
+        val safeLat = latitude.coerceIn(6.0, 38.0)
+        val safeLon = longitude.coerceIn(67.0, 98.0)
+        val cleanLabel = localityLabel.trim().ifBlank {
+            "Custom (${"%.2f".format(safeLat)}°N, ${"%.2f".format(safeLon)}°E)"
+        }
+        _selectedState.value = state
+        guestStore.saveLocationAnchor(
+            latitude = safeLat,
+            longitude = safeLon,
+            locality = cleanLabel
+        )
+        _locationAnchor.value = ActiveLocationAnchor(
+            latitude = safeLat,
+            longitude = safeLon,
+            locality = cleanLabel,
+            isGpsLocation = false
+        )
+        _locationUiState.value = LocationUiState.Detected(
+            state = state,
+            detail = "Location: $cleanLabel, ${state.displayName} (%.2f°N, %.2f°E)".format(safeLat, safeLon)
+        )
+        persistSettings()
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+        _actionMessage.value = "Panchang location updated to $cleanLabel (%.2f°N, %.2f°E)".format(safeLat, safeLon)
+        if (_hasSelectedLanguage.value) {
+            fetchTodayAiPanchang(force = false)
         }
     }
 
@@ -1201,6 +1412,90 @@ class CalendarViewModel(
         _holidaySearchQuery.value = query
     }
 
+    fun fetchStateHolidaysNow(
+        state: IndianState = _selectedState.value,
+        year: Int = _displayedYear.value,
+        force: Boolean = true
+    ) {
+        viewModelScope.launch {
+            val result = stateHolidayRepository.fetchOrRefresh(
+                state = state,
+                year = year,
+                language = selectedLanguage.value,
+                force = force
+            )
+            if (force) {
+                result.fold(
+                    onSuccess = { list ->
+                        _actionMessage.value = "Loaded ${list.size} ${state.displayName} regional & religious holidays ($year)"
+                    },
+                    onFailure = { err ->
+                        _actionMessage.value = err.localizedMessage?.takeIf { it.isNotBlank() }
+                            ?: "Showing curated holidays for ${state.displayName}"
+                    }
+                )
+            }
+        }
+    }
+
+    fun togglePanIndiaHolidays(enabled: Boolean) {
+        holidayVisibilityStore.setShowPanIndia(enabled)
+    }
+
+    fun toggleRegionalStateHolidays(enabled: Boolean) {
+        holidayVisibilityStore.setShowRegionalState(enabled)
+    }
+
+    fun toggleGazettedOnlyHolidays(enabled: Boolean) {
+        holidayVisibilityStore.setGazettedOnly(enabled)
+    }
+
+    fun toggleHolidayReligionVisibility(religion: HolidayReligion) {
+        holidayVisibilityStore.toggleReligion(religion)
+    }
+
+    fun toggleHolidaySignificanceVisibility(significance: CulturalSignificance) {
+        holidayVisibilityStore.toggleSignificance(significance)
+    }
+
+    fun toggleIndividualHolidayVisibility(holiday: HolidayRecord) {
+        val wasVisible = HolidayVisibilityEngine.isHolidayVisible(
+            holiday = holiday,
+            activeState = _selectedState.value,
+            prefs = holidayVisibilityPrefs.value
+        )
+        holidayVisibilityStore.toggleIndividualHolidayHidden(holiday)
+        val label = holiday.localizedTitle(_selectedLanguageCode.value)
+        _actionMessage.value = if (wasVisible) {
+            "Hidden \"$label\" from calendar"
+        } else {
+            "Restored \"$label\" to calendar"
+        }
+    }
+
+    fun setIndividualHolidayVisible(holiday: HolidayRecord, visible: Boolean) {
+        holidayVisibilityStore.setIndividualHolidayVisible(holiday, visible)
+    }
+
+    fun togglePinHoliday(holiday: HolidayRecord) {
+        holidayVisibilityStore.togglePinHoliday(holiday)
+    }
+
+    fun applyHolidayVisibilityPreset(preset: VisibilityPreset) {
+        holidayVisibilityStore.applyPreset(preset)
+        _actionMessage.value = "Visibility set to ${preset.label}"
+    }
+
+    fun restoreAllHiddenHolidays() {
+        holidayVisibilityStore.restoreAllHiddenFestivals()
+        _actionMessage.value = "Restored all hidden festivals"
+    }
+
+    fun resetHolidayVisibilityPreferences() {
+        holidayVisibilityStore.resetDefaults()
+        _actionMessage.value = "Reset festival visibility to show all traditions"
+    }
+
     fun detectLocationAndSetState(autoSuggestLanguage: Boolean = false) {
         viewModelScope.launch {
             _locationUiState.value = LocationUiState.Detecting
@@ -1231,6 +1526,9 @@ class CalendarViewModel(
                     )
                     if (_hasSelectedLanguage.value) {
                         fetchTodayAiPanchang(force = false)
+                    }
+                    if (appAutoSyncStore.currentState().autoUpdateEnabled) {
+                        fetchStateHolidaysNow(state = result.state, year = _displayedYear.value, force = false)
                     }
                 }
 
@@ -1572,6 +1870,10 @@ class CalendarViewModel(
                     delay(1_200L)
                     syncHoroscopeNow(force = false)
                 }
+                if (autoState.autoUpdateEnabled) {
+                    delay(1_000L)
+                    fetchStateHolidaysNow(state = _selectedState.value, year = _displayedYear.value, force = false)
+                }
             }
         }
     }
@@ -1785,6 +2087,7 @@ class CalendarViewModel(
         syncOdiaCalendarsNow(force = false)
         fetchTodayAiPanchang(force = true)
         syncHoroscopeNow(force = true)
+        fetchStateHolidaysNow(state = _selectedState.value, year = _displayedYear.value, force = true)
         PanchangAppWidgetProvider.refreshAllWidgets(appContext)
     }
 

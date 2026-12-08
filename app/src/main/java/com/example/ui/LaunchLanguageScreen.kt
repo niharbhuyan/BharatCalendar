@@ -165,6 +165,8 @@ fun LaunchLanguageScreen(
                     filteredLanguages.chunked(columns)
                 }
 
+                BharatAmbientWatermarkLayer()
+
                 LazyColumn(
                     modifier = Modifier
                         .widthIn(max = 760.dp)
@@ -200,19 +202,13 @@ fun LaunchLanguageScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Surface(
-                                        color = Color(0xFFFFE7C2),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Translate,
-                                            contentDescription = null,
-                                            tint = Color(0xFF5B0C0C),
-                                            modifier = Modifier.padding(8.dp).size(22.dp)
-                                        )
-                                    }
+                                    BharatBrandLogoBadge(
+                                        size = 54.dp,
+                                        borderWidth = 2.dp,
+                                        contentDescription = previewStrings.appTitle
+                                    )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = previewStrings.appTitle,

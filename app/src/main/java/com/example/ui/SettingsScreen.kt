@@ -66,7 +66,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.holidays.HolidayDatabase
+import com.example.data.holidays.HolidayRecord
+import com.example.data.holidays.HolidayReligion
+import com.example.data.holidays.HolidayVisibilityPreferences
 import com.example.data.holidays.IndianState
+import com.example.data.holidays.StateHolidayFetchState
+import com.example.data.holidays.VisibilityPreset
 import com.example.data.panchang.AppAutoSyncState
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
@@ -122,7 +127,22 @@ fun SettingsScreen(
     isSendingDailyPanchangNotification: Boolean = false,
     onToggleDailyPanchangNotifications: (Boolean) -> Unit = {},
     onSelectDailyPanchangNotificationHour: (Int) -> Unit = {},
-    onTriggerDailyPanchangNotificationNow: () -> Unit = {}
+    onTriggerDailyPanchangNotificationNow: () -> Unit = {},
+    displayedYear: Int = Calendar.getInstance().get(Calendar.YEAR),
+    allStateHolidays: List<HolidayRecord> = emptyList(),
+    hiddenHolidaysCount: Int = 0,
+    stateHolidayFetchState: StateHolidayFetchState = StateHolidayFetchState(),
+    holidayVisibilityPrefs: HolidayVisibilityPreferences = HolidayVisibilityPreferences(),
+    onFetchStateHolidaysNow: () -> Unit = {},
+    onToggleReligionVisibility: (HolidayReligion) -> Unit = {},
+    onTogglePanIndiaHolidays: (Boolean) -> Unit = {},
+    onToggleRegionalStateHolidays: (Boolean) -> Unit = {},
+    onToggleGazettedOnlyHolidays: (Boolean) -> Unit = {},
+    onSetIndividualHolidayVisible: (HolidayRecord, Boolean) -> Unit = { _, _ -> },
+    onTogglePinHoliday: (HolidayRecord) -> Unit = {},
+    onApplyVisibilityPreset: (VisibilityPreset) -> Unit = {},
+    onRestoreAllHiddenHolidays: () -> Unit = {},
+    onResetHolidayVisibilityPreferences: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val context = LocalContext.current
@@ -130,6 +150,7 @@ fun SettingsScreen(
     var langQuery by remember { mutableStateOf("") }
     var showAllScheduled by remember { mutableStateOf(false) }
     var showStateDialog by remember { mutableStateOf(false) }
+    var showVisibilitySheet by remember { mutableStateOf(false) }
     var autoMatchStateLanguage by remember { mutableStateOf(false) }
 
     val filteredLanguages = remember(langQuery, showAllScheduled) {
@@ -1090,6 +1111,8 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
+                item { BharatBrandIdentityCard() }
+                item { AppearanceAndUxSettingsCard() }
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1106,7 +1129,28 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.Top
                     ) {
-                        Box(modifier = Modifier.weight(1f)) { languageCard() }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            languageCard()
+                            FestivalVisibilityPreferencesCard(
+                                language = activeLanguage,
+                                useNativeNumerals = useNativeNumerals,
+                                displayedYear = displayedYear,
+                                selectedState = selectedState,
+                                hiddenCount = hiddenHolidaysCount,
+                                fetchState = stateHolidayFetchState,
+                                visibilityPrefs = holidayVisibilityPrefs,
+                                onFetchStateHolidaysNow = onFetchStateHolidaysNow,
+                                onTogglePanIndia = onTogglePanIndiaHolidays,
+                                onToggleRegionalState = onToggleRegionalStateHolidays,
+                                onToggleGazettedOnly = onToggleGazettedOnlyHolidays,
+                                onToggleReligion = onToggleReligionVisibility,
+                                onApplyPreset = onApplyVisibilityPreset,
+                                onOpenVisibilitySheet = { showVisibilitySheet = true }
+                            )
+                        }
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -1135,8 +1179,28 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
+                item { BharatBrandIdentityCard() }
+                item { AppearanceAndUxSettingsCard() }
                 item { ultraHd4kCard() }
                 item { locationCard() }
+                item {
+                    FestivalVisibilityPreferencesCard(
+                        language = activeLanguage,
+                        useNativeNumerals = useNativeNumerals,
+                        displayedYear = displayedYear,
+                        selectedState = selectedState,
+                        hiddenCount = hiddenHolidaysCount,
+                        fetchState = stateHolidayFetchState,
+                        visibilityPrefs = holidayVisibilityPrefs,
+                        onFetchStateHolidaysNow = onFetchStateHolidaysNow,
+                        onTogglePanIndia = onTogglePanIndiaHolidays,
+                        onToggleRegionalState = onToggleRegionalStateHolidays,
+                        onToggleGazettedOnly = onToggleGazettedOnlyHolidays,
+                        onToggleReligion = onToggleReligionVisibility,
+                        onApplyPreset = onApplyVisibilityPreset,
+                        onOpenVisibilitySheet = { showVisibilitySheet = true }
+                    )
+                }
                 item { languageCard() }
                 item { notificationsCard() }
                 item { autoSyncCard() }
@@ -1155,6 +1219,30 @@ fun SettingsScreen(
                 showStateDialog = false
             },
             onDismiss = { showStateDialog = false }
+        )
+    }
+
+    if (showVisibilitySheet) {
+        FestivalVisibilityBottomSheet(
+            language = activeLanguage,
+            useNativeNumerals = useNativeNumerals,
+            displayedYear = displayedYear,
+            selectedState = selectedState,
+            allStateHolidays = allStateHolidays,
+            visibilityPrefs = holidayVisibilityPrefs,
+            fetchState = stateHolidayFetchState,
+            onFetchStateHolidaysNow = onFetchStateHolidaysNow,
+            onOpenStatePicker = { showStateDialog = true },
+            onApplyPreset = onApplyVisibilityPreset,
+            onTogglePanIndia = onTogglePanIndiaHolidays,
+            onToggleRegionalState = onToggleRegionalStateHolidays,
+            onToggleGazettedOnly = onToggleGazettedOnlyHolidays,
+            onToggleReligion = onToggleReligionVisibility,
+            onSetIndividualHolidayVisible = onSetIndividualHolidayVisible,
+            onTogglePinHoliday = onTogglePinHoliday,
+            onRestoreAllHidden = onRestoreAllHiddenHolidays,
+            onResetDefaults = onResetHolidayVisibilityPreferences,
+            onDismiss = { showVisibilitySheet = false }
         )
     }
 }

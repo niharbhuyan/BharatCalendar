@@ -1066,4 +1066,34 @@ class ExampleUnitTest {
     assertFalse(com.example.ads.AdMobConfig.canShowAppOpen(nowMs = 10 * hourMs, lastShownMs = 0L, adLoadedAtMs = 5 * hourMs))
     assertFalse(com.example.ads.AdMobConfig.canShowAppOpen(nowMs = 10 * hourMs, lastShownMs = 8 * hourMs, adLoadedAtMs = 9 * hourMs))
   }
+
+  @Test
+  fun celestialAtmosphereEngineComputesLivePhasesAndCountdowns() {
+    val eng = IndianLanguageRegistry.byCode("en")
+    val panchang = PanchangEngine.computeForDate(2026, 12, 7, eng, IndianState.ODISHA)
+
+    // Pre-dawn Brahma Muhurta
+    val brahma = com.example.ui.theme.CelestialAtmosphereEngine.computeLiveSnapshot(panchang, istMinuteOfDay = 5 * 60 + 25)
+    assertEquals(com.example.ui.theme.VedicDayPhase.BRAHMA_MUHURTA, brahma.phase)
+    assertFalse(brahma.isDaylight)
+    assertTrue(brahma.celestialArcProgress in 0f..1f)
+    assertTrue(brahma.nextTransitionLabel.contains("Sunrise"))
+
+    // Radiant Midday
+    val midday = com.example.ui.theme.CelestialAtmosphereEngine.computeLiveSnapshot(panchang, istMinuteOfDay = 12 * 60 + 15)
+    assertTrue(midday.isDaylight)
+    assertTrue(midday.celestialArcProgress in 0.35f..0.75f)
+    assertTrue(midday.formattedIstClock.contains("12:15 PM IST"))
+
+    // Night Ratri phase
+    val night = com.example.ui.theme.CelestialAtmosphereEngine.computeLiveSnapshot(panchang, istMinuteOfDay = 22 * 60 + 30)
+    assertEquals(com.example.ui.theme.VedicDayPhase.RATRI_NIGHT, night.phase)
+    assertFalse(night.isDaylight)
+    assertTrue(night.nextTransitionLabel.contains("Next day rollover"))
+
+    // Clock parser & duration formatter
+    assertEquals(6 * 60 + 30, com.example.ui.theme.CelestialAtmosphereEngine.parseClockMinutes("06:30 AM", 0))
+    assertEquals(18 * 60 + 15, com.example.ui.theme.CelestialAtmosphereEngine.parseClockMinutes("06:15 PM", 0))
+    assertEquals("2h 15m", com.example.ui.theme.CelestialAtmosphereEngine.formatDuration(135))
+  }
 }

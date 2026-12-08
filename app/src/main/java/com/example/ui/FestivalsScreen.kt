@@ -35,7 +35,10 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -68,8 +71,12 @@ import com.example.data.ai.GreetingCardFestival
 import com.example.data.ai.GroundingSource
 import com.example.data.holidays.CulturalSignificance
 import com.example.data.holidays.HolidayRecord
+import com.example.data.holidays.HolidayReligion
+import com.example.data.holidays.HolidayVisibilityPreferences
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
+import com.example.data.holidays.StateHolidayFetchState
+import com.example.data.holidays.VisibilityPreset
 import com.example.data.odia.OdiaAutoUpdateState
 import com.example.data.odia.OdiaFestivalCategory
 import com.example.data.odia.OdiaFestivalRecord
@@ -141,12 +148,27 @@ fun FestivalsScreen(
     groundedFestivalState: GroundedFestivalUiState = GroundedFestivalUiState.Idle,
     onVerifyFestivalGrounded: (HolidayRecord?) -> Unit = {},
     onDismissGroundedVerification: () -> Unit = {},
-    onExportOdiaWallSheet: (OdiaPanjikaEdition, Int, Int, OdiaWallExportScope, String) -> Unit = { _, _, _, _, _ -> }
+    onExportOdiaWallSheet: (OdiaPanjikaEdition, Int, Int, OdiaWallExportScope, String) -> Unit = { _, _, _, _, _ -> },
+    allStateHolidays: List<HolidayRecord> = holidays,
+    hiddenHolidaysCount: Int = 0,
+    stateHolidayFetchState: StateHolidayFetchState = StateHolidayFetchState(),
+    holidayVisibilityPrefs: HolidayVisibilityPreferences = HolidayVisibilityPreferences(),
+    onFetchStateHolidaysNow: () -> Unit = {},
+    onToggleReligionVisibility: (HolidayReligion) -> Unit = {},
+    onTogglePanIndiaHolidays: (Boolean) -> Unit = {},
+    onToggleRegionalStateHolidays: (Boolean) -> Unit = {},
+    onToggleGazettedOnlyHolidays: (Boolean) -> Unit = {},
+    onSetIndividualHolidayVisible: (HolidayRecord, Boolean) -> Unit = { _, _ -> },
+    onTogglePinHoliday: (HolidayRecord) -> Unit = {},
+    onApplyVisibilityPreset: (VisibilityPreset) -> Unit = {},
+    onRestoreAllHiddenHolidays: () -> Unit = {},
+    onResetHolidayVisibilityPreferences: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     val uriHandler = LocalUriHandler.current
     var showStateSheet by remember { mutableStateOf(false) }
+    var showVisibilitySheet by remember { mutableStateOf(false) }
     var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
     var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
     var activeShareCardFestival by remember { mutableStateOf<GreetingCardFestival?>(null) }
@@ -243,6 +265,25 @@ fun FestivalsScreen(
                         onVerifyUpcomingLive = { onVerifyFestivalGrounded(null) },
                         onOpenSourceUrl = { url -> runCatching { uriHandler.openUri(url) } },
                         onDismissResult = onDismissGroundedVerification
+                    )
+
+                    StateAndReligionHolidayControlCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        displayedYear = displayedYear,
+                        selectedState = selectedState,
+                        visibleCount = holidays.size,
+                        totalStateCount = allStateHolidays.size,
+                        hiddenCount = hiddenHolidaysCount,
+                        fetchState = stateHolidayFetchState,
+                        visibilityPrefs = holidayVisibilityPrefs,
+                        onFetchStateHolidaysNow = onFetchStateHolidaysNow,
+                        onToggleReligion = onToggleReligionVisibility,
+                        onTogglePanIndia = onTogglePanIndiaHolidays,
+                        onToggleRegionalState = onToggleRegionalStateHolidays,
+                        onToggleGazettedOnly = onToggleGazettedOnlyHolidays,
+                        onOpenVisibilitySheet = { showVisibilitySheet = true },
+                        onOpenStatePicker = { showStateSheet = true }
                     )
 
                 // Location Detection & State Filter Banner
@@ -435,11 +476,44 @@ fun FestivalsScreen(
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = holiday.localizedTitle(language.code),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = holiday.localizedTitle(language.code),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = MaterialTheme.colorScheme.secondaryContainer
+                                        ) {
+                                            Text(
+                                                text = holiday.religion.shortLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        if (holiday.isLiveFetched) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = MaterialTheme.colorScheme.tertiaryContainer
+                                            ) {
+                                                Text(
+                                                    text = "Live",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                                 if (holiday.localizedTitle(language.code) != holiday.defaultName) {
                                     Text(
                                         text = holiday.defaultName,
@@ -448,7 +522,8 @@ fun FestivalsScreen(
                                     )
                                 }
                                 Text(
-                                    text = "${holiday.significance.displayName} · ${holiday.tradition}",
+                                    text = "${holiday.significance.displayName} · ${holiday.tradition}" +
+                                        if (holiday.gazetted) " · Gazetted" else "",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = accent
                                 )
@@ -557,6 +632,27 @@ fun FestivalsScreen(
                                 },
                                 modifier = Modifier.testTag("festivals_holiday_card_chip_${holiday.id}")
                             )
+                            val isPinned = holiday.canonicalPreferenceKey() in holidayVisibilityPrefs.pinnedHolidayKeys
+                            AssistChip(
+                                onClick = { onTogglePinHoliday(holiday) },
+                                label = { Text(if (isPinned) "Pinned" else "Pin") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isPinned) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                modifier = Modifier.testTag("festivals_holiday_pin_chip_${holiday.id}")
+                            )
+                            AssistChip(
+                                onClick = { onSetIndividualHolidayVisible(holiday, false) },
+                                label = { Text("Hide") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("festivals_holiday_hide_chip_${holiday.id}")
+                            )
                         }
                     }
                 }
@@ -620,6 +716,30 @@ fun FestivalsScreen(
                 showStateSheet = false
             },
             onDismiss = { showStateSheet = false }
+        )
+    }
+
+    if (showVisibilitySheet) {
+        FestivalVisibilityBottomSheet(
+            language = language,
+            useNativeNumerals = useNativeNumerals,
+            displayedYear = displayedYear,
+            selectedState = selectedState,
+            allStateHolidays = allStateHolidays,
+            visibilityPrefs = holidayVisibilityPrefs,
+            fetchState = stateHolidayFetchState,
+            onFetchStateHolidaysNow = onFetchStateHolidaysNow,
+            onOpenStatePicker = { showStateSheet = true },
+            onApplyPreset = onApplyVisibilityPreset,
+            onTogglePanIndia = onTogglePanIndiaHolidays,
+            onToggleRegionalState = onToggleRegionalStateHolidays,
+            onToggleGazettedOnly = onToggleGazettedOnlyHolidays,
+            onToggleReligion = onToggleReligionVisibility,
+            onSetIndividualHolidayVisible = onSetIndividualHolidayVisible,
+            onTogglePinHoliday = onTogglePinHoliday,
+            onRestoreAllHidden = onRestoreAllHiddenHolidays,
+            onResetDefaults = onResetHolidayVisibilityPreferences,
+            onDismiss = { showVisibilitySheet = false }
         )
     }
 

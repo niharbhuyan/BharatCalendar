@@ -11,6 +11,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.RequestConfiguration
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
@@ -133,6 +134,12 @@ object BharatAdsManager {
         if (!sdkInitStarted.compareAndSet(false, true)) return
         scope.launch(Dispatchers.IO) {
             runCatching {
+                if (BuildConfig.DEBUG) {
+                    val requestConfig = RequestConfiguration.Builder()
+                        .setTestDeviceIds(listOf(AdRequest.DEVICE_ID_EMULATOR))
+                        .build()
+                    MobileAds.setRequestConfiguration(requestConfig)
+                }
                 MobileAds.initialize(appContext) {
                     scope.launch(Dispatchers.Main) {
                         _status.update { it.copy(isSdkInitialized = true) }

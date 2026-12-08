@@ -122,9 +122,48 @@ fun AppOverflowMenu(
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(
-                                text = "Panjikas by Language (23)",
+                                text = strings.navSettings,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Theme, alerts, cloud sync & preferences",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = strings.navSettings,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    onClick = {
+                        onDismiss()
+                        onOpenSettings()
+                    },
+                    modifier = Modifier.testTag("menu_open_settings_option")
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                DropdownMenuItem(
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "Panjikas by Language (23)",
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "${activeLanguage.nativeName} · ${activeAlmanac.nativeName}",
@@ -271,18 +310,6 @@ fun AppOverflowMenu(
                         onDismiss()
                     },
                     modifier = Modifier.testTag("menu_4k_mode_toggle")
-                )
-
-                DropdownMenuItem(
-                    text = { Text(strings.navSettings) },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.Settings, contentDescription = null)
-                    },
-                    onClick = {
-                        onDismiss()
-                        onOpenSettings()
-                    },
-                    modifier = Modifier.testTag("menu_open_settings_option")
                 )
             }
 

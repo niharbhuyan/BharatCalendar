@@ -570,6 +570,14 @@ fun CardStudioScreen(
                         FestivalGreetingCatalog.formatSignatureLine(senderName, language.code)
                     }
                     val dateSubtitle = selectedFestival?.dateIso.orEmpty()
+                    val brandLogoBitmap = remember(context) {
+                        runCatching {
+                            android.graphics.BitmapFactory.decodeResource(
+                                context.resources,
+                                com.example.R.drawable.bharat_calendar_emblem_round
+                            )
+                        }.getOrNull()
+                    }
                     val composedCardBitmap = remember(
                         uiState.bitmap,
                         greetingTitleText,
@@ -579,7 +587,8 @@ fun CardStudioScreen(
                         overlayTheme,
                         language.isRtl,
                         ultraHd4k.enabled,
-                        resolution
+                        resolution,
+                        brandLogoBitmap
                     ) {
                         GreetingCardBitmapRenderer.composePersonalizedCardBitmap(
                             baseArtwork = uiState.bitmap,
@@ -589,7 +598,8 @@ fun CardStudioScreen(
                             dateSubtitle = dateSubtitle,
                             overlayTheme = overlayTheme,
                             isRtl = language.isRtl,
-                            enable4kUpscale = ultraHd4k.enabled || resolution == ImageResolutionOption.SIZE_4K
+                            enable4kUpscale = ultraHd4k.enabled || resolution == ImageResolutionOption.SIZE_4K,
+                            logoBitmap = brandLogoBitmap
                         )
                     }
                     val renderedDimBadge = remember(composedCardBitmap.width, composedCardBitmap.height) {

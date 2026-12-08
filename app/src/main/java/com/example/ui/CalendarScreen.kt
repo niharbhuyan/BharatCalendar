@@ -1,11 +1,22 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,33 +35,31 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +68,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,22 +76,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.firebase.CalendarEvent
 import androidx.compose.material.icons.rounded.Checklist
 import com.example.data.holidays.HolidayRecord
+import com.example.data.holidays.HolidayReligion
+import com.example.data.holidays.HolidayVisibilityPreferences
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
+import com.example.data.holidays.StateHolidayFetchState
+import com.example.data.holidays.VisibilityPreset
 import com.example.data.panchang.AppAutoSyncState
 import com.example.data.panchang.ChoghadiyaSlot
 import com.example.data.panchang.DailyDishaShoolInfo
@@ -96,6 +111,7 @@ import com.example.data.panchang.LiveTempleNitiStatus
 import com.example.data.panchang.LongWeekendOpportunity
 import com.example.data.panchang.LunarAnniversaryType
 import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.PanjikaComparisonMode
 import com.example.data.panchang.PanjikaComparisonReport
@@ -237,17 +253,44 @@ fun CalendarScreen(
     onSelectHoroscopeRashi: (Int) -> Unit = {},
     onSelectHoroscopePeriod: (HoroscopePeriod) -> Unit = {},
     onToggleHoroscopeAutoUpdate: (Boolean) -> Unit = {},
-    onRefreshHoroscopeNow: () -> Unit = {}
+    onRefreshHoroscopeNow: () -> Unit = {},
+    allStateHolidays: List<HolidayRecord> = monthHolidays,
+    hiddenHolidaysCount: Int = 0,
+    stateHolidayFetchState: StateHolidayFetchState = StateHolidayFetchState(),
+    holidayVisibilityPrefs: HolidayVisibilityPreferences = HolidayVisibilityPreferences(),
+    onStateChange: (IndianState) -> Unit = {},
+    onFetchStateHolidaysNow: () -> Unit = {},
+    onToggleReligionVisibility: (HolidayReligion) -> Unit = {},
+    onTogglePanIndiaHolidays: (Boolean) -> Unit = {},
+    onToggleRegionalStateHolidays: (Boolean) -> Unit = {},
+    onToggleGazettedOnlyHolidays: (Boolean) -> Unit = {},
+    onSetIndividualHolidayVisible: (HolidayRecord, Boolean) -> Unit = { _, _ -> },
+    onTogglePinHoliday: (HolidayRecord) -> Unit = {},
+    onApplyVisibilityPreset: (VisibilityPreset) -> Unit = {},
+    onRestoreAllHiddenHolidays: () -> Unit = {},
+    onResetHolidayVisibilityPreferences: () -> Unit = {},
+    currentDatePanchang: PanchangInfo = panchang,
+    panchangUseLiveMoment: Boolean = false,
+    onTogglePanchangLiveMomentMode: (Boolean) -> Unit = {},
+    onSelectPanchangLocationPreset: (PanchangLocationPreset) -> Unit = {},
+    onSetCustomPanchangLocation: (Double, Double, String, IndianState) -> Unit = { _, _, _, _ -> }
 ) {
     val strings = LocalCalendarStrings.current
     val ultraHd4k = LocalUltraHd4kConfig.current
+    val haptics = LocalHapticFeedback.current
+    val themePrefs by com.example.ui.theme.ThemePreferenceStore.state.collectAsStateWithLifecycle()
+    val mainListState = rememberLazyListState()
+    val isFabExpanded by remember {
+        derivedStateOf { mainListState.firstVisibleItemIndex == 0 && mainListState.firstVisibleItemScrollOffset < 80 }
+    }
+
     var showEditor by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<CalendarEvent?>(null) }
+    var showVisibilitySheet by remember { mutableStateOf(false) }
+    var showCalendarStateDialog by remember { mutableStateOf(false) }
     var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
     var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
     var activeShareCardFestival by remember { mutableStateOf<GreetingCardFestival?>(null) }
-    var showBannerLanguageMenu by remember { mutableStateOf(false) }
-    var showBannerPanjikaMenu by remember { mutableStateOf(false) }
 
     val allEvents = (eventsState as? FirestoreUiState.Success)?.data.orEmpty()
     val selectedDayIso = selectedDate.toIso()
@@ -272,237 +315,47 @@ fun CalendarScreen(
     val today = remember { CalendarDate.today() }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
+                expanded = isFabExpanded,
                 onClick = {
+                    if (themePrefs.hapticsEnabled) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     editingEvent = null
                     showEditor = true
                 },
+                icon = { Icon(Icons.Rounded.Add, contentDescription = strings.addEvent) },
+                text = { Text(strings.addEvent) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.testTag("add_event_fab")
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = strings.addEvent)
-            }
+            )
         }
     ) { innerPadding ->
         val bannerSection: @Composable () -> Unit = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (ultraHd4k.is4kViewport) 172.dp else 142.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_festival_banner_1796584246663),
-                        contentDescription = "Indian calendar festive header art",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(Color(0xD95B0C0C), Color(0x668C250B))
-                                )
-                            )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${panchang.hinduMasaName} · ${panchang.pakshaName}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Surface(
-                                color = Color.White.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier
-                                    .clickable { onJumpToToday() }
-                                    .testTag("today_chip")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Today,
-                                        contentDescription = strings.today,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = strings.today,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-
-                        // Quick Language + Region State + Odia Panjika Chips
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box {
-                                Surface(
-                                    color = Color(0xFFFFE7C2),
-                                    shape = RoundedCornerShape(50),
-                                    modifier = Modifier
-                                        .clickable { showBannerLanguageMenu = true }
-                                        .testTag("language_picker_chip")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.Translate,
-                                            contentDescription = strings.languageSettingsTitle,
-                                            tint = Color(0xFF3A1800),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = language.nativeName,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = Color(0xFF3A1800),
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                                LanguageSwitcherDropdownMenu(
-                                    expanded = showBannerLanguageMenu,
-                                    activeLanguage = language,
-                                    onDismiss = { showBannerLanguageMenu = false },
-                                    onSelectLanguage = onSelectLanguage,
-                                    onOpenOtherLanguages = onOpenOtherLanguages
-                                )
-                            }
-
-                            Surface(
-                                color = Color(0xFFCCFBF1),
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier
-                                    .clickable { onRequestLocationDetect() }
-                                    .testTag("state_picker_chip")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.LocationOn,
-                                        contentDescription = strings.detectLocation,
-                                        tint = Color(0xFF042F2E),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = selectedState.displayName,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFF042F2E),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            Box {
-                                Surface(
-                                    color = Color(0xFFE0E7FF),
-                                    shape = RoundedCornerShape(50),
-                                    modifier = Modifier
-                                        .clickable { showBannerPanjikaMenu = true }
-                                        .testTag("open_regional_panjika_chip")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Rounded.MenuBook,
-                                            contentDescription = activeAlmanac.nativeName,
-                                            tint = Color(0xFF1E1B4B),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = "${activeAlmanac.nativeName} · ${language.formatNumber(regionalProfile.eraYearForDate(displayedYear, displayedMonth, selectedDate.day), useNativeNumerals)}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = Color(0xFF1E1B4B),
-                                            maxLines = 1
-                                        )
-                                        Icon(
-                                            Icons.Rounded.ArrowDropDown,
-                                            contentDescription = null,
-                                            tint = Color(0xFF1E1B4B),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                PanjikaSwitcherDropdownMenu(
-                                    expanded = showBannerPanjikaMenu,
-                                    activeLanguage = language,
-                                    activeAlmanac = activeAlmanac,
-                                    selectedPanjikasByLanguage = selectedPanjikasByLanguage,
-                                    onDismiss = { showBannerPanjikaMenu = false },
-                                    onSelectPanjika = onSelectPanjika,
-                                    onOpenAllLanguagesPanjikaMenu = onOpenAllLanguagesPanjikas,
-                                    onOpenRegionalPanjikaHub = onOpenRegionalPanjika
-                                )
-                            }
-
-                            Surface(
-                                color = Color(0xFFFEF08A),
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier
-                                    .clickable { onOpenOdiaCalendars() }
-                                    .testTag("open_odia_calendars_chip")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.MenuBook,
-                                        contentDescription = "Open Odia Panjika calendars",
-                                        tint = Color(0xFF422006),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = "ଓଡ଼ିଆ ପଞ୍ଜିକା (8)",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFF422006),
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+            LiveCelestialHeroCard(
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                selectedState = selectedState,
+                displayedYear = displayedYear,
+                displayedMonth = displayedMonth,
+                selectedDay = selectedDate.day,
+                panchang = panchang,
+                regionalProfile = regionalProfile,
+                activeAlmanac = activeAlmanac,
+                selectedPanjikasByLanguage = selectedPanjikasByLanguage,
+                appAutoSyncState = appAutoSyncState,
+                onJumpToToday = onJumpToToday,
+                onSelectLanguage = onSelectLanguage,
+                onOpenOtherLanguages = onOpenOtherLanguages,
+                onRequestLocationDetect = onRequestLocationDetect,
+                onSelectPanjika = onSelectPanjika,
+                onOpenAllLanguagesPanjikas = onOpenAllLanguagesPanjikas,
+                onOpenRegionalPanjika = onOpenRegionalPanjika,
+                onOpenOdiaCalendars = onOpenOdiaCalendars
+            )
         }
 
         val calendarGridCard: @Composable () -> Unit = {
@@ -512,7 +365,30 @@ fun CalendarScreen(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                     ),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(displayedYear, displayedMonth, themePrefs.hapticsEnabled) {
+                            var accumulatedDrag = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { accumulatedDrag = 0f },
+                                onHorizontalDrag = { _, dragAmount -> accumulatedDrag += dragAmount },
+                                onDragEnd = {
+                                    if (accumulatedDrag > 90f) {
+                                        if (themePrefs.hapticsEnabled) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onPreviousMonth()
+                                    } else if (accumulatedDrag < -90f) {
+                                        if (themePrefs.hapticsEnabled) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onNextMonth()
+                                    }
+                                    accumulatedDrag = 0f
+                                }
+                            )
+                        }
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -521,7 +397,12 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             FilledTonalIconButton(
-                                onClick = onPreviousMonth,
+                                onClick = {
+                                    if (themePrefs.hapticsEnabled) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onPreviousMonth()
+                                },
                                 modifier = Modifier.testTag("prev_month_button")
                             ) {
                                 Icon(
@@ -541,12 +422,18 @@ fun CalendarScreen(
                                         language.formatNumber(panchang.vikramSamvat, useNativeNumerals)
                                     }",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
 
                             FilledTonalIconButton(
-                                onClick = onNextMonth,
+                                onClick = {
+                                    if (themePrefs.hapticsEnabled) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onNextMonth()
+                                },
                                 modifier = Modifier.testTag("next_month_button")
                             ) {
                                 Icon(
@@ -565,7 +452,7 @@ fun CalendarScreen(
                                     text = dayName,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (idx == 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
                                     modifier = Modifier.weight(1f)
@@ -575,90 +462,119 @@ fun CalendarScreen(
 
                         Spacer(Modifier.height(8.dp))
 
-                        // Days Matrix
-                        val cells = remember(displayedYear, displayedMonth) {
-                            buildMonthCells(displayedYear, displayedMonth)
-                        }
-                        cells.chunked(7).forEach { week ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp)
-                            ) {
-                                week.forEach { dayNumber ->
-                                    if (dayNumber == null) {
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .aspectRatio(1f)
-                                        )
-                                    } else {
-                                        val isSelected = selectedDate.year == displayedYear &&
-                                            selectedDate.month == displayedMonth &&
-                                            selectedDate.day == dayNumber
-                                        val isToday = today.year == displayedYear &&
-                                            today.month == displayedMonth &&
-                                            today.day == dayNumber
-                                        val dayHolList = holidaysByDay[dayNumber].orEmpty()
-                                        val hasPanIndia = dayHolList.any { it.isPanIndia() }
-                                        val hasRegional = dayHolList.any { !it.isPanIndia() }
-                                        val hasPersonal = !eventsByDayInMonth[dayNumber].isNullOrEmpty()
+                        // Animated Month Matrix with Spring Day Selection
+                        AnimatedContent(
+                            targetState = displayedYear * 100 + displayedMonth,
+                            transitionSpec = {
+                                val direction = if (targetState >= initialState) 1 else -1
+                                (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 6 * direction })
+                                    .togetherWith(fadeOut(tween(130)) + slideOutHorizontally(tween(180)) { -it / 6 * direction })
+                            },
+                            label = "calendar_month_transition"
+                        ) { monthKey ->
+                            val animYear = monthKey / 100
+                            val animMonth = monthKey % 100
+                            val cells = remember(animYear, animMonth) {
+                                buildMonthCells(animYear, animMonth)
+                            }
+                            Column {
+                                cells.chunked(7).forEach { week ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 2.dp)
+                                    ) {
+                                        week.forEach { dayNumber ->
+                                            if (dayNumber == null) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .aspectRatio(1f)
+                                                )
+                                            } else {
+                                                val isSelected = selectedDate.year == animYear &&
+                                                    selectedDate.month == animMonth &&
+                                                    selectedDate.day == dayNumber
+                                                val isToday = today.year == animYear &&
+                                                    today.month == animMonth &&
+                                                    today.day == dayNumber
+                                                val dayHolList = holidaysByDay[dayNumber].orEmpty()
+                                                val hasPanIndia = dayHolList.any { it.isPanIndia() }
+                                                val hasRegional = dayHolList.any { !it.isPanIndia() }
+                                                val hasPersonal = !eventsByDayInMonth[dayNumber].isNullOrEmpty()
+                                                val tileScale by animateFloatAsState(
+                                                    targetValue = if (isSelected) 1.05f else 1f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                        stiffness = Spring.StiffnessMedium
+                                                    ),
+                                                    label = "day_tile_scale"
+                                                )
 
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .aspectRatio(1f)
-                                                .padding(2.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(
-                                                    when {
-                                                        isSelected -> MaterialTheme.colorScheme.primary
-                                                        isToday -> MaterialTheme.colorScheme.secondaryContainer
-                                                        dayHolList.isNotEmpty() -> MaterialTheme.colorScheme.surfaceContainerLow
-                                                        else -> Color.Transparent
-                                                    }
-                                                )
-                                                .then(
-                                                    if (isToday && !isSelected) {
-                                                        Modifier.border(
-                                                            1.5.dp,
-                                                            MaterialTheme.colorScheme.secondary,
-                                                            RoundedCornerShape(12.dp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .aspectRatio(1f)
+                                                        .padding(2.dp)
+                                                        .graphicsLayer {
+                                                            scaleX = tileScale
+                                                            scaleY = tileScale
+                                                        }
+                                                        .clip(RoundedCornerShape(13.dp))
+                                                        .background(
+                                                            when {
+                                                                isSelected -> MaterialTheme.colorScheme.primary
+                                                                isToday -> MaterialTheme.colorScheme.secondaryContainer
+                                                                dayHolList.isNotEmpty() -> MaterialTheme.colorScheme.surfaceContainerLow
+                                                                else -> Color.Transparent
+                                                            }
                                                         )
-                                                    } else Modifier
-                                                )
-                                                .clickable {
-                                                    onSelectDate(CalendarDate(displayedYear, displayedMonth, dayNumber))
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center
-                                            ) {
-                                                Text(
-                                                    text = language.formatNumber(dayNumber, useNativeNumerals),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = if (isSelected || isToday || dayHolList.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
-                                                    color = when {
-                                                        isSelected -> MaterialTheme.colorScheme.onPrimary
-                                                        isToday -> MaterialTheme.colorScheme.onSecondaryContainer
-                                                        else -> MaterialTheme.colorScheme.onSurface
-                                                    }
-                                                )
-                                                if (hasPanIndia || hasRegional || hasPersonal) {
-                                                    Row(
-                                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                                        modifier = Modifier.padding(top = 2.dp)
+                                                        .then(
+                                                            if (isToday && !isSelected) {
+                                                                Modifier.border(
+                                                                    1.5.dp,
+                                                                    MaterialTheme.colorScheme.secondary,
+                                                                    RoundedCornerShape(13.dp)
+                                                                )
+                                                            } else Modifier
+                                                        )
+                                                        .clickable {
+                                                            if (themePrefs.hapticsEnabled) {
+                                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            }
+                                                            onSelectDate(CalendarDate(animYear, animMonth, dayNumber))
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.Center
                                                     ) {
-                                                        if (hasPanIndia) {
-                                                            MarkerDot(if (isSelected) Color.White else NationalHolidayGold)
-                                                        }
-                                                        if (hasRegional) {
-                                                            MarkerDot(if (isSelected) Color(0xFF99F6E4) else RegionalHolidayTeal)
-                                                        }
-                                                        if (hasPersonal) {
-                                                            MarkerDot(if (isSelected) Color(0xFFFDE68A) else PersonalEventCrimson)
+                                                        Text(
+                                                            text = language.formatNumber(dayNumber, useNativeNumerals),
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            fontWeight = if (isSelected || isToday || dayHolList.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
+                                                            color = when {
+                                                                isSelected -> MaterialTheme.colorScheme.onPrimary
+                                                                isToday -> MaterialTheme.colorScheme.onSecondaryContainer
+                                                                else -> MaterialTheme.colorScheme.onSurface
+                                                            }
+                                                        )
+                                                        if (hasPanIndia || hasRegional || hasPersonal) {
+                                                            Row(
+                                                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                                modifier = Modifier.padding(top = 2.dp)
+                                                            ) {
+                                                                if (hasPanIndia) {
+                                                                    MarkerDot(if (isSelected) Color.White else NationalHolidayGold)
+                                                                }
+                                                                if (hasRegional) {
+                                                                    MarkerDot(if (isSelected) Color(0xFF99F6E4) else RegionalHolidayTeal)
+                                                                }
+                                                                if (hasPersonal) {
+                                                                    MarkerDot(if (isSelected) Color(0xFFFDE68A) else PersonalEventCrimson)
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -671,7 +587,7 @@ fun CalendarScreen(
 
                         Spacer(Modifier.height(10.dp))
 
-                        // Legend Row
+                        // Legend Row + Subtle Swipe Discovery Cue
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly
@@ -679,6 +595,43 @@ fun CalendarScreen(
                             LegendItem(color = NationalHolidayGold, label = strings.legendNational)
                             LegendItem(color = RegionalHolidayTeal, label = strings.legendRegional)
                             LegendItem(color = PersonalEventCrimson, label = strings.legendPersonal)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Swipe left or right to glide across months",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${selectedState.displayName} · ${holidayVisibilityPrefs.visibleReligions.size}/${HolidayReligion.entries.size} traditions",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilledTonalButton(
+                                onClick = { showVisibilitySheet = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("calendar_festival_visibility_button")
+                            ) {
+                                Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (hiddenHolidaysCount > 0) {
+                                        "Festivals ($hiddenHolidaysCount hidden)"
+                                    } else {
+                                        "Festival Visibility"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                         }
                     }
                 }
@@ -690,6 +643,12 @@ fun CalendarScreen(
                 DailyPanchangCard(
                     selectedDate = selectedDate,
                     panchang = panchang,
+                    currentDatePanchang = currentDatePanchang,
+                    selectedState = selectedState,
+                    useLiveMomentMode = panchangUseLiveMoment,
+                    onToggleLiveMomentMode = onTogglePanchangLiveMomentMode,
+                    onSelectLocationPreset = onSelectPanchangLocationPreset,
+                    onSetCustomLocation = onSetCustomPanchangLocation,
                     language = language,
                     useNativeNumerals = useNativeNumerals,
                     onRefreshLocation = onRequestLocationDetect,
@@ -831,15 +790,27 @@ fun CalendarScreen(
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.surface
-                                ) {
-                                    Text(
-                                        text = holiday.significance.displayName,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                    ) {
+                                        Text(
+                                            text = holiday.religion.shortLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.surface
+                                    ) {
+                                        Text(
+                                            text = holiday.significance.displayName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                             }
                             if (holiday.localizedTitle(language.code) != holiday.defaultName) {
@@ -927,6 +898,14 @@ fun CalendarScreen(
                                     leadingIcon = {
                                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                     }
+                                )
+                                AssistChip(
+                                    onClick = { onSetIndividualHolidayVisible(holiday, false) },
+                                    label = { Text("Hide") },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    },
+                                    modifier = Modifier.testTag("calendar_holiday_hide_chip_${holiday.id}")
                                 )
                             }
                         }
@@ -1234,6 +1213,7 @@ fun CalendarScreen(
                 }
             } else {
                 LazyColumn(
+                    state = mainListState,
                     modifier = Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxSize(),
@@ -1297,6 +1277,41 @@ fun CalendarScreen(
                 activeSharePayload = null
                 activeShareCardFestival = null
             }
+        )
+    }
+
+    if (showVisibilitySheet) {
+        FestivalVisibilityBottomSheet(
+            language = language,
+            useNativeNumerals = useNativeNumerals,
+            displayedYear = displayedYear,
+            selectedState = selectedState,
+            allStateHolidays = allStateHolidays,
+            visibilityPrefs = holidayVisibilityPrefs,
+            fetchState = stateHolidayFetchState,
+            onFetchStateHolidaysNow = onFetchStateHolidaysNow,
+            onOpenStatePicker = { showCalendarStateDialog = true },
+            onApplyPreset = onApplyVisibilityPreset,
+            onTogglePanIndia = onTogglePanIndiaHolidays,
+            onToggleRegionalState = onToggleRegionalStateHolidays,
+            onToggleGazettedOnly = onToggleGazettedOnlyHolidays,
+            onToggleReligion = onToggleReligionVisibility,
+            onSetIndividualHolidayVisible = onSetIndividualHolidayVisible,
+            onTogglePinHoliday = onTogglePinHoliday,
+            onRestoreAllHidden = onRestoreAllHiddenHolidays,
+            onResetDefaults = onResetHolidayVisibilityPreferences,
+            onDismiss = { showVisibilitySheet = false }
+        )
+    }
+
+    if (showCalendarStateDialog) {
+        StatePickerDialog(
+            selectedState = selectedState,
+            onSelectState = {
+                onStateChange(it)
+                showCalendarStateDialog = false
+            },
+            onDismiss = { showCalendarStateDialog = false }
         )
     }
 }

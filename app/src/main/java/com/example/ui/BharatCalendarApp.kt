@@ -6,6 +6,12 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,13 +28,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Celebration
@@ -36,6 +43,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,9 +55,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,7 +71,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -115,8 +123,17 @@ private enum class AppTab(
     FESTIVALS(Icons.Rounded.Celebration, Icons.Outlined.Celebration, "nav_festivals"),
     AI_PANDIT(Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_ai_pandit"),
     CARD_STUDIO(Icons.Rounded.Palette, Icons.Outlined.Palette, "nav_card_studio"),
+    PANJIKA(Icons.AutoMirrored.Rounded.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_panjika"),
     SETTINGS(Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_settings")
 }
+
+private val PRIMARY_NAV_TABS = listOf(
+    AppTab.CALENDAR,
+    AppTab.FESTIVALS,
+    AppTab.AI_PANDIT,
+    AppTab.CARD_STUDIO,
+    AppTab.PANJIKA
+)
 
 @Composable
 fun BharatCalendarApp(
@@ -174,6 +191,8 @@ private fun CalendarShell(
 ) {
     val context = LocalContext.current
     val hostActivity = remember(context) { context.findActivity() }
+    val haptics = LocalHapticFeedback.current
+    val themePrefs by com.example.ui.theme.ThemePreferenceStore.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val shellKey = currentUserId ?: "guest"
@@ -214,8 +233,14 @@ private fun CalendarShell(
     val displayedMonth by calendarViewModel.displayedMonth.collectAsStateWithLifecycle()
     val selectedDate by calendarViewModel.selectedDate.collectAsStateWithLifecycle()
     val panchang by calendarViewModel.selectedDatePanchang.collectAsStateWithLifecycle()
+    val currentDatePanchang by calendarViewModel.currentDatePanchang.collectAsStateWithLifecycle()
+    val panchangUseLiveMoment by calendarViewModel.panchangUseLiveMoment.collectAsStateWithLifecycle()
     val monthHolidays by calendarViewModel.monthHolidays.collectAsStateWithLifecycle()
     val filteredYearHolidays by calendarViewModel.filteredYearHolidays.collectAsStateWithLifecycle()
+    val allStateHolidaysForYear by calendarViewModel.allStateHolidaysForYear.collectAsStateWithLifecycle()
+    val hiddenHolidaysCount by calendarViewModel.hiddenHolidaysCount.collectAsStateWithLifecycle()
+    val stateHolidayFetchState by calendarViewModel.stateHolidayFetchState.collectAsStateWithLifecycle()
+    val holidayVisibilityPrefs by calendarViewModel.holidayVisibilityPrefs.collectAsStateWithLifecycle()
     val significanceFilter by calendarViewModel.holidaySignificanceFilter.collectAsStateWithLifecycle()
     val holidaySearchQuery by calendarViewModel.holidaySearchQuery.collectAsStateWithLifecycle()
     val eventsState by calendarViewModel.eventsState.collectAsStateWithLifecycle()
@@ -294,10 +319,16 @@ private fun CalendarShell(
     }
 
     var activeTab by remember { mutableStateOf(AppTab.CALENDAR) }
+    var lastPrimaryTab by remember { mutableStateOf(AppTab.CALENDAR) }
     var showOdiaCalendars by remember { mutableStateOf(false) }
     var showTopLanguageMenu by remember { mutableStateOf(false) }
-    var showTopPanjikaMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    val openPrimaryTab: (AppTab) -> Unit = { tab ->
+        if (tab != AppTab.SETTINGS) {
+            lastPrimaryTab = tab
+        }
+        activeTab = tab
+    }
     var showOtherLanguagesDialog by remember { mutableStateOf(false) }
     var showAllLanguagesPanjikaDialog by remember { mutableStateOf(false) }
     var pendingAutoLangSuggest by remember { mutableStateOf(false) }
@@ -443,7 +474,9 @@ private fun CalendarShell(
 
     // Back button from secondary tabs returns to Calendar home cleanly
     if (activeTab != AppTab.CALENDAR) {
-        BackHandler { activeTab = AppTab.CALENDAR }
+        BackHandler {
+            activeTab = if (activeTab == AppTab.SETTINGS) lastPrimaryTab else AppTab.CALENDAR
+        }
     }
 
     val localizedStrings = remember(language.code) {
@@ -460,177 +493,132 @@ private fun CalendarShell(
             AppTab.FESTIVALS to localizedStrings.navFestivals,
             AppTab.AI_PANDIT to localizedStrings.navAiPandit,
             AppTab.CARD_STUDIO to localizedStrings.navCardStudio,
+            AppTab.PANJIKA to "Panjika",
             AppTab.SETTINGS to localizedStrings.navSettings
         )
 
+        val isAnyAutoSyncRunning = isSyncingCloud ||
+            appAutoSyncState.isDailySyncing ||
+            horoscopeAutoState.isSyncing ||
+            odiaAutoUpdateState.isSyncing
+
         @OptIn(ExperimentalMaterial3Api::class)
         val appTopBar: @Composable () -> Unit = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                ),
-                title = {
-                    androidx.compose.foundation.layout.Column {
-                        Text(
-                            text = localizedStrings.appTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (ultraHd4kEnabled) {
-                            Text(
-                                text = "4K Ultra-HD · ${activeRegionalAlmanac.nativeName}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.testTag("app_bar_4k_subtitle")
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    Box {
-                        Surface(
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { showTopPanjikaMenu = true }
-                                .testTag("app_bar_panjika_menu_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            androidx.compose.foundation.layout.Column {
+                CenterAlignedTopAppBar(
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    navigationIcon = {
+                        if (activeTab == AppTab.SETTINGS) {
+                            IconButton(
+                                onClick = { activeTab = lastPrimaryTab },
+                                modifier = Modifier.testTag("settings_back_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                    contentDescription = "Panjikas for all languages",
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Panjika",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    maxLines = 1
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowDropDown,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(16.dp)
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back"
                                 )
                             }
-                        }
-                        PanjikaSwitcherDropdownMenu(
-                            expanded = showTopPanjikaMenu,
-                            activeLanguage = language,
-                            activeAlmanac = activeRegionalAlmanac,
-                            selectedPanjikasByLanguage = selectedPanjikasByLanguage,
-                            onDismiss = { showTopPanjikaMenu = false },
-                            onSelectPanjika = calendarViewModel::selectPanjikaForLanguage,
-                            onOpenAllLanguagesPanjikaMenu = { showAllLanguagesPanjikaDialog = true },
-                            onOpenRegionalPanjikaHub = {
-                                showOdiaCalendars = false
-                                activeTab = AppTab.FESTIVALS
-                            }
-                        )
-                    }
-
-                    Spacer(Modifier.width(4.dp))
-
-                    Box {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { showTopLanguageMenu = true }
-                                .testTag("app_bar_language_menu_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Translate,
-                                    contentDescription = localizedStrings.switchLanguageLabel,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = language.nativeName,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    maxLines = 1
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowDropDown,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        LanguageSwitcherDropdownMenu(
-                            expanded = showTopLanguageMenu,
-                            activeLanguage = language,
-                            onDismiss = { showTopLanguageMenu = false },
-                            onSelectLanguage = calendarViewModel::selectLanguage,
-                            onOpenOtherLanguages = { showOtherLanguagesDialog = true }
-                        )
-                    }
-
-                    Spacer(Modifier.width(2.dp))
-
-                    Box {
-                        IconButton(
-                            onClick = { showMoreMenu = true },
-                            modifier = Modifier.testTag("app_bar_more_menu_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = localizedStrings.otherLanguagesOption
-                            )
-                        }
-                        AppOverflowMenu(
-                            expanded = showMoreMenu,
-                            activeLanguage = language,
-                            activeAlmanac = activeRegionalAlmanac,
-                            selectedPanjikasByLanguage = selectedPanjikasByLanguage,
-                            isSignedIn = calendarViewModel.isSignedIn,
-                            ultraHd4kEnabled = ultraHd4kEnabled,
-                            onDismiss = { showMoreMenu = false },
-                            onSelectPanjika = calendarViewModel::selectPanjikaForLanguage,
-                            onOpenAllLanguagesPanjikaDialog = { showAllLanguagesPanjikaDialog = true },
-                            onOpenRegionalPanjikaHub = {
-                                showOdiaCalendars = false
-                                activeTab = AppTab.FESTIVALS
-                            },
-                            onOpenOtherLanguages = { showOtherLanguagesDialog = true },
-                            onSyncOrSignIn = {
-                                if (calendarViewModel.isSignedIn) {
-                                    calendarViewModel.syncCloudEventsAndRemindersNow()
-                                } else {
-                                    triggerOptionalGoogleSignIn()
+                        } else {
+                            Box {
+                                IconButton(
+                                    onClick = { showTopLanguageMenu = true },
+                                    modifier = Modifier.testTag("app_bar_language_menu_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Translate,
+                                        contentDescription = localizedStrings.switchLanguageLabel,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                 }
-                            },
-                            onDetectLocation = { triggerLocationDetection(false) },
-                            onToggleUltraHd4k = calendarViewModel::toggleUltraHd4kMode,
-                            onOpenSettings = { activeTab = AppTab.SETTINGS }
-                        )
+                                LanguageSwitcherDropdownMenu(
+                                    expanded = showTopLanguageMenu,
+                                    activeLanguage = language,
+                                    onDismiss = { showTopLanguageMenu = false },
+                                    onSelectLanguage = calendarViewModel::selectLanguage,
+                                    onOpenOtherLanguages = { showOtherLanguagesDialog = true }
+                                )
+                            }
+                        }
+                    },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("app_bar_centered_brand")
+                        ) {
+                            BharatBrandLogoBadge(
+                                size = 34.dp,
+                                borderWidth = 1.5.dp,
+                                contentDescription = localizedStrings.appTitle
+                            )
+                            androidx.compose.foundation.layout.Column(
+                                horizontalAlignment = Alignment.Start
+                            ) {
+                                Text(
+                                    text = localizedStrings.appTitle,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (ultraHd4kEnabled) {
+                                    Text(
+                                        text = "4K Ultra-HD · ${activeRegionalAlmanac.nativeName}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("app_bar_4k_subtitle")
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    actions = {
+                        Box {
+                            IconButton(
+                                onClick = { showMoreMenu = true },
+                                modifier = Modifier.testTag("app_bar_more_menu_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreVert,
+                                    contentDescription = localizedStrings.otherLanguagesOption
+                                )
+                            }
+                            AppOverflowMenu(
+                                expanded = showMoreMenu,
+                                activeLanguage = language,
+                                activeAlmanac = activeRegionalAlmanac,
+                                selectedPanjikasByLanguage = selectedPanjikasByLanguage,
+                                isSignedIn = calendarViewModel.isSignedIn,
+                                ultraHd4kEnabled = ultraHd4kEnabled,
+                                onDismiss = { showMoreMenu = false },
+                                onSelectPanjika = calendarViewModel::selectPanjikaForLanguage,
+                                onOpenAllLanguagesPanjikaDialog = { showAllLanguagesPanjikaDialog = true },
+                                onOpenRegionalPanjikaHub = {
+                                    showOdiaCalendars = false
+                                    openPrimaryTab(AppTab.PANJIKA)
+                                },
+                                onOpenOtherLanguages = { showOtherLanguagesDialog = true },
+                                onSyncOrSignIn = {
+                                    if (calendarViewModel.isSignedIn) {
+                                        calendarViewModel.syncCloudEventsAndRemindersNow()
+                                    } else {
+                                        triggerOptionalGoogleSignIn()
+                                    }
+                                },
+                                onDetectLocation = { triggerLocationDetection(false) },
+                                onToggleUltraHd4k = calendarViewModel::toggleUltraHd4kMode,
+                                onOpenSettings = { activeTab = AppTab.SETTINGS }
+                            )
+                        }
                     }
-                }
-            )
+                )
+                TopAutoSyncProgressRibbon(isSyncing = isAnyAutoSyncRunning)
+            }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -647,7 +635,16 @@ private fun CalendarShell(
             CompositionLocalProvider(LocalUltraHd4kConfig provides ultraHdConfig) {
             val contentSlot: @Composable (Modifier) -> Unit = { contentModifier ->
                 Box(modifier = contentModifier) {
-                    when (activeTab) {
+                    BharatAmbientWatermarkLayer()
+                    AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = {
+                            (fadeIn(tween(210)) + scaleIn(initialScale = 0.985f, animationSpec = tween(210)))
+                                .togetherWith(fadeOut(tween(140)))
+                        },
+                        label = "bharat_tab_transition"
+                    ) { currentTab ->
+                    when (currentTab) {
                         AppTab.CALENDAR -> CalendarScreen(
                             language = language,
                             useNativeNumerals = useNativeNumerals,
@@ -712,11 +709,11 @@ private fun CalendarShell(
                             },
                             onOpenOdiaCalendars = {
                                 showOdiaCalendars = true
-                                activeTab = AppTab.FESTIVALS
+                                openPrimaryTab(AppTab.FESTIVALS)
                             },
                             onOpenRegionalPanjika = {
                                 showOdiaCalendars = false
-                                activeTab = AppTab.FESTIVALS
+                                openPrimaryTab(AppTab.PANJIKA)
                             },
                             regionalProfile = activeRegionalPanjikaProfile,
                             activeAlmanac = activeRegionalAlmanac,
@@ -797,7 +794,27 @@ private fun CalendarShell(
                             onSelectHoroscopeRashi = calendarViewModel::selectHoroscopeRashi,
                             onSelectHoroscopePeriod = calendarViewModel::selectHoroscopePeriod,
                             onToggleHoroscopeAutoUpdate = calendarViewModel::toggleHoroscopeAutoUpdate,
-                            onRefreshHoroscopeNow = { calendarViewModel.syncHoroscopeNow(force = true) }
+                            onRefreshHoroscopeNow = { calendarViewModel.syncHoroscopeNow(force = true) },
+                            allStateHolidays = allStateHolidaysForYear,
+                            hiddenHolidaysCount = hiddenHolidaysCount,
+                            stateHolidayFetchState = stateHolidayFetchState,
+                            holidayVisibilityPrefs = holidayVisibilityPrefs,
+                            onStateChange = calendarViewModel::selectState,
+                            onFetchStateHolidaysNow = { calendarViewModel.fetchStateHolidaysNow(force = true) },
+                            onToggleReligionVisibility = calendarViewModel::toggleHolidayReligionVisibility,
+                            onTogglePanIndiaHolidays = calendarViewModel::togglePanIndiaHolidays,
+                            onToggleRegionalStateHolidays = calendarViewModel::toggleRegionalStateHolidays,
+                            onToggleGazettedOnlyHolidays = calendarViewModel::toggleGazettedOnlyHolidays,
+                            onSetIndividualHolidayVisible = calendarViewModel::setIndividualHolidayVisible,
+                            onTogglePinHoliday = calendarViewModel::togglePinHoliday,
+                            onApplyVisibilityPreset = calendarViewModel::applyHolidayVisibilityPreset,
+                            onRestoreAllHiddenHolidays = calendarViewModel::restoreAllHiddenHolidays,
+                            onResetHolidayVisibilityPreferences = calendarViewModel::resetHolidayVisibilityPreferences,
+                            currentDatePanchang = currentDatePanchang,
+                            panchangUseLiveMoment = panchangUseLiveMoment,
+                            onTogglePanchangLiveMomentMode = calendarViewModel::togglePanchangLiveMomentMode,
+                            onSelectPanchangLocationPreset = calendarViewModel::selectPanchangLocationPreset,
+                            onSetCustomPanchangLocation = calendarViewModel::setCustomPanchangLocation
                         )
 
                         AppTab.FESTIVALS -> FestivalsScreen(
@@ -910,7 +927,21 @@ private fun CalendarShell(
                                 }
                             },
                             onDismissGroundedVerification = aiViewModel::dismissGroundedFestivalVerification,
-                            onExportOdiaWallSheet = calendarViewModel::exportOdiaWallSheet
+                            onExportOdiaWallSheet = calendarViewModel::exportOdiaWallSheet,
+                            allStateHolidays = allStateHolidaysForYear,
+                            hiddenHolidaysCount = hiddenHolidaysCount,
+                            stateHolidayFetchState = stateHolidayFetchState,
+                            holidayVisibilityPrefs = holidayVisibilityPrefs,
+                            onFetchStateHolidaysNow = { calendarViewModel.fetchStateHolidaysNow(force = true) },
+                            onToggleReligionVisibility = calendarViewModel::toggleHolidayReligionVisibility,
+                            onTogglePanIndiaHolidays = calendarViewModel::togglePanIndiaHolidays,
+                            onToggleRegionalStateHolidays = calendarViewModel::toggleRegionalStateHolidays,
+                            onToggleGazettedOnlyHolidays = calendarViewModel::toggleGazettedOnlyHolidays,
+                            onSetIndividualHolidayVisible = calendarViewModel::setIndividualHolidayVisible,
+                            onTogglePinHoliday = calendarViewModel::togglePinHoliday,
+                            onApplyVisibilityPreset = calendarViewModel::applyHolidayVisibilityPreset,
+                            onRestoreAllHiddenHolidays = calendarViewModel::restoreAllHiddenHolidays,
+                            onResetHolidayVisibilityPreferences = calendarViewModel::resetHolidayVisibilityPreferences
                         )
 
                         AppTab.AI_PANDIT -> {
@@ -989,6 +1020,39 @@ private fun CalendarShell(
                             onGenerate = aiViewModel::generateArt
                         )
 
+                        AppTab.PANJIKA -> PanjikaScreen(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            displayedYear = displayedYear,
+                            panchang = panchang,
+                            regionalProfile = activeRegionalPanjikaProfile,
+                            activeAlmanac = activeRegionalAlmanac,
+                            selectedPanjikasByLanguage = selectedPanjikasByLanguage,
+                            appAutoSyncState = appAutoSyncState,
+                            panjikaComparisonMode = panjikaComparisonMode,
+                            panjikaComparisonReport = panjikaComparisonReport,
+                            onSelectPanjikaComparisonMode = calendarViewModel::setPanjikaComparisonMode,
+                            onSyncDailyPanjikaNow = { calendarViewModel.syncDailyPanjikaNow(force = true) },
+                            onSearchLanguagePanjikaLive = calendarViewModel::searchActiveLanguagePanjikaLive,
+                            onSelectPanjika = calendarViewModel::selectPanjikaForLanguage,
+                            onOpenAllLanguagesPanjikas = { showAllLanguagesPanjikaDialog = true },
+                            onOpenOdiaCalendars = {
+                                showOdiaCalendars = true
+                                openPrimaryTab(AppTab.FESTIVALS)
+                            },
+                            onJumpToDateIso = { dateIso ->
+                                calendarViewModel.selectDateIso(dateIso)
+                                openPrimaryTab(AppTab.CALENDAR)
+                            },
+                            currentDatePanchang = currentDatePanchang,
+                            selectedState = selectedState,
+                            useLiveMomentMode = panchangUseLiveMoment,
+                            onToggleLiveMomentMode = calendarViewModel::togglePanchangLiveMomentMode,
+                            onRequestLocationDetect = { triggerLocationDetection(false) },
+                            onSelectLocationPreset = calendarViewModel::selectPanchangLocationPreset,
+                            onSetCustomLocation = calendarViewModel::setCustomPanchangLocation
+                        )
+
                         AppTab.SETTINGS -> SettingsScreen(
                             activeLanguage = language,
                             useNativeNumerals = useNativeNumerals,
@@ -1065,8 +1129,24 @@ private fun CalendarShell(
                                 runWithNotificationPermission {
                                     calendarViewModel.triggerImmediateDailyPanchangNotification()
                                 }
-                            }
+                            },
+                            displayedYear = displayedYear,
+                            allStateHolidays = allStateHolidaysForYear,
+                            hiddenHolidaysCount = hiddenHolidaysCount,
+                            stateHolidayFetchState = stateHolidayFetchState,
+                            holidayVisibilityPrefs = holidayVisibilityPrefs,
+                            onFetchStateHolidaysNow = { calendarViewModel.fetchStateHolidaysNow(force = true) },
+                            onToggleReligionVisibility = calendarViewModel::toggleHolidayReligionVisibility,
+                            onTogglePanIndiaHolidays = calendarViewModel::togglePanIndiaHolidays,
+                            onToggleRegionalStateHolidays = calendarViewModel::toggleRegionalStateHolidays,
+                            onToggleGazettedOnlyHolidays = calendarViewModel::toggleGazettedOnlyHolidays,
+                            onSetIndividualHolidayVisible = calendarViewModel::setIndividualHolidayVisible,
+                            onTogglePinHoliday = calendarViewModel::togglePinHoliday,
+                            onApplyVisibilityPreset = calendarViewModel::applyHolidayVisibilityPreset,
+                            onRestoreAllHiddenHolidays = calendarViewModel::restoreAllHiddenHolidays,
+                            onResetHolidayVisibilityPreferences = calendarViewModel::resetHolidayVisibilityPreferences
                         )
+                    }
                     }
                 }
             }
@@ -1093,14 +1173,17 @@ private fun CalendarShell(
                             .padding(innerPadding)
                     ) {
                         NavigationRail {
-                            AppTab.entries.forEach { tab ->
+                            PRIMARY_NAV_TABS.forEach { tab ->
                                 val selected = activeTab == tab
                                 val label = tabLabels[tab].orEmpty()
                                 NavigationRailItem(
                                     selected = selected,
                                     onClick = {
                                         if (activeTab != tab) {
-                                            activeTab = tab
+                                            if (themePrefs.hapticsEnabled) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            openPrimaryTab(tab)
                                             BharatAdsManager.onTabTransition(hostActivity)
                                         }
                                     },
@@ -1131,15 +1214,24 @@ private fun CalendarShell(
                                 onSelectLanguage = calendarViewModel::selectLanguage,
                                 onOpenLanguageBottomSheet = { showOtherLanguagesDialog = true }
                             )
-                            NavigationBar(windowInsets = WindowInsets.navigationBars) {
-                                AppTab.entries.forEach { tab ->
+                            androidx.compose.material3.HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                            )
+                            NavigationBar(
+                                tonalElevation = 3.dp,
+                                windowInsets = WindowInsets.navigationBars
+                            ) {
+                                PRIMARY_NAV_TABS.forEach { tab ->
                                     val selected = activeTab == tab
                                     val label = tabLabels[tab].orEmpty()
                                     NavigationBarItem(
                                         selected = selected,
                                         onClick = {
                                             if (activeTab != tab) {
-                                                activeTab = tab
+                                                if (themePrefs.hapticsEnabled) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                openPrimaryTab(tab)
                                                 BharatAdsManager.onTabTransition(hostActivity)
                                             }
                                         },

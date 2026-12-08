@@ -2,21 +2,30 @@ package com.example.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Brightness3
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CompassCalibration
+import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
@@ -26,32 +35,48 @@ import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.data.panchang.AppAutoSyncState
+import com.example.data.panchang.PanchangLocationCatalog
+import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
@@ -70,6 +95,12 @@ fun DailyPanchangCard(
     useNativeNumerals: Boolean,
     onRefreshLocation: () -> Unit,
     onLiveSearchPanchang: () -> Unit,
+    currentDatePanchang: PanchangInfo = panchang,
+    selectedState: IndianState = IndianState.ALL_INDIA,
+    useLiveMomentMode: Boolean = false,
+    onToggleLiveMomentMode: (Boolean) -> Unit = {},
+    onSelectLocationPreset: (PanchangLocationPreset) -> Unit = {},
+    onSetCustomLocation: (Double, Double, String, IndianState) -> Unit = { _, _, _, _ -> },
     regionalProfile: RegionalPanjikaProfile = RegionalPanjikaCatalog.forLanguage(language.code),
     activeAlmanac: RegionalAlmanacEdition = regionalProfile.almanacs.first(),
     appAutoSyncState: AppAutoSyncState? = null,
@@ -86,16 +117,41 @@ fun DailyPanchangCard(
 ) {
     val strings = LocalCalendarStrings.current
     val audioSpeaker = rememberPanchangAudioSpeaker()
-    val dayStr = language.formatNumber(selectedDate.day, useNativeNumerals)
-    val monthStr = language.months.getOrElse(selectedDate.month - 1) { "" }
-    val yearStr = language.formatNumber(selectedDate.year, useNativeNumerals)
-    val vikramStr = language.formatNumber(panchang.vikramSamvat, useNativeNumerals)
-    val sakaStr = language.formatNumber(panchang.sakaSamvat, useNativeNumerals)
-    val regionalYearStr = if (panchang.regionalEraYear > 0) {
-        language.formatNumber(panchang.regionalEraYear, useNativeNumerals)
+
+    val isSelectedDateSameAsToday = selectedDate.toIso() == currentDatePanchang.dateIso
+    var focusCurrentDateOnly by remember(selectedDate.toIso(), currentDatePanchang.dateIso) {
+        mutableStateOf(false)
+    }
+    var showLocationPickerDialog by remember { mutableStateOf(false) }
+
+    val activePanchang = if (focusCurrentDateOnly && !isSelectedDateSameAsToday) {
+        currentDatePanchang
+    } else {
+        panchang
+    }
+    val activeDateParts = remember(activePanchang.dateIso, selectedDate) {
+        val parts = activePanchang.dateIso.split("-")
+        if (parts.size == 3) {
+            CalendarDate(
+                year = parts[0].toIntOrNull() ?: selectedDate.year,
+                month = parts[1].toIntOrNull() ?: selectedDate.month,
+                day = parts[2].toIntOrNull() ?: selectedDate.day
+            )
+        } else {
+            selectedDate
+        }
+    }
+
+    val dayStr = language.formatNumber(activeDateParts.day, useNativeNumerals)
+    val monthStr = language.months.getOrElse(activeDateParts.month - 1) { "" }
+    val yearStr = language.formatNumber(activeDateParts.year, useNativeNumerals)
+    val vikramStr = language.formatNumber(activePanchang.vikramSamvat, useNativeNumerals)
+    val sakaStr = language.formatNumber(activePanchang.sakaSamvat, useNativeNumerals)
+    val regionalYearStr = if (activePanchang.regionalEraYear > 0) {
+        language.formatNumber(activePanchang.regionalEraYear, useNativeNumerals)
     } else {
         language.formatNumber(
-            regionalProfile.eraYearForDate(selectedDate.year, selectedDate.month, selectedDate.day),
+            regionalProfile.eraYearForDate(activeDateParts.year, activeDateParts.month, activeDateParts.day),
             useNativeNumerals
         )
     }
@@ -117,7 +173,7 @@ fun DailyPanchangCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header row: Panchang title + Live Search button
+            // Header row: Panchang title + Audio Briefing + Wisdom + Live Search
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -140,14 +196,34 @@ fun DailyPanchangCard(
                         )
                     }
                     Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = strings.panchangTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (isSelectedDateSameAsToday || focusCurrentDateOnly) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.testTag("panchang_current_date_badge")
+                                ) {
+                                    Text(
+                                        text = "TODAY",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
-                            text = strings.panchangTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "$dayStr $monthStr $yearStr · ${panchang.hinduMasaName}",
+                            text = "$dayStr $monthStr $yearStr · ${activePanchang.hinduMasaName}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.secondary,
                             maxLines = 1,
@@ -161,7 +237,7 @@ fun DailyPanchangCard(
                         onClick = {
                             val aiInsight = (aiDailyPanchangState as? AiDailyPanchangUiState.Success)?.details?.aiInsight
                             val speechText = PanchangSuiteEngine.buildAudioPanchangBriefingText(
-                                panchang = panchang,
+                                panchang = activePanchang,
                                 language = language,
                                 almanacName = activeAlmanac.nativeName,
                                 aiInsight = aiInsight
@@ -209,54 +285,181 @@ fun DailyPanchangCard(
                 }
             }
 
-            // Location & Samvat Context Strip
+            // Current Date vs Selected Date + Udaya Sunrise vs Live Moment Mode Strip
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .clickable { onRefreshLocation() }
-                        .testTag("panchang_location_chip")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (panchang.isGpsLocation) {
-                                Icons.Rounded.MyLocation
-                            } else {
-                                Icons.Rounded.LocationOn
-                            },
-                            contentDescription = strings.detectLocation,
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = panchang.locationLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                if (!isSelectedDateSameAsToday) {
+                    FilterChip(
+                        selected = focusCurrentDateOnly,
+                        onClick = { focusCurrentDateOnly = true },
+                        label = {
+                            Text(
+                                text = "Current Date (${currentDatePanchang.dateIso})",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Today,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("panchang_mode_current_date_chip")
+                    )
+                    FilterChip(
+                        selected = !focusCurrentDateOnly,
+                        onClick = { focusCurrentDateOnly = false },
+                        label = {
+                            Text(
+                                text = "Selected (${selectedDate.toIso()})",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        modifier = Modifier.testTag("panchang_mode_selected_date_chip")
+                    )
                 }
 
-                Spacer(Modifier.width(8.dp))
-
-                Text(
-                    text = "${regionalProfile.nativeEraName} $regionalYearStr · ${strings.vikramSamvatLabel} $vikramStr · ${strings.sakaLabel} $sakaStr",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                FilterChip(
+                    selected = !useLiveMomentMode,
+                    onClick = { onToggleLiveMomentMode(false) },
+                    label = {
+                        Text(
+                            text = "Udaya Sunrise (${activePanchang.sunriseTime})",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.WbTwilight,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    },
+                    modifier = Modifier.testTag("panchang_anchor_udaya_chip")
                 )
+
+                FilterChip(
+                    selected = useLiveMomentMode,
+                    onClick = { onToggleLiveMomentMode(true) },
+                    label = {
+                        Text(
+                            text = "Live Moment (Tatkalika)",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.CompassCalibration,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    },
+                    modifier = Modifier.testTag("panchang_anchor_live_chip")
+                )
+            }
+
+            // Location Accuracy Banner with Coordinates, GPS Detect & City/Meridian Selector
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showLocationPickerDialog = true }
+                    .testTag("panchang_location_chip")
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = if (activePanchang.isGpsLocation) {
+                                    Icons.Rounded.MyLocation
+                                } else {
+                                    Icons.Rounded.LocationOn
+                                },
+                                contentDescription = strings.detectLocation,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = activePanchang.locationLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${activePanchang.coordinatesLabel} · Suryodaya ${activePanchang.sunriseTime} · ${
+                                        if (useLiveMomentMode) "Live IST Anchor" else "Udaya Sunrise Anchor"
+                                    }",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            TextButton(
+                                onClick = onRefreshLocation,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("panchang_gps_detect_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MyLocation,
+                                    contentDescription = "Detect GPS Location",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("GPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                            FilledTonalButton(
+                                onClick = { showLocationPickerDialog = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("panchang_change_location_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EditLocationAlt,
+                                    contentDescription = "Change Panchang City or Coordinates",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Change City", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "${regionalProfile.nativeEraName} $regionalYearStr · ${strings.vikramSamvatLabel} $vikramStr · ${strings.sakaLabel} $sakaStr",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             // Regional Almanac Tradition Strip
@@ -312,6 +515,84 @@ fun DailyPanchangCard(
                 }
             }
 
+            // Four Core Panchang Limbs (Location-Anchored Astronomical Engine): Tithi, Nakshatra, Yoga, Karana
+            DailyPanchangLimbGrid(
+                panchang = activePanchang,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                tithiLabel = strings.tithiLabel,
+                nakshatraLabel = strings.nakshatraLabel,
+                yogaLabel = strings.yogaLabel,
+                karanaLabel = strings.karanaLabel
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            // Solar Timings & Location-Accurate Muhurat Windows
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SolarTimingTile(
+                    icon = Icons.Rounded.WbTwilight,
+                    label = "${strings.sunriseLabel} / ${strings.sunsetLabel}",
+                    value = "${activePanchang.sunriseTime} · ${activePanchang.sunsetTime}",
+                    modifier = Modifier.weight(1f)
+                )
+                SolarTimingTile(
+                    icon = Icons.Rounded.WbSunny,
+                    label = "Madhyahna · Day Length",
+                    value = if (activePanchang.solarNoonTime.isNotBlank() && activePanchang.dayLengthLabel.isNotBlank()) {
+                        "${activePanchang.solarNoonTime} · ${activePanchang.dayLengthLabel}"
+                    } else {
+                        activePanchang.abhijitMuhurat
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SolarTimingTile(
+                    icon = Icons.Rounded.WbSunny,
+                    label = strings.muhuratLabel,
+                    value = activePanchang.abhijitMuhurat,
+                    modifier = Modifier.weight(1f)
+                )
+                SolarTimingTile(
+                    icon = Icons.Rounded.NightsStay,
+                    label = strings.rahuKaalLabel,
+                    value = activePanchang.rahuKaal,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (activePanchang.brahmaMuhurta.isNotBlank() || activePanchang.yamagandaKaal.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (activePanchang.brahmaMuhurta.isNotBlank()) {
+                        SolarTimingTile(
+                            icon = Icons.Rounded.AutoAwesome,
+                            label = "Brahma Muhurta",
+                            value = activePanchang.brahmaMuhurta,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (activePanchang.yamagandaKaal.isNotBlank()) {
+                        SolarTimingTile(
+                            icon = Icons.Rounded.Schedule,
+                            label = "Yamaganda Kaal",
+                            value = activePanchang.yamagandaKaal,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
             // AI-Fetched Today's Panchang (Tithi, Nakshatra, Yoga, Karana) for Current Date
             AiTodayPanchangSection(
                 state = aiDailyPanchangState,
@@ -325,88 +606,6 @@ fun DailyPanchangCard(
                 rahuKaalLabel = strings.rahuKaalLabel,
                 onRefresh = onFetchTodayAiPanchang
             )
-
-            // Four Core Panchang Limbs (Astronomical Engine for Selected Date): Tithi, Nakshatra, Yoga, Karana
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PanchangElementTile(
-                    icon = Icons.Rounded.Brightness3,
-                    label = strings.tithiLabel,
-                    value = panchang.tithiName,
-                    supporting = "${panchang.pakshaName} (${language.formatNumber(panchang.tithiNumber, useNativeNumerals)})",
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("panchang_tithi_tile")
-                )
-                PanchangElementTile(
-                    icon = Icons.Rounded.Stars,
-                    label = strings.nakshatraLabel,
-                    value = panchang.nakshatraName,
-                    supporting = panchang.hinduMasaName,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("panchang_nakshatra_tile")
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PanchangElementTile(
-                    icon = Icons.Rounded.AutoGraph,
-                    label = strings.yogaLabel,
-                    value = panchang.yogaName,
-                    supporting = null,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("panchang_yoga_tile")
-                )
-                PanchangElementTile(
-                    icon = Icons.Rounded.Schedule,
-                    label = strings.karanaLabel,
-                    value = panchang.karanaName,
-                    supporting = null,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("panchang_karana_tile")
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-
-            // Solar Timings & Muhurat Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SolarTimingTile(
-                    icon = Icons.Rounded.WbTwilight,
-                    label = "${strings.sunriseLabel} / ${strings.sunsetLabel}",
-                    value = "${panchang.sunriseTime} · ${panchang.sunsetTime}",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SolarTimingTile(
-                    icon = Icons.Rounded.WbSunny,
-                    label = strings.muhuratLabel,
-                    value = panchang.abhijitMuhurat,
-                    modifier = Modifier.weight(1f)
-                )
-                SolarTimingTile(
-                    icon = Icons.Rounded.NightsStay,
-                    label = strings.rahuKaalLabel,
-                    value = panchang.rahuKaal,
-                    modifier = Modifier.weight(1f)
-                )
-            }
 
             // Daily WorkManager Panchang Highlights Notification Strip (Tithi & Nakshatra)
             Surface(
@@ -459,7 +658,7 @@ fun DailyPanchangCard(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${strings.tithiLabel}: ${panchang.tithiName} · ${strings.nakshatraLabel}: ${panchang.nakshatraName}",
+                                text = "${strings.tithiLabel}: ${activePanchang.tithiName} · ${strings.nakshatraLabel}: ${activePanchang.nakshatraName}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -500,6 +699,406 @@ fun DailyPanchangCard(
             }
         }
     }
+
+    if (showLocationPickerDialog) {
+        PanchangLocationPickerDialog(
+            currentLocationLabel = activePanchang.locationLabel,
+            currentCoordinatesLabel = activePanchang.coordinatesLabel,
+            selectedState = selectedState,
+            onDismiss = { showLocationPickerDialog = false },
+            onDetectGpsLocation = {
+                showLocationPickerDialog = false
+                onRefreshLocation()
+            },
+            onSelectPreset = { preset ->
+                showLocationPickerDialog = false
+                onSelectLocationPreset(preset)
+            },
+            onApplyCustomCoordinates = { lat, lon, label, state ->
+                showLocationPickerDialog = false
+                onSetCustomLocation(lat, lon, label, state)
+            }
+        )
+    }
+}
+
+@Composable
+fun DailyPanchangLimbGrid(
+    panchang: PanchangInfo,
+    language: IndianLanguage,
+    useNativeNumerals: Boolean,
+    tithiLabel: String,
+    nakshatraLabel: String,
+    yogaLabel: String,
+    karanaLabel: String,
+    modifier: Modifier = Modifier
+) {
+    val tithiNumberStr = language.formatNumber(panchang.tithiNumber, useNativeNumerals)
+    val nakshatraPadaStr = language.formatNumber(panchang.nakshatraPada.coerceIn(1, 4), useNativeNumerals)
+    val yogaNumStr = language.formatNumber((panchang.yogaIndex + 1).coerceIn(1, 27), useNativeNumerals)
+    val karanaNumStr = language.formatNumber((panchang.karanaIndex + 1).coerceIn(1, 60), useNativeNumerals)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PanchangElementTile(
+                icon = Icons.Rounded.Brightness3,
+                label = tithiLabel,
+                value = panchang.tithiName,
+                supporting = "${panchang.pakshaName} ($tithiNumberStr)",
+                transitionText = buildLimbTransitionLabel(
+                    endTimeIst = panchang.tithiEndTimeIst,
+                    nextName = panchang.nextTithiName
+                ),
+                progressPercent = panchang.tithiProgressPercent,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("panchang_tithi_tile")
+            )
+            PanchangElementTile(
+                icon = Icons.Rounded.Stars,
+                label = nakshatraLabel,
+                value = panchang.nakshatraName,
+                supporting = buildString {
+                    append("Pada $nakshatraPadaStr")
+                    if (panchang.moonRashiName.isNotBlank()) {
+                        append(" · ${panchang.moonRashiName}")
+                    } else {
+                        append(" · ${panchang.hinduMasaName}")
+                    }
+                },
+                transitionText = buildLimbTransitionLabel(
+                    endTimeIst = panchang.nakshatraEndTimeIst,
+                    nextName = panchang.nextNakshatraName
+                ),
+                progressPercent = panchang.nakshatraProgressPercent,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("panchang_nakshatra_tile")
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PanchangElementTile(
+                icon = Icons.Rounded.AutoGraph,
+                label = yogaLabel,
+                value = panchang.yogaName,
+                supporting = buildString {
+                    append("Yoga #$yogaNumStr")
+                    if (panchang.sunRashiName.isNotBlank()) {
+                        append(" · Surya: ${panchang.sunRashiName}")
+                    }
+                },
+                transitionText = buildLimbTransitionLabel(
+                    endTimeIst = panchang.yogaEndTimeIst,
+                    nextName = panchang.nextYogaName
+                ),
+                progressPercent = panchang.yogaProgressPercent,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("panchang_yoga_tile")
+            )
+            PanchangElementTile(
+                icon = Icons.Rounded.Schedule,
+                label = karanaLabel,
+                value = panchang.karanaName,
+                supporting = "Half-Tithi #$karanaNumStr · ${panchang.hinduMasaName}",
+                transitionText = buildLimbTransitionLabel(
+                    endTimeIst = panchang.karanaEndTimeIst,
+                    nextName = panchang.nextKaranaName
+                ),
+                progressPercent = panchang.karanaProgressPercent,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("panchang_karana_tile")
+            )
+        }
+    }
+}
+
+private fun buildLimbTransitionLabel(endTimeIst: String, nextName: String): String? {
+    if (endTimeIst.isBlank() && nextName.isBlank()) return null
+    return buildString {
+        if (endTimeIst.isNotBlank()) {
+            append("upto $endTimeIst")
+        }
+        if (nextName.isNotBlank()) {
+            if (isNotEmpty()) append(" → ")
+            append(nextName)
+        }
+    }
+}
+
+@Composable
+fun PanchangLocationPickerDialog(
+    currentLocationLabel: String,
+    currentCoordinatesLabel: String,
+    selectedState: IndianState,
+    onDismiss: () -> Unit,
+    onDetectGpsLocation: () -> Unit,
+    onSelectPreset: (PanchangLocationPreset) -> Unit,
+    onApplyCustomCoordinates: (Double, Double, String, IndianState) -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var filterToSelectedState by remember { mutableStateOf(false) }
+    var showCustomCoordinateForm by remember { mutableStateOf(false) }
+    var customCityLabel by remember { mutableStateOf(selectedState.displayName) }
+    var customLatInput by remember { mutableStateOf("%.4f".format(java.util.Locale.US, selectedState.centerLat)) }
+    var customLonInput by remember { mutableStateOf("%.4f".format(java.util.Locale.US, selectedState.centerLon)) }
+    var customCoordError by remember { mutableStateOf<String?>(null) }
+
+    val matchingPresets = remember(searchQuery, filterToSelectedState, selectedState) {
+        val base = if (filterToSelectedState && selectedState != IndianState.ALL_INDIA) {
+            PanchangLocationCatalog.presetsForState(selectedState)
+        } else {
+            PanchangLocationCatalog.allPresets
+        }
+        if (searchQuery.isBlank()) {
+            base
+        } else {
+            val q = searchQuery.trim()
+            base.filter {
+                it.cityName.contains(q, ignoreCase = true) ||
+                    it.state.displayName.contains(q, ignoreCase = true) ||
+                    it.regionNote.contains(q, ignoreCase = true)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Select Panchang Location",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Active: $currentLocationLabel ($currentCoordinatesLabel)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("panchang_location_picker_dialog"),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = onDetectGpsLocation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("panchang_dialog_gps_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MyLocation,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Use Live Device GPS Coordinates")
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !filterToSelectedState && !showCustomCoordinateForm,
+                        onClick = {
+                            filterToSelectedState = false
+                            showCustomCoordinateForm = false
+                        },
+                        label = { Text("All Cities (${PanchangLocationCatalog.allPresets.size})") },
+                        modifier = Modifier.testTag("panchang_dialog_all_cities_chip")
+                    )
+                    if (selectedState != IndianState.ALL_INDIA) {
+                        FilterChip(
+                            selected = filterToSelectedState && !showCustomCoordinateForm,
+                            onClick = {
+                                filterToSelectedState = true
+                                showCustomCoordinateForm = false
+                            },
+                            label = { Text(selectedState.displayName) },
+                            modifier = Modifier.testTag("panchang_dialog_state_cities_chip")
+                        )
+                    }
+                    FilterChip(
+                        selected = showCustomCoordinateForm,
+                        onClick = { showCustomCoordinateForm = !showCustomCoordinateForm },
+                        label = { Text("Custom Lat / Lon") },
+                        modifier = Modifier.testTag("panchang_dialog_custom_coords_chip")
+                    )
+                }
+
+                if (showCustomCoordinateForm) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = customCityLabel,
+                            onValueChange = { customCityLabel = it },
+                            label = { Text("City / Locality Label") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panchang_custom_city_input")
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = customLatInput,
+                                onValueChange = {
+                                    customLatInput = it
+                                    customCoordError = null
+                                },
+                                label = { Text("Latitude (°N)") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("panchang_custom_lat_input")
+                            )
+                            OutlinedTextField(
+                                value = customLonInput,
+                                onValueChange = {
+                                    customLonInput = it
+                                    customCoordError = null
+                                },
+                                label = { Text("Longitude (°E)") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("panchang_custom_lon_input")
+                            )
+                        }
+                        if (!customCoordError.isNullOrBlank()) {
+                            Text(
+                                text = customCoordError.orEmpty(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val lat = customLatInput.trim().toDoubleOrNull()
+                                val lon = customLonInput.trim().toDoubleOrNull()
+                                if (lat == null || lon == null || lat !in 6.0..38.0 || lon !in 67.0..98.0) {
+                                    customCoordError = "Enter valid Indian coordinates (Lat 6°..38°N, Lon 67°..98°E)"
+                                } else {
+                                    onApplyCustomCoordinates(lat, lon, customCityLabel, selectedState)
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panchang_apply_custom_coords_button")
+                        ) {
+                            Text("Apply Custom Coordinates")
+                        }
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search city, state, or meridian (e.g. Ujjain, Puri)…") },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Search, contentDescription = null)
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("panchang_location_search_input")
+                    )
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(matchingPresets, key = { it.id }) { preset ->
+                            val isSelected = currentLocationLabel.contains(preset.cityName, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLowest
+                                },
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onSelectPreset(preset) }
+                                    .testTag("panchang_preset_${preset.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "${preset.cityName} · ${preset.state.displayName}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "${preset.coordinatesBadge} · ${preset.regionNote}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = "Selected",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
 }
 
 @Composable
@@ -762,6 +1361,8 @@ private fun PanchangElementTile(
     label: String,
     value: String,
     supporting: String?,
+    transitionText: String? = null,
+    progressPercent: Int = 0,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -772,23 +1373,37 @@ private fun PanchangElementTile(
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (progressPercent > 0) {
+                    Text(
+                        text = "$progressPercent%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
             Text(
                 text = value,
@@ -805,6 +1420,26 @@ private fun PanchangElementTile(
                     color = MaterialTheme.colorScheme.secondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!transitionText.isNullOrBlank()) {
+                Text(
+                    text = transitionText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (progressPercent > 0) {
+                LinearProgressIndicator(
+                    progress = { (progressPercent.coerceIn(1, 99)) / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                 )
             }
         }

@@ -3,6 +3,7 @@ package com.example.ui
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -12,6 +13,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import com.example.R
 import com.example.data.firebase.CalendarEvent
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.IndianState
@@ -44,7 +46,8 @@ object WallCalendar4kExporter {
         state: IndianState,
         almanacName: String,
         holidays: List<HolidayRecord>,
-        personalEvents: List<CalendarEvent>
+        personalEvents: List<CalendarEvent>,
+        logoBitmap: Bitmap? = null
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(WALL_WIDTH_4K, WALL_HEIGHT_4K, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -108,6 +111,24 @@ object WallCalendar4kExporter {
             198f,
             subtitlePaint
         )
+
+        // Official Bharat Calendar crest in top-right header & subtle background watermark
+        if (logoBitmap != null) {
+            val crestSize = 192f
+            val crestRect = RectF(
+                WALL_WIDTH_4K - 96f - crestSize,
+                28f,
+                WALL_WIDTH_4K - 96f,
+                28f + crestSize
+            )
+            canvas.drawBitmap(logoBitmap, null, crestRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+
+            val wmSize = 860f
+            val wmLeft = (WALL_WIDTH_4K - wmSize) / 2f
+            val wmTop = 340f + (WALL_HEIGHT_4K - 540f - wmSize) / 2f
+            val wmPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 18 }
+            canvas.drawBitmap(logoBitmap, null, RectF(wmLeft, wmTop, wmLeft + wmSize, wmTop + wmSize), wmPaint)
+        }
 
         // Weekday header bar
         val gridLeft = 80f
@@ -259,6 +280,19 @@ object WallCalendar4kExporter {
             footerPaint
         )
 
+        val brandFooterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(190, 104, 44, 28)
+            textSize = 30f
+            textAlign = Paint.Align.RIGHT
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        }
+        canvas.drawText(
+            "Bharat Calendar · Daily Vedic Panchang",
+            WALL_WIDTH_4K - 96f,
+            WALL_HEIGHT_4K - 64f,
+            brandFooterPaint
+        )
+
         return bitmap
     }
 
@@ -275,6 +309,9 @@ object WallCalendar4kExporter {
         personalEvents: List<CalendarEvent>
     ): Result<String> {
         return try {
+            val logoBitmap = runCatching {
+                BitmapFactory.decodeResource(context.resources, R.drawable.bharat_calendar_emblem_round)
+            }.getOrNull()
             val bitmap = render4kWallCalendarBitmap(
                 year = year,
                 monthOneBased = monthOneBased,
@@ -283,8 +320,10 @@ object WallCalendar4kExporter {
                 state = state,
                 almanacName = almanacName,
                 holidays = holidays,
-                personalEvents = personalEvents
+                personalEvents = personalEvents,
+                logoBitmap = logoBitmap
             )
+            logoBitmap?.recycle()
 
             val outDir = File(context.cacheDir, "shared_calendars").apply { mkdirs() }
             val safeFileBase = "bharat_panjika_4k_${year}_${"%02d".format(monthOneBased)}_${language.code}"

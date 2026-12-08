@@ -3,6 +3,7 @@ package com.example.ui
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -12,6 +13,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import com.example.R
 import com.example.data.odia.OdiaPanjikaEdition
 import com.example.localization.IndianLanguageRegistry
 import java.io.File
@@ -56,7 +58,8 @@ object OdiaWallSheetExporter {
     fun drawWallSheetPage(
         canvas: Canvas,
         data: OdiaWallSheetMonthData,
-        customHeaderTitle: String = ""
+        customHeaderTitle: String = "",
+        logoBitmap: Bitmap? = null
     ) {
         val w = SHEET_WIDTH.toFloat()
         val h = SHEET_HEIGHT.toFloat()
@@ -133,6 +136,20 @@ object OdiaWallSheetExporter {
             mastheadTop + 150f,
             publisherPaint
         )
+
+        if (logoBitmap != null) {
+            val crestSize = 136f
+            val crestTop = mastheadTop + (mastheadBottom - mastheadTop - crestSize) / 2f
+            val crestPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(logoBitmap, null, RectF(74f, crestTop, 74f + crestSize, crestTop + crestSize), crestPaint)
+            canvas.drawBitmap(logoBitmap, null, RectF(w - 74f - crestSize, crestTop, w - 74f, crestTop + crestSize), crestPaint)
+
+            val wmSize = 620f
+            val wmLeft = (w * 0.72f - wmSize) / 2f
+            val wmTop = 360f + (h - 420f - wmSize) / 2f
+            val wmPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 16 }
+            canvas.drawBitmap(logoBitmap, null, RectF(wmLeft, wmTop, wmLeft + wmSize, wmTop + wmSize), wmPaint)
+        }
 
         // 2. Crimson & Gold Sub-Header Bar
         val subTop = mastheadBottom + 6f
@@ -547,39 +564,47 @@ object OdiaWallSheetExporter {
             }
             val outFile = File(outDir, "$fileBase.${scope.extension}")
 
-            when (scope) {
-                OdiaWallExportScope.SINGLE_MONTH_PNG -> {
-                    val monthData = OdiaWallSheetEngine.buildMonthlyWallSheet(year, monthOneBased, edition)
-                    val bitmap = Bitmap.createBitmap(SHEET_WIDTH, SHEET_HEIGHT, Bitmap.Config.ARGB_8888)
-                    val canvas = Canvas(bitmap)
-                    drawWallSheetPage(canvas, monthData, customHeaderTitle)
-                    FileOutputStream(outFile).use { stream ->
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
+            val logoBitmap = runCatching {
+                BitmapFactory.decodeResource(context.resources, R.drawable.bharat_calendar_emblem_round)
+            }.getOrNull()
+
+            try {
+                when (scope) {
+                    OdiaWallExportScope.SINGLE_MONTH_PNG -> {
+                        val monthData = OdiaWallSheetEngine.buildMonthlyWallSheet(year, monthOneBased, edition)
+                        val bitmap = Bitmap.createBitmap(SHEET_WIDTH, SHEET_HEIGHT, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(bitmap)
+                        drawWallSheetPage(canvas, monthData, customHeaderTitle, logoBitmap)
+                        FileOutputStream(outFile).use { stream ->
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
+                        }
+                        bitmap.recycle()
                     }
-                    bitmap.recycle()
-                }
-                OdiaWallExportScope.SINGLE_MONTH_PDF -> {
-                    val monthData = OdiaWallSheetEngine.buildMonthlyWallSheet(year, monthOneBased, edition)
-                    val pdf = PdfDocument()
-                    val pageInfo = PdfDocument.PageInfo.Builder(SHEET_WIDTH, SHEET_HEIGHT, 1).create()
-                    val page = pdf.startPage(pageInfo)
-                    drawWallSheetPage(page.canvas, monthData, customHeaderTitle)
-                    pdf.finishPage(page)
-                    FileOutputStream(outFile).use { stream -> pdf.writeTo(stream) }
-                    pdf.close()
-                }
-                OdiaWallExportScope.FULL_YEAR_12_MONTH_PDF -> {
-                    val pdf = PdfDocument()
-                    for (m in 1..12) {
-                        val monthData = OdiaWallSheetEngine.buildMonthlyWallSheet(year, m, edition)
-                        val pageInfo = PdfDocument.PageInfo.Builder(SHEET_WIDTH, SHEET_HEIGHT, m).create()
+                    OdiaWallExportScope.SINGLE_MONTH_PDF -> {
+                        val monthData = OdiaWallSheetEngine.buildMonthlyWallSheet(year, monthOneBased, edition)
+                        val pdf = PdfDocument()
+                        val pageInfo = PdfDocument.PageInfo.Builder(SHEET_WIDTH, SHEET_HEIGHT, 1).create()
                         val page = pdf.startPage(pageInfo)
-                        drawWallSheetPage(page.canvas, monthData, customHeaderTitle)
+                        drawWallSheetPage(page.canvas, monthData, customHeaderTitle, logoBitmap)
                         pdf.finishPage(page)
+                        FileOutputStream(outFile).use { stream -> pdf.writeTo(stream) }
+                        pdf.close()
                     }
-                    FileOutputStream(outFile).use { stream -> pdf.writeTo(stream) }
-                    pdf.close()
+                    OdiaWallExportScope.FULL_YEAR_12_MONTH_PDF -> {
+                        val pdf = PdfDocument()
+                        for (m in 1..12) {
+                            val monthData = OdiaWallSheetEngine.buildMonthlyWallSheet(year, m, edition)
+                            val pageInfo = PdfDocument.PageInfo.Builder(SHEET_WIDTH, SHEET_HEIGHT, m).create()
+                            val page = pdf.startPage(pageInfo)
+                            drawWallSheetPage(page.canvas, monthData, customHeaderTitle, logoBitmap)
+                            pdf.finishPage(page)
+                        }
+                        FileOutputStream(outFile).use { stream -> pdf.writeTo(stream) }
+                        pdf.close()
+                    }
                 }
+            } finally {
+                logoBitmap?.recycle()
             }
 
             val uri = FileProvider.getUriForFile(

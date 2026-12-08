@@ -137,23 +137,36 @@ fun AuthScreen(
                         .align(Alignment.BottomStart)
                         .padding(20.dp)
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(50)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "22+ INDIAN LANGUAGES",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        BharatBrandLogoBadge(
+                            size = 58.dp,
+                            borderWidth = 2.dp,
+                            contentDescription = "Bharat Calendar logo"
                         )
+                        Column {
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "22+ INDIAN LANGUAGES",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Bharat Calendar",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Bharat Calendar",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = Color.White
-                    )
                 }
             }
 

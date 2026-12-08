@@ -38,7 +38,8 @@ object GreetingCardBitmapRenderer {
         dateSubtitle: String,
         overlayTheme: CardOverlayTheme,
         isRtl: Boolean,
-        enable4kUpscale: Boolean = true
+        enable4kUpscale: Boolean = true,
+        logoBitmap: Bitmap? = null
     ): Bitmap {
         val workingBitmap = ensure4kResolution(baseArtwork, enabled = enable4kUpscale)
         if (overlayTheme == CardOverlayTheme.ART_ONLY) {
@@ -286,7 +287,63 @@ object GreetingCardBitmapRenderer {
             CardOverlayTheme.ART_ONLY -> Unit
         }
 
+        drawBrandWatermarkBadge(canvas, width, height, minDim, logoBitmap)
+
         return mutable
+    }
+
+    private fun drawBrandWatermarkBadge(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        minDim: Float,
+        logoBitmap: Bitmap?
+    ) {
+        val margin = minDim * 0.04f
+        val pillHeight = max(34f, minDim * 0.044f)
+        val iconSize = pillHeight * 0.78f
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(230, 255, 224, 130)
+            textSize = max(14f, minDim * 0.020f)
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        }
+        val label = "Bharat Calendar"
+        val textWidth = textPaint.measureText(label)
+        val padX = pillHeight * 0.34f
+        val gap = if (logoBitmap != null) pillHeight * 0.22f else 0f
+        val pillWidth = padX * 2f + (if (logoBitmap != null) iconSize + gap else 0f) + textWidth
+
+        val right = width - margin
+        val top = margin
+        val left = right - pillWidth
+        val bottom = top + pillHeight
+        val pillRect = RectF(left, top, right, bottom)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(165, 1, 33, 84)
+        }
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(1.5f, minDim * 0.0022f)
+            color = Color.argb(180, 230, 184, 76)
+        }
+        canvas.drawRoundRect(pillRect, pillHeight / 2f, pillHeight / 2f, bgPaint)
+        canvas.drawRoundRect(pillRect, pillHeight / 2f, pillHeight / 2f, strokePaint)
+
+        var cursorX = left + padX
+        if (logoBitmap != null) {
+            val iconTop = top + (pillHeight - iconSize) / 2f
+            canvas.drawBitmap(
+                logoBitmap,
+                null,
+                RectF(cursorX, iconTop, cursorX + iconSize, iconTop + iconSize),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
+            cursorX += iconSize + gap
+        }
+        val fm = textPaint.fontMetrics
+        val baseline = top + pillHeight / 2f - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(label, cursorX, baseline, textPaint)
     }
 
     private fun drawGoldFrame(canvas: Canvas, width: Int, height: Int, minDim: Float) {
