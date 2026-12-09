@@ -92,6 +92,7 @@ import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalRegionalCalendarLabels
 import com.example.ui.theme.HarvestGreen
 import com.example.ui.theme.HeritageIndigo
 import com.example.ui.theme.LocalUltraHd4kConfig
@@ -168,14 +169,17 @@ fun FestivalsScreen(
     onResetHolidayVisibilityPreferences: () -> Unit = {},
     groundedLookupState: GroundedLookupUiState = GroundedLookupUiState.Idle,
     onRunGroundedLookup: (FestivalLookupScope, String) -> Unit = { _, _ -> },
-    onDismissGroundedLookup: () -> Unit = {}
+    onDismissGroundedLookup: () -> Unit = {},
+    onOpenLanguageSwitcher: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
+    val regionalLabels = LocalRegionalCalendarLabels.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     val uriHandler = LocalUriHandler.current
     var showStateSheet by remember { mutableStateOf(false) }
     var showVisibilitySheet by remember { mutableStateOf(false) }
     var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
+    var activeCulturalHoliday by remember { mutableStateOf<HolidayRecord?>(null) }
     var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
     var activeShareCardFestival by remember { mutableStateOf<GreetingCardFestival?>(null) }
 
@@ -246,6 +250,27 @@ fun FestivalsScreen(
                         text = strings.navFestivals,
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
+                    )
+
+                    LanguageMappedCalendarHubCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        displayedYear = displayedYear,
+                        selectedState = selectedState,
+                        onSelectState = onStateChange,
+                        onOpenLanguageSwitcher = onOpenLanguageSwitcher,
+                        onOpenFestivalDetail = { activeCulturalHoliday = it },
+                        onJumpToDate = onJumpToDate
+                    )
+
+                    RegionalCulturalHolidaysExplorerCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        displayedYear = displayedYear,
+                        selectedState = selectedState,
+                        onSelectState = onStateChange,
+                        onOpenFestivalDetail = { activeCulturalHoliday = it },
+                        onJumpToDate = onJumpToDate
                     )
 
                     RegionalPanjikaHubCard(
@@ -581,6 +606,18 @@ fun FestivalsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             AssistChip(
+                                onClick = { activeCulturalHoliday = holiday },
+                                label = { Text(regionalLabels.culturalGuideLabel) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.MenuBook,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                modifier = Modifier.testTag("festivals_cultural_guide_chip_${holiday.id}")
+                            )
+                            AssistChip(
                                 onClick = {
                                     activeShareCardFestival = GreetingCardFestival.fromHoliday(holiday)
                                     activeSharePayload = FestivalSharePayload.fromHolidayRecord(
@@ -775,6 +812,40 @@ fun FestivalsScreen(
             onToggleSamagriItem = onToggleSamagriItemChecked,
             onAskAiVidhi = { prompt -> onAskHolidayWisdom(prompt) },
             onDismiss = { activeRitualGuide = null }
+        )
+    }
+
+    activeCulturalHoliday?.let { culturalHoliday ->
+        FestivalCulturalDetailSheet(
+            holiday = culturalHoliday,
+            language = language,
+            useNativeNumerals = useNativeNumerals,
+            onSelectState = onStateChange,
+            onJumpToDate = onJumpToDate,
+            onShareFestival = {
+                activeShareCardFestival = GreetingCardFestival.fromHoliday(culturalHoliday)
+                activeSharePayload = FestivalSharePayload.fromHolidayRecord(
+                    holiday = culturalHoliday,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals,
+                    state = selectedState,
+                    almanacName = activeAlmanac.nativeName
+                )
+            },
+            onCreateGreetingCard = {
+                onGenerateHolidayCard(GreetingCardFestival.fromHoliday(culturalHoliday))
+            },
+            onOpenRitualGuide = {
+                activeRitualGuide = PanchangSuiteEngine.buildRitualGuideForFestival(
+                    festivalId = culturalHoliday.id,
+                    festivalTitle = culturalHoliday.localizedTitle(language.code),
+                    dateIso = culturalHoliday.dateIso(),
+                    language = language,
+                    state = selectedState,
+                    almanacName = activeAlmanac.nativeName
+                )
+            },
+            onDismiss = { activeCulturalHoliday = null }
         )
     }
 

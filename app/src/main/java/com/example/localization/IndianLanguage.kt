@@ -19,11 +19,13 @@ data class IndianLanguage(
     val weekdaysFull: List<String>,  // Sun..Sat
     val hinduMonths: List<String> = DEFAULT_HINDU_MONTHS
 ) {
-    fun formatNumber(value: Int, useNativeDigits: Boolean): String {
-        val raw = value.toString()
-        if (!useNativeDigits || digits == LATIN_DIGITS) return raw
-        val sb = StringBuilder(raw.length)
-        for (ch in raw) {
+    fun formatNumber(value: Int, useNativeDigits: Boolean): String =
+        formatDigitsInText(value.toString(), useNativeDigits)
+
+    fun formatDigitsInText(text: String, useNativeDigits: Boolean): String {
+        if (!useNativeDigits || digits == LATIN_DIGITS) return text
+        val sb = StringBuilder(text.length)
+        for (ch in text) {
             if (ch in '0'..'9') {
                 sb.append(digits[ch - '0'])
             } else {

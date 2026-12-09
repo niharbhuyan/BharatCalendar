@@ -60,7 +60,21 @@ data class PanchangInfo(
     val coordinatesLabel: String = "",
     val elongationDeg: Double = 0.0,
     val moonSiderealLonDeg: Double = 0.0,
-    val sunSiderealLonDeg: Double = 0.0
+    val sunSiderealLonDeg: Double = 0.0,
+    val varaName: String = "",
+    val varaLordName: String = "",
+    val ayanaName: String = "",
+    val rituName: String = "",
+    val pratahSandhya: String = "",
+    val vijayMuhurat: String = "",
+    val amritKaal: String = "",
+    val godhuliMuhurat: String = "",
+    val sayahnaSandhya: String = "",
+    val nishitaMuhurat: String = "",
+    val durMuhurat: String = "",
+    val varjyam: String = "",
+    val auspiciousTimings: List<PanchangTimingSlot> = emptyList(),
+    val inauspiciousTimings: List<PanchangTimingSlot> = emptyList()
 )
 
 /**
@@ -235,6 +249,95 @@ object PanchangEngine {
             lonDir
         )
 
+        // Traditional Vara (Weekday), Ayana, and Vedic Ritu (Season)
+        val sundayZeroDow = (dow - Calendar.SUNDAY).coerceIn(0, 6)
+        val varaName = language.weekdaysFull.getOrElse(sundayZeroDow) { "" }
+        val varaLordName = TraditionalPanchangLocalization.varaGrahaLord(langCode, sundayZeroDow)
+        val isUttarayana = angles.sunTropicalLon >= 270.0 || angles.sunTropicalLon < 90.0
+        val ayanaName = TraditionalPanchangLocalization.ayanaName(langCode, isUttarayana)
+        // Tropical solar seasons anchored to Vernal Equinox (0° = Vasanta/Spring, every 60° = 1 Vedic Ritu)
+        val rituIndex = floor(normalizeDeg(angles.sunTropicalLon + 30.0) / 60.0).toInt().coerceIn(0, 5)
+        val rituName = TraditionalPanchangLocalization.rituName(langCode, rituIndex)
+
+        // Additional traditional Auspicious (Shubh) & Inauspicious (Ashubh) timing windows
+        val muhurtaLen = daytimeDuration / 15.0
+        val pratahSandhyaStart = (sunriseMin - 72.0).roundToInt()
+        val pratahSandhyaEnd = sunriseMin.roundToInt()
+        val vijayStart = (sunriseMin + 10.0 * muhurtaLen).roundToInt()
+        val vijayEnd = (sunriseMin + 11.0 * muhurtaLen).roundToInt()
+        val godhuliStart = (sunsetMin - 12.0).roundToInt()
+        val godhuliEnd = (sunsetMin + 12.0).roundToInt()
+        val sayahnaStart = sunsetMin.roundToInt()
+        val sayahnaEnd = (sunsetMin + 72.0).roundToInt()
+        val solarMidnightMin = dayMidpointMin + 720.0
+        val nishitaStart = (solarMidnightMin - 24.0).roundToInt()
+        val nishitaEnd = (solarMidnightMin + 24.0).roundToInt()
+
+        // Traditional Nakshatra-based Varjyam (Tyajya) & Amrit Kaal (each spans 4 Ghatis = 96 minutes)
+        val nakshatraTotalMin = (nakshatraSpan / 13.176396) * 1440.0
+        val nakshatraStartMin = nakshatraEndMin - nakshatraTotalMin
+        val varjyamStartFraction = VARJYAM_GHATI_START[nakshatraIndex] / 60.0
+        val varjyamStartMin = (nakshatraStartMin + varjyamStartFraction * nakshatraTotalMin).roundToInt()
+        val varjyamEndMin = varjyamStartMin + 96
+        val amritStartFraction = AMRIT_KAAL_GHATI_START[nakshatraIndex] / 60.0
+        val amritStartMin = (nakshatraStartMin + amritStartFraction * nakshatraTotalMin).roundToInt()
+        val amritEndMin = amritStartMin + 96
+
+        // Traditional weekday daytime Dur Muhurat (1-based daytime Muhurta index)
+        val durMuhuratIdx = when (dow) {
+            Calendar.SUNDAY -> 13
+            Calendar.MONDAY -> 8
+            Calendar.TUESDAY -> 3
+            Calendar.WEDNESDAY -> 7
+            Calendar.THURSDAY -> 5
+            Calendar.FRIDAY -> 3
+            Calendar.SATURDAY -> 1
+            else -> 7
+        }
+        val durStart = (sunriseMin + durMuhuratIdx * muhurtaLen).roundToInt()
+        val durEnd = (sunriseMin + (durMuhuratIdx + 1) * muhurtaLen).roundToInt()
+
+        val brahmaRange = "${formatIstMinutes(brahmaStart)} – ${formatIstMinutes(brahmaEnd)}"
+        val pratahRange = "${formatIstMinutes(pratahSandhyaStart)} – ${formatIstMinutes(pratahSandhyaEnd)}"
+        val abhijitRange = "${formatIstMinutes(abhijitStart)} – ${formatIstMinutes(abhijitEnd)}"
+        val vijayRange = "${formatIstMinutes(vijayStart)} – ${formatIstMinutes(vijayEnd)}"
+        val amritRange = "${formatEndTimeWithDayCarry(amritStartMin)} – ${formatEndTimeWithDayCarry(amritEndMin)}"
+        val godhuliRange = "${formatIstMinutes(godhuliStart)} – ${formatIstMinutes(godhuliEnd)}"
+        val sayahnaRange = "${formatIstMinutes(sayahnaStart)} – ${formatIstMinutes(sayahnaEnd)}"
+        val nishitaRange = "${formatIstMinutes(nishitaStart)} – ${formatIstMinutes(nishitaEnd)}"
+
+        val rahuRange = "${formatIstMinutes(rahuStart)} – ${formatIstMinutes(rahuEnd)}"
+        val yamaRange = "${formatIstMinutes(yamaStart)} – ${formatIstMinutes(yamaEnd)}"
+        val gulikaRange = "${formatIstMinutes(gulikaStart)} – ${formatIstMinutes(gulikaEnd)}"
+        val durRange = "${formatIstMinutes(durStart)} – ${formatIstMinutes(durEnd)}"
+        val varjyamRange = "${formatEndTimeWithDayCarry(varjyamStartMin)} – ${formatEndTimeWithDayCarry(varjyamEndMin)}"
+
+        fun timingSlot(kind: PanchangTimingKind, range: String) = PanchangTimingSlot(
+            kind = kind,
+            title = TraditionalPanchangLocalization.timingTitle(langCode, kind),
+            timeRange = range,
+            guidanceNote = TraditionalPanchangLocalization.timingGuidance(langCode, kind),
+            isAuspicious = kind.isAuspicious
+        )
+
+        val auspiciousTimings = listOf(
+            timingSlot(PanchangTimingKind.BRAHMA_MUHURTA, brahmaRange),
+            timingSlot(PanchangTimingKind.PRATAH_SANDHYA, pratahRange),
+            timingSlot(PanchangTimingKind.ABHIJIT_MUHURAT, abhijitRange),
+            timingSlot(PanchangTimingKind.VIJAY_MUHURAT, vijayRange),
+            timingSlot(PanchangTimingKind.AMRIT_KAAL, amritRange),
+            timingSlot(PanchangTimingKind.GODHULI_MUHURAT, godhuliRange),
+            timingSlot(PanchangTimingKind.SAYAHNA_SANDHYA, sayahnaRange),
+            timingSlot(PanchangTimingKind.NISHITA_MUHURAT, nishitaRange)
+        )
+        val inauspiciousTimings = listOf(
+            timingSlot(PanchangTimingKind.RAHU_KAAL, rahuRange),
+            timingSlot(PanchangTimingKind.YAMAGANDA_KAAL, yamaRange),
+            timingSlot(PanchangTimingKind.GULIKA_KAAL, gulikaRange),
+            timingSlot(PanchangTimingKind.DUR_MUHURAT, durRange),
+            timingSlot(PanchangTimingKind.VARJYAM, varjyamRange)
+        )
+
         return PanchangInfo(
             dateIso = "%04d-%02d-%02d".format(year, monthOneBased, day),
             locationLabel = resolvedLabel,
@@ -252,8 +355,8 @@ object PanchangEngine {
             sunsetTime = formatIstMinutes(sunsetMin.roundToInt()),
             vikramSamvat = vikramSamvat,
             sakaSamvat = sakaSamvat,
-            abhijitMuhurat = "${formatIstMinutes(abhijitStart)} – ${formatIstMinutes(abhijitEnd)}",
-            rahuKaal = "${formatIstMinutes(rahuStart)} – ${formatIstMinutes(rahuEnd)}",
+            abhijitMuhurat = abhijitRange,
+            rahuKaal = rahuRange,
             regionalEraLabel = profile.nativeEraName,
             regionalEraYear = profile.eraYearForDate(year, monthOneBased, day),
             nakshatraIndex = nakshatraIndex,
@@ -277,16 +380,44 @@ object PanchangEngine {
             moonRashiName = moonRashiName,
             sunRashiName = sunRashiName,
             solarNoonTime = formatIstMinutes(dayMidpointMin.roundToInt()),
-            brahmaMuhurta = "${formatIstMinutes(brahmaStart)} – ${formatIstMinutes(brahmaEnd)}",
-            yamagandaKaal = "${formatIstMinutes(yamaStart)} – ${formatIstMinutes(yamaEnd)}",
-            gulikaKaal = "${formatIstMinutes(gulikaStart)} – ${formatIstMinutes(gulikaEnd)}",
+            brahmaMuhurta = brahmaRange,
+            yamagandaKaal = yamaRange,
+            gulikaKaal = gulikaRange,
             dayLengthLabel = "${dayLenHours}h ${dayLenRemMin}m",
             coordinatesLabel = coordsFormatted,
             elongationDeg = angles.elongationDeg,
             moonSiderealLonDeg = angles.moonSiderealLon,
-            sunSiderealLonDeg = angles.sunSiderealLon
+            sunSiderealLonDeg = angles.sunSiderealLon,
+            varaName = varaName,
+            varaLordName = varaLordName,
+            ayanaName = ayanaName,
+            rituName = rituName,
+            pratahSandhya = pratahRange,
+            vijayMuhurat = vijayRange,
+            amritKaal = amritRange,
+            godhuliMuhurat = godhuliRange,
+            sayahnaSandhya = sayahnaRange,
+            nishitaMuhurat = nishitaRange,
+            durMuhurat = durRange,
+            varjyam = varjyamRange,
+            auspiciousTimings = auspiciousTimings,
+            inauspiciousTimings = inauspiciousTimings
         )
     }
+
+    // Classical Muhurta Chintamani Varjyam (Tyajya) start Ghati (out of 60 Ghatis per Nakshatra)
+    private val VARJYAM_GHATI_START = intArrayOf(
+        50, 24, 30, 40, 14, 21, 30, 20, 32,
+        30, 20, 18, 21, 20, 14, 14, 10, 14,
+        56, 24, 20, 10, 10, 18, 16, 24, 30
+    )
+
+    // Classical Amrit Kaal start Ghati (out of 60 Ghatis per Nakshatra)
+    private val AMRIT_KAAL_GHATI_START = intArrayOf(
+        42, 48, 54, 52, 38, 35, 54, 44, 56,
+        54, 44, 42, 45, 44, 38, 38, 34, 38,
+        44, 48, 44, 34, 34, 42, 40, 48, 54
+    )
 
     private fun computeEphemerisAtJd(jd: Double): EphemerisAngles {
         val d = jd - J2000_JD

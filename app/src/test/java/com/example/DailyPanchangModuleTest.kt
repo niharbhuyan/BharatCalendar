@@ -127,4 +127,83 @@ class DailyPanchangModuleTest {
                 odishaPresets.any { it.cityName.contains("Bhubaneswar") }
         )
     }
+
+    @Test
+    fun traditionalPanchangSupportsAll23LanguagesWithCompleteTimingsAndNativeScripts() {
+        val allLanguages = IndianLanguageRegistry.allLanguages
+        assertEquals("Expected all 23 supported languages (English + 22 Scheduled)", 23, allLanguages.size)
+
+        val enPanchang = PanchangEngine.computeForDate(
+            year = 2026,
+            monthOneBased = 10,
+            day = 20,
+            language = IndianLanguageRegistry.byCode("en"),
+            state = IndianState.UTTAR_PRADESH,
+            latitude = 25.3176,
+            longitude = 82.9739,
+            locationLabel = "Varanasi (Kashi)"
+        )
+        assertEquals("Expected 8 auspicious timings", 8, enPanchang.auspiciousTimings.size)
+        assertEquals("Expected 5 inauspicious timings", 5, enPanchang.inauspiciousTimings.size)
+        assertTrue(enPanchang.auspiciousTimings.all { it.isAuspicious && it.title.isNotBlank() && it.timeRange.isNotBlank() && it.guidanceNote.isNotBlank() })
+        assertTrue(enPanchang.inauspiciousTimings.all { !it.isAuspicious && it.title.isNotBlank() && it.timeRange.isNotBlank() && it.guidanceNote.isNotBlank() })
+
+        allLanguages.forEach { lang ->
+            val p = PanchangEngine.computeForDate(
+                year = 2026,
+                monthOneBased = 10,
+                day = 20,
+                language = lang,
+                state = IndianState.ALL_INDIA,
+                latitude = 23.1765,
+                longitude = 75.7885,
+                locationLabel = "Ujjain"
+            )
+            val labels = com.example.data.holidays.TraditionalPanchangLocalization.labelsFor(lang.code)
+
+            assertTrue("${lang.code}: tithi blank", p.tithiName.isNotBlank())
+            assertTrue("${lang.code}: paksha blank", p.pakshaName.isNotBlank())
+            assertTrue("${lang.code}: nakshatra blank", p.nakshatraName.isNotBlank())
+            assertTrue("${lang.code}: yoga blank", p.yogaName.isNotBlank())
+            assertTrue("${lang.code}: karana blank", p.karanaName.isNotBlank())
+            assertTrue("${lang.code}: vara blank", p.varaName.isNotBlank())
+            assertTrue("${lang.code}: varaLord blank", p.varaLordName.isNotBlank())
+            assertTrue("${lang.code}: ayana blank", p.ayanaName.isNotBlank())
+            assertTrue("${lang.code}: ritu blank", p.rituName.isNotBlank())
+            assertEquals("${lang.code}: 8 auspicious timings", 8, p.auspiciousTimings.size)
+            assertEquals("${lang.code}: 5 inauspicious timings", 5, p.inauspiciousTimings.size)
+            assertTrue("${lang.code}: traditionalTitle blank", labels.traditionalTitle.isNotBlank())
+            assertTrue("${lang.code}: auspiciousSectionTitle blank", labels.auspiciousSectionTitle.isNotBlank())
+            assertTrue("${lang.code}: inauspiciousSectionTitle blank", labels.inauspiciousSectionTitle.isNotBlank())
+
+            if (lang.code != "en") {
+                assertNotEquals("${lang.code}: Tithi must not fall back to English", enPanchang.tithiName, p.tithiName)
+                assertNotEquals("${lang.code}: Nakshatra must not fall back to English", enPanchang.nakshatraName, p.nakshatraName)
+                assertNotEquals("${lang.code}: Yoga must not fall back to English", enPanchang.yogaName, p.yogaName)
+                assertNotEquals("${lang.code}: Karana must not fall back to English", enPanchang.karanaName, p.karanaName)
+                assertNotEquals("${lang.code}: Ayana must not fall back to English", enPanchang.ayanaName, p.ayanaName)
+                assertNotEquals("${lang.code}: Ritu must not fall back to English", enPanchang.rituName, p.rituName)
+                assertNotEquals(
+                    "${lang.code}: Brahma Muhurta title must be localized",
+                    enPanchang.auspiciousTimings.first().title,
+                    p.auspiciousTimings.first().title
+                )
+            }
+        }
+    }
+
+    @Test
+    fun formatDigitsInTextLocalizesTimeRangesForNativeScripts() {
+        val hindi = IndianLanguageRegistry.byCode("hi")
+        val odia = IndianLanguageRegistry.byCode("or")
+        val santali = IndianLanguageRegistry.byCode("sat")
+        val manipuri = IndianLanguageRegistry.byCode("mni")
+
+        assertEquals("०६:१२ AM – ०७:०० AM", hindi.formatDigitsInText("06:12 AM – 07:00 AM", useNativeDigits = true))
+        assertEquals("୦୬:୧୨ AM – ୦୭:୦୦ AM", odia.formatDigitsInText("06:12 AM – 07:00 AM", useNativeDigits = true))
+        assertEquals("᱐᱖:᱑᱒ AM", santali.formatDigitsInText("06:12 AM", useNativeDigits = true))
+        assertEquals("꯰꯶:꯱꯲ AM", manipuri.formatDigitsInText("06:12 AM", useNativeDigits = true))
+        assertEquals("06:12 AM", hindi.formatDigitsInText("06:12 AM", useNativeDigits = false))
+    }
 }
+

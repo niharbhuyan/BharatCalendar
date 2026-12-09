@@ -1144,6 +1144,10 @@ class CalendarViewModel(
         _hasSelectedLanguage.value = true
         I18nLocaleManager.syncAndroidAppLocale(appContext, normalized)
         persistSettings()
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+        val resolvedLang = IndianLanguageRegistry.byCode(normalized)
+        val profile = com.example.data.holidays.LanguageHolidayMapper.profileFor(normalized)
+        _actionMessage.value = "${resolvedLang.nativeName} (${resolvedLang.englishName}) · ${profile.traditionalCalendarSystem}"
         if (appAutoSyncStore.currentState().autoUpdateEnabled) {
             syncDailyPanjikaNow(force = false)
         }

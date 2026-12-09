@@ -102,7 +102,9 @@ import com.example.data.local.GuestCalendarStore
 import com.example.localization.I18nLocaleManager
 import com.example.localization.LocalCalendarStrings
 import com.example.localization.LocalI18nState
+import com.example.localization.LocalRegionalCalendarLabels
 import com.example.localization.LocalizationFramework
+import com.example.localization.RegionalCalendarLocalization
 import com.example.notifications.FestivalNotificationHelper
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.ui.theme.UltraHd4kConfig
@@ -500,6 +502,9 @@ private fun CalendarShell(
     val localizedStrings = remember(language.code) {
         LocalizationFramework.stringsFor(language.code)
     }
+    val regionalCalendarLabels = remember(language.code) {
+        RegionalCalendarLocalization.forLanguage(language.code)
+    }
     val i18nState = remember(language.code, useNativeNumerals, followSystemLanguage) {
         I18nLocaleManager.buildState(
             languageCode = language.code,
@@ -510,6 +515,7 @@ private fun CalendarShell(
 
     CompositionLocalProvider(
         LocalCalendarStrings provides localizedStrings,
+        LocalRegionalCalendarLabels provides regionalCalendarLabels,
         LocalI18nState provides i18nState,
         LocalLayoutDirection provides i18nState.layoutDirection
     ) {
@@ -1003,7 +1009,8 @@ private fun CalendarShell(
                                     customQuery = customQuery
                                 )
                             },
-                            onDismissGroundedLookup = aiViewModel::dismissGroundedLookup
+                            onDismissGroundedLookup = aiViewModel::dismissGroundedLookup,
+                            onOpenLanguageSwitcher = { showOtherLanguagesDialog = true }
                         )
 
                         AppTab.AI_PANDIT -> {
@@ -1178,7 +1185,26 @@ private fun CalendarShell(
                                     panchangContext = panchangSummary,
                                     topicOverride = com.example.data.ai.CulturalWisdomTopic.PANCHANG
                                 )
-                            }
+                            },
+                            selectedDate = selectedDate,
+                            onStepDateDays = { deltaDays ->
+                                val cal = java.util.Calendar.getInstance().apply {
+                                    set(java.util.Calendar.YEAR, selectedDate.year)
+                                    set(java.util.Calendar.MONTH, selectedDate.month - 1)
+                                    set(java.util.Calendar.DAY_OF_MONTH, selectedDate.day)
+                                    add(java.util.Calendar.DAY_OF_MONTH, deltaDays)
+                                }
+                                calendarViewModel.selectDate(
+                                    com.example.viewmodel.CalendarDate(
+                                        year = cal.get(java.util.Calendar.YEAR),
+                                        month = cal.get(java.util.Calendar.MONTH) + 1,
+                                        day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+                                    )
+                                )
+                            },
+                            onJumpToToday = calendarViewModel::jumpToToday,
+                            onSelectLanguage = calendarViewModel::selectLanguage,
+                            onOpenAllLanguages = { showOtherLanguagesDialog = true }
                         )
 
                         AppTab.SETTINGS -> SettingsScreen(

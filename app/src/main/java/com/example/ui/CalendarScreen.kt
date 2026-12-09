@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDone
@@ -90,6 +91,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.firebase.CalendarEvent
 import androidx.compose.material.icons.rounded.Checklist
+import com.example.data.holidays.AuspiciousDatesDatabase
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.HolidayVisibilityPreferences
@@ -131,6 +133,7 @@ import com.example.data.panchang.VedicRashi
 import com.example.data.panchang.VratObservanceEntry
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalRegionalCalendarLabels
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.ui.theme.NationalHolidayGold
 import com.example.ui.theme.PersonalEventCrimson
@@ -299,6 +302,7 @@ fun CalendarScreen(
     var showVisibilitySheet by remember { mutableStateOf(false) }
     var showCalendarStateDialog by remember { mutableStateOf(false) }
     var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
+    var activeCulturalHoliday by remember { mutableStateOf<HolidayRecord?>(null) }
     var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
     var activeShareCardFestival by remember { mutableStateOf<GreetingCardFestival?>(null) }
 
@@ -311,6 +315,14 @@ fun CalendarScreen(
         monthHolidays.filter {
             it.year == selectedDate.year && it.month == selectedDate.month && it.day == selectedDate.day
         }
+    }
+    val dayAuspiciousDates = remember(selectedDate, language.code) {
+        AuspiciousDatesDatabase.auspiciousDatesForDay(
+            year = selectedDate.year,
+            monthOneBased = selectedDate.month,
+            day = selectedDate.day,
+            languageCode = language.code
+        )
     }
 
     val holidaysByDay = remember(monthHolidays) { monthHolidays.groupBy { it.day } }
@@ -683,7 +695,25 @@ fun CalendarScreen(
                     dailyPanchangNotificationHour = dailyPanchangNotificationHour,
                     isSendingDailyPanchangNotification = isSendingDailyPanchangNotification,
                     onToggleDailyPanchangNotifications = onToggleDailyPanchangNotifications,
-                    onTriggerDailyPanchangNotificationNow = onTriggerDailyPanchangNotificationNow
+                    onTriggerDailyPanchangNotificationNow = onTriggerDailyPanchangNotificationNow,
+                    onStepDateDays = { deltaDays ->
+                        val cal = Calendar.getInstance().apply {
+                            set(Calendar.YEAR, selectedDate.year)
+                            set(Calendar.MONTH, selectedDate.month - 1)
+                            set(Calendar.DAY_OF_MONTH, selectedDate.day)
+                            add(Calendar.DAY_OF_MONTH, deltaDays)
+                        }
+                        onSelectDate(
+                            CalendarDate(
+                                year = cal.get(Calendar.YEAR),
+                                month = cal.get(Calendar.MONTH) + 1,
+                                day = cal.get(Calendar.DAY_OF_MONTH)
+                            )
+                        )
+                    },
+                    onJumpToToday = onJumpToToday,
+                    onSelectLanguage = onSelectLanguage,
+                    onOpenAllLanguages = onOpenOtherLanguages
                 )
             }
 
@@ -793,6 +823,17 @@ fun CalendarScreen(
                 )
             }
 
+            // Traditional Auspicious Dates for Selected Day (Ekadashi, Purnima, Amavasya, Sankranti, Muhurat)
+            if (dayAuspiciousDates.isNotEmpty()) {
+                item(key = "day_auspicious_dates_${selectedDate.toIso()}_${language.code}") {
+                    DayAuspiciousDatesCard(
+                        auspiciousDates = dayAuspiciousDates,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals
+                    )
+                }
+            }
+
             // Selected Day Holidays
             if (dayHolidays.isNotEmpty()) {
                 item {
@@ -811,7 +852,10 @@ fun CalendarScreen(
                             } else {
                                 MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
                             }
-                        )
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { activeCulturalHoliday = holiday }
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -869,6 +913,18 @@ fun CalendarScreen(
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                AssistChip(
+                                    onClick = { activeCulturalHoliday = holiday },
+                                    label = { Text(LocalRegionalCalendarLabels.current.culturalGuideLabel) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.MenuBook,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("calendar_holiday_cultural_guide_chip_${holiday.id}")
+                                )
                                 AssistChip(
                                     onClick = {
                                         activeShareCardFestival = GreetingCardFestival.fromHoliday(holiday)
@@ -1350,6 +1406,39 @@ fun CalendarScreen(
                 showCalendarStateDialog = false
             },
             onDismiss = { showCalendarStateDialog = false }
+        )
+    }
+
+    activeCulturalHoliday?.let { culturalHoliday ->
+        FestivalCulturalDetailSheet(
+            holiday = culturalHoliday,
+            language = language,
+            useNativeNumerals = useNativeNumerals,
+            onSelectState = onStateChange,
+            onShareFestival = {
+                activeShareCardFestival = GreetingCardFestival.fromHoliday(culturalHoliday)
+                activeSharePayload = FestivalSharePayload.fromHolidayRecord(
+                    holiday = culturalHoliday,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals,
+                    state = selectedState,
+                    almanacName = activeAlmanac.nativeName
+                )
+            },
+            onCreateGreetingCard = {
+                onCreateCardForHoliday(GreetingCardFestival.fromHoliday(culturalHoliday))
+            },
+            onOpenRitualGuide = {
+                activeRitualGuide = PanchangSuiteEngine.buildRitualGuideForFestival(
+                    festivalId = culturalHoliday.id,
+                    festivalTitle = culturalHoliday.localizedTitle(language.code),
+                    dateIso = culturalHoliday.dateIso(),
+                    language = language,
+                    state = selectedState,
+                    almanacName = activeAlmanac.nativeName
+                )
+            },
+            onDismiss = { activeCulturalHoliday = null }
         )
     }
 }

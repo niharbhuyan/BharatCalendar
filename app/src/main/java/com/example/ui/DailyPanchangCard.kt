@@ -74,6 +74,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
+import com.example.data.holidays.PanchangTimingKind
+import com.example.data.holidays.TraditionalPanchangLocalization
 import com.example.data.panchang.AppAutoSyncState
 import com.example.data.panchang.PanchangLocationCatalog
 import com.example.data.panchang.PanchangLocationPreset
@@ -113,9 +115,19 @@ fun DailyPanchangCard(
     isSendingDailyPanchangNotification: Boolean = false,
     onToggleDailyPanchangNotifications: (Boolean) -> Unit = {},
     onTriggerDailyPanchangNotificationNow: () -> Unit = {},
+    onStepDateDays: (Int) -> Unit = {},
+    onJumpToToday: () -> Unit = {},
+    onSelectLanguage: (String) -> Unit = {},
+    onOpenAllLanguages: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalCalendarStrings.current
+    val traditionalLabels = remember(language.code) {
+        TraditionalPanchangLocalization.labelsFor(language.code)
+    }
+    val formatText: (String) -> String = { raw ->
+        language.formatDigitsInText(raw, useNativeNumerals)
+    }
     val audioSpeaker = rememberPanchangAudioSpeaker()
 
     val isSelectedDateSameAsToday = selectedDate.toIso() == currentDatePanchang.dateIso
@@ -123,6 +135,7 @@ fun DailyPanchangCard(
         mutableStateOf(false)
     }
     var showLocationPickerDialog by remember { mutableStateOf(false) }
+    var showTraditionalPanchangSheet by remember { mutableStateOf(false) }
 
     val activePanchang = if (focusCurrentDateOnly && !isSelectedDateSameAsToday) {
         currentDatePanchang
@@ -528,7 +541,7 @@ fun DailyPanchangCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-            // Solar Timings & Location-Accurate Muhurat Windows
+            // Solar Timings & Location-Accurate Localized Muhurat Windows
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -536,16 +549,16 @@ fun DailyPanchangCard(
                 SolarTimingTile(
                     icon = Icons.Rounded.WbTwilight,
                     label = "${strings.sunriseLabel} / ${strings.sunsetLabel}",
-                    value = "${activePanchang.sunriseTime} · ${activePanchang.sunsetTime}",
+                    value = formatText("${activePanchang.sunriseTime} · ${activePanchang.sunsetTime}"),
                     modifier = Modifier.weight(1f)
                 )
                 SolarTimingTile(
                     icon = Icons.Rounded.WbSunny,
-                    label = "Madhyahna · Day Length",
+                    label = "${traditionalLabels.solarNoonLabel} · ${traditionalLabels.dayLengthLabel}",
                     value = if (activePanchang.solarNoonTime.isNotBlank() && activePanchang.dayLengthLabel.isNotBlank()) {
-                        "${activePanchang.solarNoonTime} · ${activePanchang.dayLengthLabel}"
+                        formatText("${activePanchang.solarNoonTime} · ${activePanchang.dayLengthLabel}")
                     } else {
-                        activePanchang.abhijitMuhurat
+                        formatText(activePanchang.abhijitMuhurat)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -557,14 +570,14 @@ fun DailyPanchangCard(
             ) {
                 SolarTimingTile(
                     icon = Icons.Rounded.WbSunny,
-                    label = strings.muhuratLabel,
-                    value = activePanchang.abhijitMuhurat,
+                    label = TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.ABHIJIT_MUHURAT),
+                    value = formatText(activePanchang.abhijitMuhurat),
                     modifier = Modifier.weight(1f)
                 )
                 SolarTimingTile(
                     icon = Icons.Rounded.NightsStay,
-                    label = strings.rahuKaalLabel,
-                    value = activePanchang.rahuKaal,
+                    label = TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.RAHU_KAAL),
+                    value = formatText(activePanchang.rahuKaal),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -577,20 +590,68 @@ fun DailyPanchangCard(
                     if (activePanchang.brahmaMuhurta.isNotBlank()) {
                         SolarTimingTile(
                             icon = Icons.Rounded.AutoAwesome,
-                            label = "Brahma Muhurta",
-                            value = activePanchang.brahmaMuhurta,
+                            label = TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.BRAHMA_MUHURTA),
+                            value = formatText(activePanchang.brahmaMuhurta),
                             modifier = Modifier.weight(1f)
                         )
                     }
                     if (activePanchang.yamagandaKaal.isNotBlank()) {
                         SolarTimingTile(
                             icon = Icons.Rounded.Schedule,
-                            label = "Yamaganda Kaal",
-                            value = activePanchang.yamagandaKaal,
+                            label = TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.YAMAGANDA_KAAL),
+                            value = formatText(activePanchang.yamagandaKaal),
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
+            }
+
+            if (activePanchang.amritKaal.isNotBlank() || activePanchang.vijayMuhurat.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (activePanchang.amritKaal.isNotBlank()) {
+                        SolarTimingTile(
+                            icon = Icons.Rounded.Stars,
+                            label = TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.AMRIT_KAAL),
+                            value = formatText(activePanchang.amritKaal),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (activePanchang.vijayMuhurat.isNotBlank()) {
+                        SolarTimingTile(
+                            icon = Icons.Rounded.AutoGraph,
+                            label = TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.VIJAY_MUHURAT),
+                            value = formatText(activePanchang.vijayMuhurat),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Launch Full Traditional Indian Panchang Patra View (5 Limbs + All Auspicious/Inauspicious Timings + 23 Languages)
+            FilledTonalButton(
+                onClick = { showTraditionalPanchangSheet = true },
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("open_traditional_panchang_sheet_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = traditionalLabels.openFullViewLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             // AI-Fetched Today's Panchang (Tithi, Nakshatra, Yoga, Karana) for Current Date
@@ -700,6 +761,31 @@ fun DailyPanchangCard(
         }
     }
 
+    if (showTraditionalPanchangSheet) {
+        TraditionalPanchangBottomSheet(
+            selectedDate = activeDateParts,
+            panchang = activePanchang,
+            language = language,
+            useNativeNumerals = useNativeNumerals,
+            regionalProfile = regionalProfile,
+            activeAlmanac = activeAlmanac,
+            useLiveMomentMode = useLiveMomentMode,
+            onToggleLiveMomentMode = onToggleLiveMomentMode,
+            onStepDateDays = { delta ->
+                focusCurrentDateOnly = false
+                onStepDateDays(delta)
+            },
+            onJumpToToday = {
+                focusCurrentDateOnly = false
+                onJumpToToday()
+            },
+            onSelectLanguage = onSelectLanguage,
+            onOpenAllLanguages = onOpenAllLanguages,
+            onOpenLocationPicker = { showLocationPickerDialog = true },
+            onDismiss = { showTraditionalPanchangSheet = false }
+        )
+    }
+
     if (showLocationPickerDialog) {
         PanchangLocationPickerDialog(
             currentLocationLabel = activePanchang.locationLabel,
@@ -733,6 +819,12 @@ fun DailyPanchangLimbGrid(
     karanaLabel: String,
     modifier: Modifier = Modifier
 ) {
+    val traditionalLabels = remember(language.code) {
+        TraditionalPanchangLocalization.labelsFor(language.code)
+    }
+    val formatText: (String) -> String = { raw ->
+        language.formatDigitsInText(raw, useNativeNumerals)
+    }
     val tithiNumberStr = language.formatNumber(panchang.tithiNumber, useNativeNumerals)
     val nakshatraPadaStr = language.formatNumber(panchang.nakshatraPada.coerceIn(1, 4), useNativeNumerals)
     val yogaNumStr = language.formatNumber((panchang.yogaIndex + 1).coerceIn(1, 27), useNativeNumerals)
@@ -752,8 +844,9 @@ fun DailyPanchangLimbGrid(
                 value = panchang.tithiName,
                 supporting = "${panchang.pakshaName} ($tithiNumberStr)",
                 transitionText = buildLimbTransitionLabel(
-                    endTimeIst = panchang.tithiEndTimeIst,
-                    nextName = panchang.nextTithiName
+                    endTimeIst = formatText(panchang.tithiEndTimeIst),
+                    nextName = panchang.nextTithiName,
+                    uptoLabel = traditionalLabels.uptoLabel
                 ),
                 progressPercent = panchang.tithiProgressPercent,
                 modifier = Modifier
@@ -765,7 +858,7 @@ fun DailyPanchangLimbGrid(
                 label = nakshatraLabel,
                 value = panchang.nakshatraName,
                 supporting = buildString {
-                    append("Pada $nakshatraPadaStr")
+                    append("${traditionalLabels.padaLabel} $nakshatraPadaStr")
                     if (panchang.moonRashiName.isNotBlank()) {
                         append(" · ${panchang.moonRashiName}")
                     } else {
@@ -773,8 +866,9 @@ fun DailyPanchangLimbGrid(
                     }
                 },
                 transitionText = buildLimbTransitionLabel(
-                    endTimeIst = panchang.nakshatraEndTimeIst,
-                    nextName = panchang.nextNakshatraName
+                    endTimeIst = formatText(panchang.nakshatraEndTimeIst),
+                    nextName = panchang.nextNakshatraName,
+                    uptoLabel = traditionalLabels.uptoLabel
                 ),
                 progressPercent = panchang.nakshatraProgressPercent,
                 modifier = Modifier
@@ -792,14 +886,15 @@ fun DailyPanchangLimbGrid(
                 label = yogaLabel,
                 value = panchang.yogaName,
                 supporting = buildString {
-                    append("Yoga #$yogaNumStr")
+                    append("$yogaLabel #$yogaNumStr")
                     if (panchang.sunRashiName.isNotBlank()) {
-                        append(" · Surya: ${panchang.sunRashiName}")
+                        append(" · ${traditionalLabels.sunSignLabel}: ${panchang.sunRashiName}")
                     }
                 },
                 transitionText = buildLimbTransitionLabel(
-                    endTimeIst = panchang.yogaEndTimeIst,
-                    nextName = panchang.nextYogaName
+                    endTimeIst = formatText(panchang.yogaEndTimeIst),
+                    nextName = panchang.nextYogaName,
+                    uptoLabel = traditionalLabels.uptoLabel
                 ),
                 progressPercent = panchang.yogaProgressPercent,
                 modifier = Modifier
@@ -810,10 +905,11 @@ fun DailyPanchangLimbGrid(
                 icon = Icons.Rounded.Schedule,
                 label = karanaLabel,
                 value = panchang.karanaName,
-                supporting = "Half-Tithi #$karanaNumStr · ${panchang.hinduMasaName}",
+                supporting = "$karanaLabel #$karanaNumStr · ${panchang.hinduMasaName}",
                 transitionText = buildLimbTransitionLabel(
-                    endTimeIst = panchang.karanaEndTimeIst,
-                    nextName = panchang.nextKaranaName
+                    endTimeIst = formatText(panchang.karanaEndTimeIst),
+                    nextName = panchang.nextKaranaName,
+                    uptoLabel = traditionalLabels.uptoLabel
                 ),
                 progressPercent = panchang.karanaProgressPercent,
                 modifier = Modifier
@@ -824,11 +920,15 @@ fun DailyPanchangLimbGrid(
     }
 }
 
-private fun buildLimbTransitionLabel(endTimeIst: String, nextName: String): String? {
+private fun buildLimbTransitionLabel(
+    endTimeIst: String,
+    nextName: String,
+    uptoLabel: String = "upto"
+): String? {
     if (endTimeIst.isBlank() && nextName.isBlank()) return null
     return buildString {
         if (endTimeIst.isNotBlank()) {
-            append("upto $endTimeIst")
+            append("$uptoLabel $endTimeIst")
         }
         if (nextName.isNotBlank()) {
             if (isNotEmpty()) append(" → ")

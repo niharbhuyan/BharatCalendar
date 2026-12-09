@@ -332,6 +332,22 @@ internal object RegionalHolidayCatalog {
             datesByYear = mapOf(2025 to (4 to 15), 2026 to (4 to 15), 2027 to (4 to 15))
         ),
         ExtendedFestivalTemplate(
+            key = "bohag_bihu_assam",
+            defaultName = "Bohag Bihu (Rongali Bihu)",
+            localizedNames = mapOf(
+                "as" to "ব'হাগ বিহু (ৰঙালী বিহু)",
+                "bn" to "বোহাগ বিহু (রঙালী বিহু)",
+                "hi" to "बोहाग बिहू (रोंगाली बिहू)"
+            ),
+            states = setOf(IndianState.ASSAM, IndianState.ARUNACHAL_PRADESH),
+            significance = CulturalSignificance.HARVEST_SEASONAL,
+            tradition = "Assamese Spring & New Year Festival",
+            description = "Assam's joyous spring New Year festival celebrating the planting season with Bihu folk dances, dhol drums, Pitha sweets, and gifting handwoven Gamosa.",
+            gazetted = true,
+            religion = HolidayReligion.CIVIC_CULTURAL,
+            datesByYear = mapOf(2025 to (4 to 15), 2026 to (4 to 15), 2027 to (4 to 15))
+        ),
+        ExtendedFestivalTemplate(
             key = "easter_sunday",
             defaultName = "Easter Sunday",
             localizedNames = mapOf(

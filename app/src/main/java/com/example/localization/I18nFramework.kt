@@ -314,12 +314,16 @@ object I18nFormatter {
     ): String {
         val n = language.formatNumber(count, useNativeNumerals)
         return when (language.code.lowercase(Locale.ROOT)) {
-            "hi" -> "$n त्योहार"
+            "hi", "mai", "doi" -> "$n त्योहार"
+            "ne" -> "$n चाडपर्व"
+            "sa" -> "$n पर्वाणि"
+            "kok" -> "$n परब"
             "bn" -> "${n}টি উৎসব"
             "te" -> if (count == 1) "$n పండుగ" else "$n పండుగలు"
             "mr" -> "$n सण"
             "ta" -> if (count == 1) "$n விழா" else "$n விழாக்கள்"
-            "ur" -> "$n تہوار"
+            "ur", "ks" -> "$n تہوار"
+            "sd" -> "$n ڏڻ"
             "gu" -> if (count == 1) "$n તહેવાર" else "$n તહેવારો"
             "kn" -> if (count == 1) "$n ಹಬ್ಬ" else "$n ಹಬ್ಬಗಳು"
             "or" -> "${n}ଟି ପର୍ବ"
@@ -342,12 +346,16 @@ object I18nFormatter {
         val n = language.formatNumber(kotlin.math.abs(daysUntil), useNativeNumerals)
         if (daysUntil == 1) {
             return when (code) {
-                "hi" -> "कल"
+                "hi", "mai", "doi" -> "कल"
+                "ne" -> "भोलि"
+                "sa" -> "श्वः"
+                "kok" -> "फाल्यां"
                 "bn" -> "আগামীকাল"
                 "te" -> "రేపు"
                 "mr" -> "उद्या"
                 "ta" -> "நாளை"
-                "ur" -> "کل"
+                "ur", "ks" -> "کل"
+                "sd" -> "سڀاڻي"
                 "gu" -> "આવતીકાલે"
                 "kn" -> "ನಾಳೆ"
                 "or" -> "ଆସନ୍ତାକାଲି"
@@ -359,12 +367,16 @@ object I18nFormatter {
         }
         if (daysUntil > 1) {
             return when (code) {
-                "hi" -> "$n दिन में"
+                "hi", "mai", "doi" -> "$n दिन में"
+                "ne" -> "$n दिनमा"
+                "sa" -> "$n दिनेषु"
+                "kok" -> "$n दिसांनी"
                 "bn" -> "$n দিন পর"
                 "te" -> "$n రోజుల్లో"
                 "mr" -> "$n दिवसांत"
                 "ta" -> "$n நாட்களில்"
-                "ur" -> "$n دنوں میں"
+                "ur", "ks" -> "$n دنوں میں"
+                "sd" -> "$n ڏينهن ۾"
                 "gu" -> "$n દિવસમાં"
                 "kn" -> "$n ದಿನಗಳಲ್ಲಿ"
                 "or" -> "$n ଦିନ ପରେ"
@@ -375,12 +387,16 @@ object I18nFormatter {
             }
         }
         return when (code) {
-            "hi" -> "$n दिन पहले"
+            "hi", "mai", "doi" -> "$n दिन पहले"
+            "ne" -> "$n दिन अघि"
+            "sa" -> "$n दिनपूर्वम्"
+            "kok" -> "$n दिसां आदीं"
             "bn" -> "$n দিন আগে"
             "te" -> "$n రోజుల క్రితం"
             "mr" -> "$n दिवसांपूर्वी"
             "ta" -> "$n நாட்களுக்கு முன்"
-            "ur" -> "$n دن پہلے"
+            "ur", "ks" -> "$n دن پہلے"
+            "sd" -> "$n ڏينهن اڳ"
             "gu" -> "$n દિવસ પહેલાં"
             "kn" -> "$n ದಿನಗಳ ಹಿಂದೆ"
             "or" -> "$n ଦିନ ପୂର୍ବେ"

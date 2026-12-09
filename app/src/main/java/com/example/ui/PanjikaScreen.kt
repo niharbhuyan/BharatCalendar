@@ -23,13 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,9 +45,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.rounded.EditLocationAlt
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.MyLocation
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.data.panchang.AppAutoSyncState
@@ -67,8 +61,8 @@ import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
 import com.example.data.panchang.VedicRashi
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
-import com.example.localization.LocalCalendarStrings
 import com.example.ui.theme.LocalUltraHd4kConfig
+import com.example.viewmodel.CalendarDate
 import com.example.viewmodel.MuhuratCalculatorConfig
 
 private enum class PanjikaScreenTraditionFilter(val label: String) {
@@ -116,9 +110,13 @@ fun PanjikaScreen(
     onToggleMuhuratPersonalMatch: (Boolean) -> Unit = {},
     onUpdateKundaliProfile: (Int, Int) -> Unit = { _, _ -> },
     onSaveMuhuratReminder: (MuhuratCalculationResult) -> Unit = {},
-    onAskAboutMuhurat: (String) -> Unit = {}
+    onAskAboutMuhurat: (String) -> Unit = {},
+    selectedDate: CalendarDate = CalendarDate.today(),
+    onStepDateDays: (Int) -> Unit = {},
+    onJumpToToday: () -> Unit = {},
+    onSelectLanguage: (String) -> Unit = {},
+    onOpenAllLanguages: () -> Unit = {}
 ) {
-    val strings = LocalCalendarStrings.current
     val ultraHd = LocalUltraHd4kConfig.current
     val maxContentWidth = ultraHd.maxContentWidth
 
@@ -181,158 +179,24 @@ fun PanjikaScreen(
                 )
             }
 
-            item(key = "today_panchang_overview") {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("panjika_today_panchang_card")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WbSunny,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Column {
-                                    Text(
-                                        text = "${strings.panchangTitle} · ${currentDatePanchang.dateIso} (Today)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "${currentDatePanchang.hinduMasaName} · ${currentDatePanchang.pakshaName} · ${currentDatePanchang.locationLabel}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            FilledTonalButton(
-                                onClick = { onJumpToDateIso(currentDatePanchang.dateIso) },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.testTag("panjika_open_calendar_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CalendarMonth,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(strings.navCalendar, maxLines = 1)
-                            }
-                        }
-
-                        // Location & Anchor Mode row inside PanjikaScreen
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showPanjikaLocationDialog = true }
-                                .testTag("panjika_location_strip")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = if (currentDatePanchang.isGpsLocation) {
-                                            Icons.Rounded.MyLocation
-                                        } else {
-                                            Icons.Rounded.LocationOn
-                                        },
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = "${currentDatePanchang.locationLabel} (${currentDatePanchang.coordinatesLabel})",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "Sunrise ${currentDatePanchang.sunriseTime} · Sunset ${currentDatePanchang.sunsetTime} · ${
-                                                if (useLiveMomentMode) "Live IST Anchor" else "Udaya Sunrise Anchor"
-                                            }",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                FilledTonalButton(
-                                    onClick = { showPanjikaLocationDialog = true },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.testTag("panjika_change_city_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.EditLocationAlt,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Change City", style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-
-                        DailyPanchangLimbGrid(
-                            panchang = currentDatePanchang,
-                            language = language,
-                            useNativeNumerals = useNativeNumerals,
-                            tithiLabel = strings.tithiLabel,
-                            nakshatraLabel = strings.nakshatraLabel,
-                            yogaLabel = strings.yogaLabel,
-                            karanaLabel = strings.karanaLabel
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PanjikaMetricTile(
-                                label = "Abhijit Muhurat",
-                                value = currentDatePanchang.abhijitMuhurat,
-                                modifier = Modifier.weight(1f)
-                            )
-                            PanjikaMetricTile(
-                                label = strings.rahuKaalLabel,
-                                value = currentDatePanchang.rahuKaal,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
+            item(key = "traditional_indian_panchang_view") {
+                TraditionalPanchangView(
+                    selectedDate = selectedDate,
+                    panchang = panchang,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals,
+                    regionalProfile = regionalProfile,
+                    activeAlmanac = activeAlmanac,
+                    useLiveMomentMode = useLiveMomentMode,
+                    onToggleLiveMomentMode = onToggleLiveMomentMode,
+                    onStepDateDays = onStepDateDays,
+                    onJumpToToday = onJumpToToday,
+                    onSelectLanguage = onSelectLanguage,
+                    onOpenAllLanguages = onOpenAllLanguages,
+                    onOpenLocationPicker = { showPanjikaLocationDialog = true },
+                    onOpenCalendarDay = { onJumpToDateIso(panchang.dateIso) },
+                    modifier = Modifier.testTag("panjika_today_panchang_card")
+                )
             }
 
             item(key = "shubh_muhurta_calculator") {
@@ -714,41 +578,6 @@ fun PanjikaScreen(
                     showPanjikaLocationDialog = false
                     onSetCustomLocation(lat, lon, label, state)
                 }
-            )
-        }
-    }
-}
-
-@Composable
-private fun PanjikaMetricTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
             )
         }
     }
