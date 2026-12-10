@@ -13,11 +13,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,7 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.firebase.CalendarEvent
 import com.example.data.firebase.EventCategory
+import com.example.localization.I18nLocaleManager
+import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalI18nState
+import com.example.voice.ParsedVoiceEventCommand
+import com.example.voice.VoiceEventCommandParser
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -45,6 +54,8 @@ fun EventEditorDialog(
     defaultDateIso: String,
     existingEvent: CalendarEvent?,
     isSignedIn: Boolean = false,
+    initialVoiceCommand: ParsedVoiceEventCommand? = null,
+    activeLanguage: IndianLanguage = LocalI18nState.current.language,
     onDismiss: () -> Unit,
     onSave: (
         title: String,
@@ -58,23 +69,72 @@ fun EventEditorDialog(
     onDelete: ((String) -> Unit)? = null
 ) {
     val strings = LocalCalendarStrings.current
-    var title by remember(existingEvent) { mutableStateOf(existingEvent?.title.orEmpty()) }
-    var notes by remember(existingEvent) { mutableStateOf(existingEvent?.notes.orEmpty()) }
-    var timeLabel by remember(existingEvent) { mutableStateOf(existingEvent?.timeLabel.orEmpty()) }
-    var selectedCategory by remember(existingEvent) {
-        mutableStateOf(existingEvent?.parsedCategory() ?: EventCategory.PERSONAL)
+    var title by remember(existingEvent, initialVoiceCommand) {
+        mutableStateOf(existingEvent?.title ?: initialVoiceCommand?.title.orEmpty())
     }
-    var reminderEnabled by remember(existingEvent) {
-        mutableStateOf(existingEvent?.reminderEnabled ?: true)
+    var notes by remember(existingEvent, initialVoiceCommand) {
+        mutableStateOf(existingEvent?.notes ?: initialVoiceCommand?.notes.orEmpty())
     }
-    var reminderLeadDays by remember(existingEvent) {
-        mutableIntStateOf(existingEvent?.reminderLeadDays?.coerceIn(0, 14) ?: 1)
+    var timeLabel by remember(existingEvent, initialVoiceCommand) {
+        mutableStateOf(existingEvent?.timeLabel ?: initialVoiceCommand?.timeLabel.orEmpty())
     }
-    val dateIso = existingEvent?.dateIso?.takeIf { it.isNotBlank() } ?: defaultDateIso
+    var dateIso by remember(existingEvent, defaultDateIso, initialVoiceCommand) {
+        mutableStateOf(
+            existingEvent?.dateIso?.takeIf { it.isNotBlank() }
+                ?: initialVoiceCommand?.dateIso?.takeIf { it.isNotBlank() }
+                ?: defaultDateIso
+        )
+    }
+    var selectedCategory by remember(existingEvent, initialVoiceCommand) {
+        mutableStateOf(existingEvent?.parsedCategory() ?: initialVoiceCommand?.category ?: EventCategory.PERSONAL)
+    }
+    var reminderEnabled by remember(existingEvent, initialVoiceCommand) {
+        mutableStateOf(existingEvent?.reminderEnabled ?: initialVoiceCommand?.reminderEnabled ?: true)
+    }
+    var reminderLeadDays by remember(existingEvent, initialVoiceCommand) {
+        mutableIntStateOf(
+            (existingEvent?.reminderLeadDays ?: initialVoiceCommand?.reminderLeadDays ?: 1).coerceIn(0, 14)
+        )
+    }
     var validationError by remember { mutableStateOf<String?>(null) }
+    var voiceCaption by remember { mutableStateOf<String?>(null) }
+
+    val speechTag = remember(activeLanguage.code) {
+        I18nLocaleManager.buildState(
+            languageCode = activeLanguage.code,
+            useNativeNumerals = false,
+            isFollowingSystemLocale = false
+        ).bcp47Tag
+    }
+
+    val voiceController = rememberVoiceCommandController { spoken, isFinal ->
+        voiceCaption = spoken
+        if (isFinal) {
+            val parsed = VoiceEventCommandParser.parse(
+                rawTranscript = spoken,
+                defaultDateIso = dateIso.ifBlank { defaultDateIso },
+                languageCode = activeLanguage.code
+            )
+            title = parsed.title
+            dateIso = parsed.dateIso
+            parsed.timeLabel?.let { timeLabel = it }
+            selectedCategory = parsed.category
+            if (!parsed.notes.isNullOrBlank()) {
+                notes = parsed.notes
+            }
+            reminderEnabled = parsed.reminderEnabled
+            reminderLeadDays = parsed.reminderLeadDays
+            validationError = null
+        } else {
+            title = spoken.take(120)
+        }
+    }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            voiceController.stopListening()
+            onDismiss()
+        },
         shape = RoundedCornerShape(24.dp),
         title = {
             Text(
@@ -118,29 +178,100 @@ fun EventEditorDialog(
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = {
-                        title = it.take(120)
-                        validationError = null
-                    },
-                    label = { Text("Event Title *") },
-                    singleLine = true,
-                    isError = validationError != null,
-                    supportingText = validationError?.let { msg -> { Text(msg) } },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("event_title_input")
-                )
-                OutlinedTextField(
-                    value = timeLabel,
-                    onValueChange = { timeLabel = it.take(32) },
-                    label = { Text("Time (optional, e.g. 07:30 AM)") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("event_time_input")
-                )
+
+                if (voiceController.statusMessage != null || voiceCaption != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = voiceController.statusMessage ?: "Voice: \"${voiceCaption.orEmpty()}\"",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = {
+                            title = it.take(120)
+                            validationError = null
+                        },
+                        label = { Text("Event Title *") },
+                        singleLine = true,
+                        isError = validationError != null,
+                        supportingText = validationError?.let { msg -> { Text(msg) } },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("event_title_input")
+                    )
+                    FilledTonalIconButton(
+                        onClick = {
+                            if (voiceController.isListening) {
+                                voiceController.stopListening()
+                            } else {
+                                voiceController.startListening(speechTag)
+                            }
+                        },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (voiceController.isListening) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (voiceController.isListening) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        ),
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .size(48.dp)
+                            .testTag("event_editor_voice_mic_button")
+                    ) {
+                        Icon(
+                            imageVector = if (voiceController.isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                            contentDescription = if (voiceController.isListening) "Stop voice input" else "Dictate event by voice"
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = dateIso,
+                        onValueChange = {
+                            dateIso = it.take(10)
+                            validationError = null
+                        },
+                        label = { Text("Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("event_date_input")
+                    )
+                    OutlinedTextField(
+                        value = timeLabel,
+                        onValueChange = { timeLabel = it.take(32) },
+                        label = { Text("Time (optional)") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(0.95f)
+                            .testTag("event_time_input")
+                    )
+                }
+
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it.take(1000) },
@@ -245,13 +376,17 @@ fun EventEditorDialog(
             Button(
                 onClick = {
                     val trimmed = title.trim()
+                    val cleanDate = dateIso.trim()
                     if (trimmed.isEmpty()) {
                         validationError = "Please enter an event title."
+                    } else if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(cleanDate)) {
+                        validationError = "Use YYYY-MM-DD format for date."
                     } else {
+                        voiceController.stopListening()
                         onSave(
                             trimmed,
                             notes.trim().takeIf { it.isNotEmpty() },
-                            dateIso,
+                            cleanDate,
                             timeLabel.trim().takeIf { it.isNotEmpty() },
                             selectedCategory,
                             reminderEnabled,
@@ -268,14 +403,20 @@ fun EventEditorDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (existingEvent != null && onDelete != null) {
                     TextButton(
-                        onClick = { onDelete(existingEvent.id) },
+                        onClick = {
+                            voiceController.stopListening()
+                            onDelete(existingEvent.id)
+                        },
                         modifier = Modifier.testTag("delete_event_button")
                     ) {
                         Text(strings.delete, color = MaterialTheme.colorScheme.error)
                     }
                 }
                 TextButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        voiceController.stopListening()
+                        onDismiss()
+                    },
                     modifier = Modifier.testTag("cancel_event_button")
                 ) {
                     Text(strings.cancel)

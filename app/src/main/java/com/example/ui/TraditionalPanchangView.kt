@@ -125,6 +125,9 @@ fun TraditionalPanchangView(
     val labels = remember(language.code) {
         TraditionalPanchangLocalization.labelsFor(language.code)
     }
+    val vedicDetail = remember(panchang, language.code) {
+        com.example.data.holidays.VedicPanchangDetailCatalog.resolveFor(panchang, language)
+    }
     val audioSpeaker = rememberPanchangAudioSpeaker()
 
     val formatText: (String) -> String = remember(language.code, useNativeNumerals) {
@@ -476,6 +479,30 @@ fun TraditionalPanchangView(
                     yogaLabel = strings.yogaLabel,
                     karanaLabel = strings.karanaLabel,
                     formatText = formatText
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                // 6b. Daily Vedic Panchang Detail View (Tithi Deity/Group, Nakshatra Ruler/Gana, Yoga Nature, Karana Type & Bhadra, Rahu Kalam Spotlight & Daylight Spectrum)
+                RahuKalamAndDaylightSpectrumCard(
+                    panchang = panchang,
+                    detail = vedicDetail,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals
+                )
+
+                VedicFourLimbsDetailSection(
+                    panchang = panchang,
+                    detail = vedicDetail,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals
+                )
+
+                InteractiveVedicTimingsLedger(
+                    panchang = panchang,
+                    detail = vedicDetail,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals
                 )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))

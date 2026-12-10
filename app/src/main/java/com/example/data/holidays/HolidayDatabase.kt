@@ -1027,8 +1027,10 @@ object HolidayDatabase {
         fromCalendar: java.util.Calendar,
         withinDays: Int,
         state: IndianState,
-        regionalOnly: Boolean = false
+        regionalOnly: Boolean = false,
+        enabledReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet()
     ): List<UpcomingHoliday> {
+        if (enabledReligions.isEmpty()) return emptyList()
         val safeDays = withinDays.coerceIn(0, 365)
         val cursor = (fromCalendar.clone() as java.util.Calendar).apply {
             set(java.util.Calendar.HOUR_OF_DAY, 0)
@@ -1051,6 +1053,7 @@ object HolidayDatabase {
         val results = mutableListOf<UpcomingHoliday>()
         for (holiday in allHolidays) {
             if (holiday.year !in minYear..maxYear) continue
+            if (holiday.religion !in enabledReligions) continue
             if (!holiday.isApplicableTo(state)) continue
             if (regionalOnly && state != IndianState.ALL_INDIA && holiday.isPanIndia()) continue
             val offset = offsetByDateKey[holiday.year * 10000 + holiday.month * 100 + holiday.day]
@@ -1064,11 +1067,13 @@ object HolidayDatabase {
     fun nextUpcomingHoliday(
         fromCalendar: java.util.Calendar,
         state: IndianState,
-        regionalOnly: Boolean = false
+        regionalOnly: Boolean = false,
+        enabledReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet()
     ): UpcomingHoliday? = upcomingHolidaysWithinDays(
         fromCalendar = fromCalendar,
         withinDays = 365,
         state = state,
-        regionalOnly = regionalOnly
+        regionalOnly = regionalOnly,
+        enabledReligions = enabledReligions
     ).firstOrNull()
 }

@@ -256,6 +256,7 @@ private fun CalendarShell(
     val notificationsEnabled by calendarViewModel.notificationsEnabled.collectAsStateWithLifecycle()
     val notificationLeadDays by calendarViewModel.notificationLeadDays.collectAsStateWithLifecycle()
     val regionalOnlyAlerts by calendarViewModel.regionalOnlyAlerts.collectAsStateWithLifecycle()
+    val notificationReligions by calendarViewModel.notificationReligions.collectAsStateWithLifecycle()
     val isCheckingAlerts by calendarViewModel.isCheckingAlerts.collectAsStateWithLifecycle()
     val dailyPanchangNotificationsEnabled by calendarViewModel.dailyPanchangNotificationsEnabled.collectAsStateWithLifecycle()
     val dailyPanchangNotificationHour by calendarViewModel.dailyPanchangNotificationHour.collectAsStateWithLifecycle()
@@ -319,6 +320,10 @@ private fun CalendarShell(
     val senderName by aiViewModel.senderName.collectAsStateWithLifecycle()
     val artStyle by aiViewModel.artStyle.collectAsStateWithLifecycle()
     val cardOverlayTheme by aiViewModel.cardOverlayTheme.collectAsStateWithLifecycle()
+    val wishTone by aiViewModel.wishTone.collectAsStateWithLifecycle()
+    val traditionalSalutationText by aiViewModel.traditionalSalutationText.collectAsStateWithLifecycle()
+    val aiWishSuggestions by aiViewModel.aiWishSuggestions.collectAsStateWithLifecycle()
+    val artEditInstruction by aiViewModel.artEditInstruction.collectAsStateWithLifecycle()
     val greetingWishState by aiViewModel.greetingWishState.collectAsStateWithLifecycle()
     val artPrompt by aiViewModel.artPrompt.collectAsStateWithLifecycle()
     val artQualityTier by aiViewModel.qualityTier.collectAsStateWithLifecycle()
@@ -992,6 +997,7 @@ private fun CalendarShell(
                                 )
                                 val religionHint = if (
                                     scope != com.example.data.ai.FestivalLookupScope.MULTI_FAITH &&
+                                    scope != com.example.data.ai.FestivalLookupScope.PAN_INDIA_COMPARE &&
                                     holidayVisibilityPrefs.visibleReligions.size in 1..2
                                 ) {
                                     holidayVisibilityPrefs.visibleReligions.joinToString(", ") { it.displayName }
@@ -1008,6 +1014,41 @@ private fun CalendarShell(
                                     religionFilterLabel = religionHint,
                                     customQuery = customQuery
                                 )
+                            },
+                            onRunGroundedRegionalLookup = { scope, targetState, targetYear, customQuery ->
+                                val now = java.util.Calendar.getInstance()
+                                val todayIso = "%04d-%02d-%02d".format(
+                                    now.get(java.util.Calendar.YEAR),
+                                    now.get(java.util.Calendar.MONTH) + 1,
+                                    now.get(java.util.Calendar.DAY_OF_MONTH)
+                                )
+                                val religionHint = if (
+                                    scope != com.example.data.ai.FestivalLookupScope.MULTI_FAITH &&
+                                    scope != com.example.data.ai.FestivalLookupScope.PAN_INDIA_COMPARE &&
+                                    holidayVisibilityPrefs.visibleReligions.size in 1..2
+                                ) {
+                                    holidayVisibilityPrefs.visibleReligions.joinToString(", ") { it.displayName }
+                                } else {
+                                    null
+                                }
+                                aiViewModel.lookupUpcomingFestivalsAndMuhurtas(
+                                    todayIso = todayIso,
+                                    targetYear = targetYear,
+                                    state = targetState,
+                                    almanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
+                                    scope = scope,
+                                    language = language,
+                                    religionFilterLabel = religionHint,
+                                    customQuery = customQuery
+                                )
+                            },
+                            onCreateGroundedHolidayCard = { groundedHoliday ->
+                                val cardFestival = com.example.data.ai.GreetingCardFestival.fromGroundedHoliday(
+                                    holiday = groundedHoliday,
+                                    languageCode = language.code
+                                )
+                                activeTab = AppTab.CARD_STUDIO
+                                aiViewModel.selectFestivalForCard(cardFestival, language)
                             },
                             onDismissGroundedLookup = aiViewModel::dismissGroundedLookup,
                             onOpenLanguageSwitcher = { showOtherLanguagesDialog = true }
@@ -1104,7 +1145,18 @@ private fun CalendarShell(
                             onQualityTierChange = aiViewModel::setQualityTier,
                             onResolutionChange = aiViewModel::setResolution,
                             onAspectRatioChange = aiViewModel::setAspectRatio,
-                            onGenerate = aiViewModel::generateArt
+                            onGenerate = aiViewModel::generateArt,
+                            wishTone = wishTone,
+                            traditionalSalutationText = traditionalSalutationText,
+                            aiWishSuggestions = aiWishSuggestions,
+                            artEditInstruction = artEditInstruction,
+                            onWishToneChange = { tone -> aiViewModel.setWishTone(tone, language) },
+                            onApplyAiWishSuggestion = aiViewModel::applyAiWishSuggestion,
+                            onGenerateCompleteAiCard = { aiViewModel.generateCompleteAiGreetingCard(language) },
+                            onArtEditInstructionChange = aiViewModel::setArtEditInstruction,
+                            onRefineArtwork = aiViewModel::refineGeneratedArtwork,
+                            onSelectLanguage = calendarViewModel::selectLanguage,
+                            onOpenAllLanguages = { showOtherLanguagesDialog = true }
                         )
 
                         AppTab.PANJIKA -> PanjikaScreen(
@@ -1216,6 +1268,7 @@ private fun CalendarShell(
                             notificationsEnabled = notificationsEnabled,
                             notificationLeadDays = notificationLeadDays,
                             regionalOnlyAlerts = regionalOnlyAlerts,
+                            notificationReligions = notificationReligions,
                             isCheckingAlerts = isCheckingAlerts,
                             nextUpcomingFestival = nextUpcomingFestival,
                             isSignedIn = calendarViewModel.isSignedIn,
@@ -1245,6 +1298,8 @@ private fun CalendarShell(
                             onToggleRegionalOnlyAlerts = { regionalOnly ->
                                 calendarViewModel.updateNotificationSettings(regionalOnly = regionalOnly)
                             },
+                            onToggleNotificationReligion = calendarViewModel::toggleNotificationReligion,
+                            onSetNotificationReligions = calendarViewModel::setNotificationReligions,
                             onCheckAlertsNow = {
                                 runWithNotificationPermission {
                                     calendarViewModel.triggerImmediateFestivalAlertCheck()

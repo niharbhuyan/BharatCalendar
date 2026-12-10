@@ -82,6 +82,9 @@ fun PlayPolicyAndAdMobUrlsCard(
     val urls = remember(customDomainInput) {
         PlayPolicyComplianceConfig.generateUrls(customDomainInput)
     }
+    val domainCheck = remember(customDomainInput) {
+        PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(customDomainInput)
+    }
 
     Card(
         shape = RoundedCornerShape(24.dp),
@@ -168,6 +171,23 @@ fun PlayPolicyAndAdMobUrlsCard(
                     .fillMaxWidth()
                     .testTag("play_policy_domain_input")
             )
+
+            domainCheck.warningMessage?.let { warning ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admob_domain_warning_banner")
+                ) {
+                    Text(
+                        text = warning,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GeneratedUrlRow(

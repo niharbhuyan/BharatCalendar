@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ai.FestivalLookupScope
 import com.example.data.ai.GreetingCardFestival
+import com.example.data.ai.GroundedUpcomingHoliday
 import com.example.data.ai.GroundingSource
 import com.example.data.holidays.CulturalSignificance
 import com.example.data.holidays.HolidayLocalizationCatalog
@@ -169,6 +170,8 @@ fun FestivalsScreen(
     onResetHolidayVisibilityPreferences: () -> Unit = {},
     groundedLookupState: GroundedLookupUiState = GroundedLookupUiState.Idle,
     onRunGroundedLookup: (FestivalLookupScope, String) -> Unit = { _, _ -> },
+    onRunGroundedRegionalLookup: ((FestivalLookupScope, IndianState, Int, String) -> Unit)? = null,
+    onCreateGroundedHolidayCard: ((GroundedUpcomingHoliday) -> Unit)? = null,
     onDismissGroundedLookup: () -> Unit = {},
     onOpenLanguageSwitcher: () -> Unit = {}
 ) {
@@ -295,6 +298,8 @@ fun FestivalsScreen(
                         activeAlmanacName = activeAlmanac.nativeName,
                         lookupState = groundedLookupState,
                         onRunLookup = onRunGroundedLookup,
+                        onRunRegionalLookup = onRunGroundedRegionalLookup,
+                        onCreateGreetingCard = onCreateGroundedHolidayCard,
                         onJumpToDateIso = onJumpToDateIso,
                         onOpenSourceUrl = { url -> runCatching { uriHandler.openUri(url) } },
                         onDismissResult = onDismissGroundedLookup

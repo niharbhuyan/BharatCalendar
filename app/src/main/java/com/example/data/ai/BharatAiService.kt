@@ -310,6 +310,72 @@ class BharatAiService {
         )
     }
 
+    // 5. Structured Festival Greeting Card Package JSON models (gemini-4-hydrogen LOW -> gemini-3.5-flash-lite MINIMAL)
+    private val greetingPackageSchema = Schema.obj(
+        properties = mapOf(
+            "festivalHeading" to Schema.string(
+                description = "Festive heading or festival title written in the target Indian language's native script"
+            ),
+            "primaryWish" to Schema.string(
+                description = "Warm, personalized 1-2 sentence festival greeting card message (max 34 words) in the target Indian language's native script"
+            ),
+            "poeticBlessing" to Schema.string(
+                description = "An alternate poetic or lyrical 1-2 sentence festive blessing in the target Indian language's native script"
+            ),
+            "traditionalSalutation" to Schema.string(
+                description = "Short auspicious traditional greeting or mangalacharan (3 to 6 words) in the target Indian language's native script"
+            ),
+            "suggestedArtPrompt" to Schema.string(
+                description = "Rich English visual description for generating the Indian festival greeting card illustration with traditional motifs and clean bottom space for typography (no embedded text)"
+            )
+        )
+    )
+
+    private fun buildGreetingPackageJsonConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = greetingPackageSchema
+        maxOutputTokens = 4096
+        thinkingConfig = thinkingConfig {
+            thinkingLevel = level
+        }
+    }
+
+    private val primaryGreetingJsonModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = buildGreetingPackageJsonConfig(ThinkingLevel.LOW)
+        )
+    }
+
+    private val fallbackGreetingJsonModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = buildGreetingPackageJsonConfig(ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private val greetingTextPrimaryModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = generationConfig {
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = ThinkingLevel.LOW
+                }
+            }
+        )
+    }
+
+    private val greetingTextFallbackModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = ThinkingLevel.MINIMAL
+                }
+            }
+        )
+    }
+
     /**
      * Streams a Google Search-grounded Cultural Wisdom response explaining Indian festivals,
      * verified festival dates, regional traditions, or Panchang significance in the user's
@@ -481,28 +547,38 @@ class BharatAiService {
         religionFilterLabel: String? = null,
         customQuery: String = ""
     ): Flow<StreamChunkResult> = flow {
+        val regionInstruction = if (state == IndianState.ALL_INDIA || scope == FestivalLookupScope.PAN_INDIA_COMPARE) {
+            "Selected Region Scope: Pan-India (${state.displayName}) — explicitly verify and highlight regional date & calendar differences across major Indian states (North, South, East, West, Central & Northeast India), clearly naming the state/region in every [FESTIVAL] row."
+        } else {
+            "Selected Indian State / UT: ${state.displayName} (${state.code}) — prioritize official state gazetted/restricted holidays and local traditions in ${state.displayName}, while also noting important pan-India observances."
+        }
         val religionLine = religionFilterLabel?.takeIf { it.isNotBlank() }
             ?.let { "Preferred Religious / Cultural Tradition Focus: $it\n" }
             ?: "Religious Coverage: Include Hindu, Islamic, Sikh, Christian, Buddhist, Jain, Parsi/Zoroastrian, and Civic/State observances as relevant.\n"
         val customLine = customQuery.trim().takeIf { it.isNotEmpty() }
             ?.let { "User Lookup Query: $it\n" }
             ?: ""
+        val dateAnchorInstruction = if (scope == FestivalLookupScope.PAN_INDIA_COMPARE || customQuery.trim().isNotEmpty()) {
+            "Provide 6 to 10 verified [FESTIVAL] entries and 3 to 5 verified [MUHURTA] entries for target calendar year $targetYear (prioritizing upcoming dates on or after $todayIso unless the user asked for a specific festival/season in $targetYear). If a festival falls on different dates or regional names across states, output separate [FESTIVAL] lines with exact state/region labels."
+        } else {
+            "Provide 5 to 8 verified [FESTIVAL] entries and 3 to 5 verified [MUHURTA] entries anchored on or after $todayIso (within $targetYear or immediate upcoming month)."
+        }
 
         val prompt = """
-            Use live Google Search from authoritative Indian sources (official state government holiday gazettes, Drik Panchang, regional Panjikas, and trusted cultural almanacs) to fetch accurate, real-time upcoming Indian holidays and auspicious Muhurtas.
+            Use live Google Search from authoritative Indian sources (official Indian state & central government holiday gazettes, Drik Panchang, regional Panjikas, and trusted cultural almanacs) to fetch up-to-date, accurate Indian festival dates and auspicious Muhurtas.
             Current Reference Date (Today): $todayIso (Target Calendar Year: $targetYear)
-            Selected Indian State / UT: ${state.displayName} (${state.code})
+            $regionInstruction
             Regional Almanac / Panjika Tradition: $almanacName
             Lookup Mode: ${scope.label} — ${scope.promptDirective}
             $religionLine$customLine
             Target Language: ${language.englishName} (${language.nativeName}, script: ${language.scriptName}).
 
             Format your response strictly using these tagged lines (one item per line, plain text, no markdown tables):
-            [SUMMARY] 2-3 concise sentences in ${language.englishName} (${language.nativeName}) summarizing the key upcoming holidays and auspicious Muhurtas for ${state.displayName}.
+            [SUMMARY] 2-3 concise sentences in ${language.englishName} (${language.nativeName}) summarizing the key upcoming holidays, state variations, and auspicious Muhurtas.
             [FESTIVAL] YYYY-MM-DD | Festival Name in ${language.nativeName} (${language.scriptName}) | English Festival Name | Religion/Tradition | State/Region | Key Tithi, Puja Muhurat (IST), or Official Holiday Status
             [MUHURTA] YYYY-MM-DD | Auspicious Muhurta Title in ${language.nativeName} & English | Exact IST Time Window (e.g., 07:12 AM - 11:45 AM IST) | Tithi & Nakshatra | Best Ceremony / Ritual Purpose
 
-            Provide 5 to 8 verified [FESTIVAL] entries and 3 to 5 verified [MUHURTA] entries anchored on or after $todayIso (or within $targetYear if the user asked for a specific festival/year). Ensure every Gregorian date is in strict YYYY-MM-DD format and every localized name uses authentic ${language.scriptName} script.
+            $dateAnchorInstruction Ensure every Gregorian date is in strict YYYY-MM-DD format and every localized name uses authentic ${language.scriptName} script.
         """.trimIndent()
 
         var succeeded = false
@@ -761,6 +837,104 @@ class BharatAiService {
     }
 
     /**
+     * Edits or refines an existing festival greeting card artwork bitmap using Firebase AI Logic
+     * image-to-image prompting (content { image(existingBitmap); text(editInstruction) }).
+     */
+    suspend fun editFestivalArtwork(
+        existingBitmap: Bitmap,
+        editInstruction: String,
+        qualityTier: ImageQualityTier
+    ): Bitmap? {
+        val config = generationConfig {
+            responseModalities = listOf(ResponseModality.IMAGE)
+        }
+        val model = Firebase.ai.generativeModel(
+            modelName = qualityTier.modelName,
+            generationConfig = config
+        )
+        val fullInstruction =
+            "$editInstruction Preserve the festive Indian greeting card composition and keep clean space for typography without adding any embedded text or letters."
+        return withTimeout(IMAGE_GEN_TIMEOUT_MS) {
+            val response = model.generateContent(
+                content {
+                    image(existingBitmap)
+                    text(fullInstruction)
+                }
+            )
+            response.candidates.firstOrNull()
+                ?.content?.parts
+                ?.filterIsInstance<ImagePart>()
+                ?.firstOrNull()
+                ?.image
+        }
+    }
+
+    /**
+     * Generates a complete structured festival greeting card package (localized heading,
+     * primary wish, poetic blessing variation, traditional salutation, and tailored visual
+     * artwork prompt) in the user's selected Indian language using Schema.obj + streaming
+     * collection and split-timeout failover (gemini-4-hydrogen LOW -> gemini-3.5-flash-lite MINIMAL).
+     */
+    suspend fun generateFestivalGreetingPackage(
+        festivalEnglishName: String,
+        festivalNativeName: String,
+        tradition: String,
+        festivalDescription: String,
+        language: IndianLanguage,
+        tone: GreetingWishTone,
+        artStyle: String,
+        recipientName: String,
+        senderName: String
+    ): AiGeneratedGreetingPackage {
+        val toLine = recipientName.trim().takeIf { it.isNotEmpty() }?.let { "Recipient Name: $it\n" } ?: ""
+        val fromLine = senderName.trim().takeIf { it.isNotEmpty() }?.let { "Sender Name: $it\n" } ?: ""
+        val prompt = """
+            Craft a personalized Indian festival greeting card package for:
+            Festival: $festivalEnglishName ($festivalNativeName)
+            Tradition / Region: $tradition
+            Cultural Context: $festivalDescription
+            Target Language: ${language.englishName} (${language.nativeName}, script: ${language.scriptName})
+            Desired Greeting Tone: ${tone.defaultLabel} — ${tone.promptDirective}
+            Preferred Visual Art Style: $artStyle
+            ${toLine}${fromLine}Requirements:
+            1. Write festivalHeading, primaryWish, poeticBlessing, and traditionalSalutation strictly in ${language.englishName} (${language.nativeName}) using authentic ${language.scriptName} script (no Roman transliteration unless English is selected).
+            2. If a Recipient Name is provided, weave a warm address to them naturally into primaryWish.
+            3. Write suggestedArtPrompt in vivid English describing a festive $artStyle illustration for $festivalEnglishName with authentic Indian motifs and clean breathing room at the bottom for card typography, with no embedded text or letters inside the artwork.
+        """.trimIndent()
+
+        val jsonText = runWithGreetingJsonFallback { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                buffer.append(chunk.text.orEmpty())
+            }
+            buffer.toString()
+        }
+
+        return parseGreetingPackageJson(
+            jsonText = jsonText,
+            fallbackFestivalTitle = festivalNativeName,
+            fallbackArtPrompt = "Vibrant Indian festival greeting card illustration for $festivalEnglishName in $artStyle style with luminous diyas, marigold garlands, and lotus motifs; clean space for greeting text; no embedded text."
+        )
+    }
+
+    private suspend fun <T> runWithGreetingJsonFallback(
+        block: suspend (GenerativeModel) -> T
+    ): T {
+        try {
+            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryGreetingJsonModel) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Greeting package primary timed out; failing over to flash-lite", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) throw e
+            Log.w(TAG, "Greeting package primary hit transient error; failing over", e)
+        }
+        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackGreetingJsonModel) }
+    }
+
+    /**
      * Generates a personalized 1-2 sentence festival greeting message in the user's selected
      * Indian regional language script using gemini-4-hydrogen with gemini-3.5-flash-lite failover.
      */
@@ -771,7 +945,8 @@ class BharatAiService {
         languageEnglishName: String,
         languageNativeName: String,
         recipientName: String,
-        senderName: String
+        senderName: String,
+        tone: GreetingWishTone = GreetingWishTone.TRADITIONAL_BLESSING
     ): String {
         val toLine = recipientName.trim().takeIf { it.isNotEmpty() }?.let { "Recipient: $it\n" } ?: ""
         val fromLine = senderName.trim().takeIf { it.isNotEmpty() }?.let { "Sender: $it\n" } ?: ""
@@ -779,12 +954,17 @@ class BharatAiService {
             Write a warm, joyful, culturally authentic Indian festival greeting card message (1 to 2 short sentences, max 32 words) in $languageEnglishName ($languageNativeName) using its native script.
             Festival: $festivalEnglishName ($festivalNativeName)
             Tradition: $tradition
+            Greeting Tone: ${tone.defaultLabel} (${tone.promptDirective})
             ${toLine}${fromLine}Output ONLY the final greeting card text in $languageNativeName with no quotation marks, no Roman transliteration, and no explanation.
         """.trimIndent()
 
         try {
             val primaryText = withTimeout(PRIMARY_TIMEOUT_MS) {
-                culturalWisdomPrimaryModel.generateContent(prompt).text?.trim().orEmpty()
+                val buffer = StringBuilder()
+                greetingTextPrimaryModel.generateContentStream(prompt).collect { chunk ->
+                    buffer.append(chunk.text.orEmpty())
+                }
+                buffer.toString().trim()
             }
             if (primaryText.isNotEmpty()) return primaryText
         } catch (e: TimeoutCancellationException) {
@@ -798,7 +978,11 @@ class BharatAiService {
         }
 
         val fallbackText = withTimeout(FALLBACK_TIMEOUT_MS) {
-            culturalWisdomFallbackModel.generateContent(prompt).text?.trim().orEmpty()
+            val buffer = StringBuilder()
+            greetingTextFallbackModel.generateContentStream(prompt).collect { chunk ->
+                buffer.append(chunk.text.orEmpty())
+            }
+            buffer.toString().trim()
         }
         return fallbackText
     }
@@ -1028,6 +1212,34 @@ class BharatAiService {
                 rahuKaal = extractJsonStringField(trimmed, "rahuKaal"),
                 aiInsight = extractJsonStringField(trimmed, "aiInsight"),
                 fetchedEpochMs = fetchedEpochMs
+            )
+        }
+
+        fun parseGreetingPackageJson(
+            jsonText: String,
+            fallbackFestivalTitle: String,
+            fallbackArtPrompt: String
+        ): AiGeneratedGreetingPackage {
+            val trimmed = jsonText.trim().trimStart('\uFEFF').trim()
+            if (trimmed.isBlank() || !trimmed.startsWith("{") || !trimmed.endsWith("}")) {
+                throw IllegalStateException("AI returned an empty or malformed greeting card package response.")
+            }
+            val heading = extractJsonStringField(trimmed, "festivalHeading").ifBlank { fallbackFestivalTitle }
+            val primaryWish = extractJsonStringField(trimmed, "primaryWish")
+            val poeticBlessing = extractJsonStringField(trimmed, "poeticBlessing")
+            val salutation = extractJsonStringField(trimmed, "traditionalSalutation")
+            val suggestedPrompt = extractJsonStringField(trimmed, "suggestedArtPrompt").ifBlank { fallbackArtPrompt }
+
+            if (primaryWish.isBlank() && poeticBlessing.isBlank()) {
+                throw IllegalStateException("AI greeting card response did not contain a wish message.")
+            }
+
+            return AiGeneratedGreetingPackage(
+                festivalHeading = heading,
+                primaryWish = primaryWish.ifBlank { poeticBlessing },
+                poeticBlessing = poeticBlessing.ifBlank { primaryWish },
+                traditionalSalutation = salutation,
+                suggestedArtPrompt = suggestedPrompt
             )
         }
     }

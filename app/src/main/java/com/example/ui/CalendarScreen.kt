@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
@@ -61,6 +62,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +93,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.firebase.CalendarEvent
 import androidx.compose.material.icons.rounded.Checklist
+import com.example.voice.ParsedVoiceEventCommand
 import com.example.data.holidays.AuspiciousDatesDatabase
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
@@ -299,6 +302,8 @@ fun CalendarScreen(
 
     var showEditor by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<CalendarEvent?>(null) }
+    var showVoiceDialog by remember { mutableStateOf(false) }
+    var prefilledVoiceCommand by remember { mutableStateOf<ParsedVoiceEventCommand?>(null) }
     var showVisibilitySheet by remember { mutableStateOf(false) }
     var showCalendarStateDialog by remember { mutableStateOf(false) }
     var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
@@ -339,21 +344,44 @@ fun CalendarScreen(
     Scaffold(
         containerColor = Color.Transparent,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                expanded = isFabExpanded,
-                onClick = {
-                    if (themePrefs.hapticsEnabled) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    editingEvent = null
-                    showEditor = true
-                },
-                icon = { Icon(Icons.Rounded.Add, contentDescription = strings.addEvent) },
-                text = { Text(strings.addEvent) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.testTag("add_event_fab")
-            )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FloatingActionButton(
+                    onClick = {
+                        if (themePrefs.hapticsEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        showVoiceDialog = true
+                    },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.testTag("voice_add_event_fab")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = "Create Event by Voice"
+                    )
+                }
+
+                ExtendedFloatingActionButton(
+                    expanded = isFabExpanded,
+                    onClick = {
+                        if (themePrefs.hapticsEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        editingEvent = null
+                        prefilledVoiceCommand = null
+                        showEditor = true
+                    },
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = strings.addEvent) },
+                    text = { Text(strings.addEvent) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("add_event_fab")
+                )
+            }
         }
     ) { innerPadding ->
         val bannerSection: @Composable () -> Unit = {
@@ -1009,11 +1037,36 @@ fun CalendarScreen(
 
             // Personal Events Section (Local in Guest Mode, Cloud-Synced when Signed In)
             item {
-                Text(
-                    text = "${strings.personalEvents} (${selectedDate.toIso()})",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${strings.personalEvents} (${selectedDate.toIso()})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            if (themePrefs.hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            showVoiceDialog = true
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("calendar_voice_event_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Voice Add")
+                    }
+                }
             }
 
             if (isSignedIn) {
@@ -1322,12 +1375,45 @@ fun CalendarScreen(
         }
     }
 
+    if (showVoiceDialog) {
+        VoiceCreateEventDialog(
+            activeLanguage = language,
+            defaultDateIso = selectedDayIso,
+            isSignedIn = isSignedIn,
+            onDismiss = { showVoiceDialog = false },
+            onSaveEvent = { title, notes, dateIso, timeLabel, category, reminderEnabled, reminderLeadDays ->
+                onAddOrEditEvent(
+                    null,
+                    title,
+                    notes,
+                    dateIso,
+                    timeLabel,
+                    category,
+                    reminderEnabled,
+                    reminderLeadDays
+                )
+                showVoiceDialog = false
+            },
+            onOpenInFullEditor = { parsedCommand ->
+                showVoiceDialog = false
+                editingEvent = null
+                prefilledVoiceCommand = parsedCommand
+                showEditor = true
+            }
+        )
+    }
+
     if (showEditor) {
         EventEditorDialog(
             defaultDateIso = selectedDayIso,
             existingEvent = editingEvent,
             isSignedIn = isSignedIn,
-            onDismiss = { showEditor = false },
+            initialVoiceCommand = prefilledVoiceCommand,
+            activeLanguage = language,
+            onDismiss = {
+                showEditor = false
+                prefilledVoiceCommand = null
+            },
             onSave = { title, notes, dateIso, timeLabel, category, reminderEnabled, reminderLeadDays ->
                 onAddOrEditEvent(
                     editingEvent,
@@ -1340,10 +1426,12 @@ fun CalendarScreen(
                     reminderLeadDays
                 )
                 showEditor = false
+                prefilledVoiceCommand = null
             },
             onDelete = { id ->
                 onDeleteEvent(id)
                 showEditor = false
+                prefilledVoiceCommand = null
             }
         )
     }

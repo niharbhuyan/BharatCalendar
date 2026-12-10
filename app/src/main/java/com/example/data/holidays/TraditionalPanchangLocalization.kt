@@ -440,6 +440,126 @@ object TraditionalPanchangLocalization {
                 PanchangTimingKind.DUR_MUHURAT to "அசுப நேரம் — சுப முயற்சிகளைத் தவிர்க்கவும்",
                 PanchangTimingKind.VARJYAM to "நட்சத்திர வர்ஜ்ய நேரம் — புதிய தொடக்கம் வேண்டாம்"
             )
+            c == "as" -> mapOf(
+                PanchangTimingKind.BRAHMA_MUHURTA to "ধ্যান, যোগ আৰু পুৱাৰ সাধনাৰ বাবে শ্ৰেষ্ঠ সময়",
+                PanchangTimingKind.PRATAH_SANDHYA to "প্ৰাতঃ সন্ধ্যা আৰু সূৰ্য অৰ্ঘ্য",
+                PanchangTimingKind.ABHIJIT_MUHURAT to "সকলো শুভ কাৰ্যৰ বাবে দুপৰীয়াৰ শ্ৰেষ্ঠ মুহূৰ্ত",
+                PanchangTimingKind.VIJAY_MUHURAT to "নতুন কাম আৰু যাত্ৰাৰ বাবে অনুকূল",
+                PanchangTimingKind.AMRIT_KAAL to "নক্ষত্ৰভিত্তিক অতি শুভ অমৃত বেলা",
+                PanchangTimingKind.GODHULI_MUHURAT to "সন্ধিয়া বন্তি জ্বলোৱা আৰু পূজাৰ শুভ সময়",
+                PanchangTimingKind.SAYAHNA_SANDHYA to "সন্ধিয়া আৰতি আৰু উপাসনা",
+                PanchangTimingKind.NISHITA_MUHURAT to "মাজনিশা ধ্যান আৰু মন্ত্ৰ সাধনা",
+                PanchangTimingKind.RAHU_KAAL to "নতুন শুভ কাম আৰম্ভ নকৰিব",
+                PanchangTimingKind.YAMAGANDA_KAAL to "গুৰুত্বপূৰ্ণ যাত্ৰা আৰু শুভাৰম্ভ পৰিহাৰ কৰক",
+                PanchangTimingKind.GULIKA_KAAL to "নতুন চুক্তিত সতৰ্ক থাকক",
+                PanchangTimingKind.DUR_MUHURAT to "অশুভ মুহূৰ্ত — শুভ আৰম্ভ স্থগিত ৰাখক",
+                PanchangTimingKind.VARJYAM to "নক্ষত্ৰ বৰ্জ্য সময় — নতুন কাম নকৰিব"
+            )
+            c == "kn" -> mapOf(
+                PanchangTimingKind.BRAHMA_MUHURTA to "ಧ್ಯಾನ, ಯೋಗ ಮತ್ತು ಬೆಳಗಿನ ಸಾಧನೆಗೆ ಅತ್ಯುತ್ತಮ",
+                PanchangTimingKind.PRATAH_SANDHYA to "ಪ್ರಾತಃ ಸಂಧ್ಯಾವಂದನೆ ಮತ್ತು ಸೂರ್ಯಾರ್ಘ್ಯ",
+                PanchangTimingKind.ABHIJIT_MUHURAT to "ಎಲ್ಲಾ ಶುಭ ಕಾರ್ಯಗಳಿಗೆ ಮಧ್ಯಾಹ್ನದ ಶುಭ ಮುಹೂರ್ತ",
+                PanchangTimingKind.VIJAY_MUHURAT to "ಹೊಸ ಪ್ರಯತ್ನ ಮತ್ತು ಪ್ರಯಾಣಕ್ಕೆ ಶುಭಕರ",
+                PanchangTimingKind.AMRIT_KAAL to "ನಕ್ಷತ್ರ ಆಧಾರಿತ ಅತ್ಯಂತ ಶುಭ ಅಮೃತ ಕಾಲ",
+                PanchangTimingKind.GODHULI_MUHURAT to "ಸಂಜೆ ದೀಪಾರಾಧನೆ ಮತ್ತು ಪೂಜೆಗೆ ಶುಭ",
+                PanchangTimingKind.SAYAHNA_SANDHYA to "ಸಂಜೆ ಆರತಿ ಮತ್ತು ಪ್ರಾರ್ಥನಾ ಸಮಯ",
+                PanchangTimingKind.NISHITA_MUHURAT to "ಮಧ್ಯರಾತ್ರಿ ಧ್ಯಾನ ಮತ್ತು ಮಂತ್ರ ಜಪ",
+                PanchangTimingKind.RAHU_KAAL to "ಹೊಸ ಶುಭ ಕಾರ್ಯಗಳನ್ನು ಆರಂಭಿಸಬೇಡಿ",
+                PanchangTimingKind.YAMAGANDA_KAAL to "ಪ್ರಮುಖ ಪ್ರಯಾಣ ಮತ್ತು ಆರಂಭವನ್ನು ತಪ್ಪಿಸಿ",
+                PanchangTimingKind.GULIKA_KAAL to "ಹೊಸ ಒಪ್ಪಂದಗಳಲ್ಲಿ ಎಚ್ಚರಿಕೆ ವಹಿಸಿ",
+                PanchangTimingKind.DUR_MUHURAT to "ಅಶುಭ ಮುಹೂರ್ತ — ಶುಭ ಕಾರ್ಯ ಮುಂದೂಡಿ",
+                PanchangTimingKind.VARJYAM to "ನಕ್ಷತ್ರ ವರ್ಜ್ಯ ಕಾಲ — ಹೊಸ ಆರಂಭ ಬೇಡ"
+            )
+            c == "ml" -> mapOf(
+                PanchangTimingKind.BRAHMA_MUHURTA to "ധ്യാനം, യോഗ, പ്രഭാത പ്രാർത്ഥന എന്നിവയ്ക്ക് ഉത്തമം",
+                PanchangTimingKind.PRATAH_SANDHYA to "പ്രഭാത സന്ധ്യാവന്ദനവും സൂര്യാർഘ്യവും",
+                PanchangTimingKind.ABHIJIT_MUHURAT to "എല്ലാ ശുഭകാര്യങ്ങൾക്കും മധ്യാഹ്ന ശുഭമുഹൂർത്തം",
+                PanchangTimingKind.VIJAY_MUHURAT to "പുതിയ സംരംഭങ്ങൾക്കും യാത്രയ്ക്കും ശുഭം",
+                PanchangTimingKind.AMRIT_KAAL to "നക്ഷത്രാധിഷ്ഠിത അതിശ്രേഷ്ഠ അമൃതകാലം",
+                PanchangTimingKind.GODHULI_MUHURAT to "സന്ധ്യാദീപവും പൂജയും നടത്താൻ ഉത്തമം",
+                PanchangTimingKind.SAYAHNA_SANDHYA to "സായംസന്ധ്യാ ആരതിയും ഭക്തിയും",
+                PanchangTimingKind.NISHITA_MUHURAT to "അർദ്ധരാത്രി ധ്യാനത്തിനും ജപത്തിനും വിശേഷം",
+                PanchangTimingKind.RAHU_KAAL to "പുതിയ ശുഭകാര്യങ്ങൾ ആരംഭിക്കരുത്",
+                PanchangTimingKind.YAMAGANDA_KAAL to "പ്രധാന യാത്രകളും തുടക്കങ്ങളും ഒഴിവാക്കുക",
+                PanchangTimingKind.GULIKA_KAAL to "പുതിയ കരാറുകളിൽ ജാഗ്രത പാലിക്കുക",
+                PanchangTimingKind.DUR_MUHURAT to "അശുഭ മുഹൂർത്തം — ശുഭാരംഭം മാറ്റിവയ്ക്കുക",
+                PanchangTimingKind.VARJYAM to "നക്ഷത്ര വർജ്യസമയം — ശുഭാരംഭം ഒഴിവാക്കുക"
+            )
+            c == "gu" -> mapOf(
+                PanchangTimingKind.BRAHMA_MUHURTA to "ધ્યાન, યોગ અને પ્રાતઃ સાધના માટે શ્રેષ્ઠ સમય",
+                PanchangTimingKind.PRATAH_SANDHYA to "પ્રાતઃ સંધ્યા વંદન અને સૂર્ય અર્ઘ્ય",
+                PanchangTimingKind.ABHIJIT_MUHURAT to "સર્વ શુભ કાર્યો માટે મધ્યાહ્નનો શ્રેષ્ઠ મુહૂર્ત",
+                PanchangTimingKind.VIJAY_MUHURAT to "નવા કાર્ય, મુસાફરી અને સફળતા માટે શુભ",
+                PanchangTimingKind.AMRIT_KAAL to "નક્ષત્ર આધારિત અત્યંત શુભ અમૃત કાળ",
+                PanchangTimingKind.GODHULI_MUHURAT to "સંધ્યા દીપદાન અને પૂજન માટે શુભ",
+                PanchangTimingKind.SAYAHNA_SANDHYA to "સાયં આરતી અને સંધ્યા ઉપાસના",
+                PanchangTimingKind.NISHITA_MUHURAT to "અર્ધરાત્રિ ધ્યાન અને વિશેષ મંત્ર સાધના",
+                PanchangTimingKind.RAHU_KAAL to "નવા શુભ કાર્યની શરૂઆત ટાળો",
+                PanchangTimingKind.YAMAGANDA_KAAL to "મહત્વપૂર્ણ મુસાફરી અને શુભારંભ ટાળો",
+                PanchangTimingKind.GULIKA_KAAL to "નવા કરારોમાં સાવચેતી રાખો",
+                PanchangTimingKind.DUR_MUHURAT to "અશુભ મુહૂર્ત — શુભ સંકલ્પ ટાળો",
+                PanchangTimingKind.VARJYAM to "નક્ષત્ર વર્જ્ય કાળ — નવી શરૂઆત ટાળો"
+            )
+            c == "pa" -> mapOf(
+                PanchangTimingKind.BRAHMA_MUHURTA to "ਸਿਮਰਨ, ਯੋਗ ਅਤੇ ਸਵੇਰ ਦੀ ਸਾਧਨਾ ਲਈ ਸਰਵੋਤਮ",
+                PanchangTimingKind.PRATAH_SANDHYA to "ਸਵੇਰ ਦੀ ਅਰਦਾਸ ਅਤੇ ਸੂਰਜ ਅਰਘ",
+                PanchangTimingKind.ABHIJIT_MUHURAT to "ਸਭ ਸ਼ੁਭ ਕਾਰਜਾਂ ਲਈ ਦੁਪਹਿਰ ਦਾ ਉੱਤਮ ਮੁਹੂਰਤ",
+                PanchangTimingKind.VIJAY_MUHURAT to "ਨਵੇਂ ਕੰਮ ਅਤੇ ਯਾਤਰਾ ਲਈ ਸ਼ੁਭ ਸਮਾਂ",
+                PanchangTimingKind.AMRIT_KAAL to "ਨਕਸ਼ਤਰ ਅਧਾਰਤ ਅਤਿ ਸ਼ੁਭ ਅੰਮ੍ਰਿਤ ਵੇਲਾ",
+                PanchangTimingKind.GODHULI_MUHURAT to "ਸ਼ਾਮ ਦੀ ਪੂਜਾ ਅਤੇ ਦੀਪਦਾਨ ਲਈ ਸ਼ੁਭ",
+                PanchangTimingKind.SAYAHNA_SANDHYA to "ਸ਼ਾਮ ਦੀ ਆਰਤੀ ਅਤੇ ਅਰਦਾਸ ਦਾ ਸਮਾਂ",
+                PanchangTimingKind.NISHITA_MUHURAT to "ਅੱਧੀ ਰਾਤ ਸਿਮਰਨ ਅਤੇ ਨਾਮ ਜਾਪ ਲਈ ਉੱਤਮ",
+                PanchangTimingKind.RAHU_KAAL to "ਨਵੇਂ ਸ਼ੁਭ ਕਾਰਜ ਸ਼ੁਰੂ ਕਰਨ ਤੋਂ ਬਚੋ",
+                PanchangTimingKind.YAMAGANDA_KAAL to "ਮਹੱਤਵਪੂਰਨ ਯਾਤਰਾ ਅਤੇ ਸ਼ੁਰੂਆਤ ਟਾਲੋ",
+                PanchangTimingKind.GULIKA_KAAL to "ਨਵੇਂ ਫੈਸਲਿਆਂ ਵਿੱਚ ਸਾਵਧਾਨੀ ਵਰਤੋ",
+                PanchangTimingKind.DUR_MUHURAT to "ਅਸ਼ੁਭ ਮੁਹੂਰਤ — ਸ਼ੁਭ ਸ਼ੁਰੂਆਤ ਮੁਲਤਵੀ ਕਰੋ",
+                PanchangTimingKind.VARJYAM to "ਵਰਜਿਤ ਸਮਾਂ — ਨਵੇਂ ਸ਼ੁਭ ਕਾਰਜ ਨਾ ਕਰੋ"
+            )
+            c in setOf("ur", "ks", "sd") -> mapOf(
+                PanchangTimingKind.BRAHMA_MUHURTA to "مراقبہ، یوگا اور صبح کی عبادت کے لیے بہترین وقت",
+                PanchangTimingKind.PRATAH_SANDHYA to "صبح صادق کی دعا اور سورج کو ارغیہ",
+                PanchangTimingKind.ABHIJIT_MUHURAT to "تمام نیک کاموں کے لیے دوپہر کا مبارک وقت",
+                PanchangTimingKind.VIJAY_MUHURAT to "نئے منصوبوں اور سفر کے لیے سازگار وقت",
+                PanchangTimingKind.AMRIT_KAAL to "نکشتر پر مبنی نہایت بابرکت امرت کال",
+                PanchangTimingKind.GODHULI_MUHURAT to "شام کی پوجا اور چراغ روشن کرنے کے لیے مبارک",
+                PanchangTimingKind.SAYAHNA_SANDHYA to "شام کی آرتی اور دعا کا وقت",
+                PanchangTimingKind.NISHITA_MUHURAT to "نصف شب کے مراقبے اور منتر جاپ کے لیے خاص",
+                PanchangTimingKind.RAHU_KAAL to "نئے مبارک کام شروع کرنے سے پرہیز کریں",
+                PanchangTimingKind.YAMAGANDA_KAAL to "اہم سفر اور نئے آغاز سے بچیں",
+                PanchangTimingKind.GULIKA_KAAL to "نئے معاہدوں میں احتیاط برتیں",
+                PanchangTimingKind.DUR_MUHURAT to "نامبارک گھڑی — نئے کام موخر کریں",
+                PanchangTimingKind.VARJYAM to "نکشتر ممنوع وقت — نیک آغاز سے بچیں"
+            )
+            c == "sat" -> mapOf(
+                PanchangTimingKind.BRAHMA_MUHURTA to "ᱫᱷᱭᱟᱱ, ᱡᱳᱜᱽ ᱟᱨ ᱥᱮᱛᱟᱜ ᱥᱟᱫᱷᱱᱟ ᱞᱟᱹᱜᱤᱫ ᱥᱚᱨᱮᱥ",
+                PanchangTimingKind.PRATAH_SANDHYA to "ᱥᱮᱛᱟᱜ ᱵᱚᱸᱜᱟ ᱵᱩᱨᱩ ᱟᱨ ᱥᱤᱧ ᱪᱟᱸᱫᱚ ᱥᱮᱵᱟ",
+                PanchangTimingKind.ABHIJIT_MUHURAT to "ᱡᱚᱛᱚ ᱱᱟᱯᱟᱭ ᱠᱟᱹᱢᱤ ᱞᱟᱹᱜᱤᱫ ᱛᱤᱠᱤᱱ ᱥᱩᱵᱷ ᱚᱠᱛᱚ",
+                PanchangTimingKind.VIJAY_MUHURAT to "ᱱᱟᱣᱟ ᱠᱟᱹᱢᱤ ᱟᱨ ᱥᱟᱸᱜᱷᱟᱨ ᱞᱟᱹᱜᱤᱫ ᱱᱟᱯᱟᱭ",
+                PanchangTimingKind.AMRIT_KAAL to "ᱱᱚᱠᱷᱭᱚᱛᱨᱚ ᱞᱮᱠᱟᱛᱮ ᱟᱹᱰᱤ ᱱᱟᱯᱟᱭ ᱚᱢᱨᱤᱛ ᱚᱠᱛᱚ",
+                PanchangTimingKind.GODHULI_MUHURAT to "ᱟᱹᱭᱩᱵ ᱫᱤᱭᱟᱹ ᱡᱩᱞ ᱟᱨ ᱯᱩᱡᱟᱹ ᱞᱟᱹᱜᱤᱫ ᱥᱩᱵᱷ",
+                PanchangTimingKind.SAYAHNA_SANDHYA to "ᱟᱹᱭᱩᱵ ᱵᱚᱸᱜᱟ ᱵᱩᱨᱩ ᱚᱠᱛᱚ",
+                PanchangTimingKind.NISHITA_MUHURAT to "ᱛᱟᱞᱟ ᱧᱤᱫᱟᱹ ᱫᱷᱭᱟᱱ ᱞᱟᱹᱜᱤᱫ ᱥᱚᱨᱮᱥ",
+                PanchangTimingKind.RAHU_KAAL to "ᱱᱟᱣᱟ ᱥᱩᱵᱷ ᱠᱟᱹᱢᱤ ᱮᱦᱚᱵ ᱟᱞᱚᱯᱮ",
+                PanchangTimingKind.YAMAGANDA_KAAL to "ᱞᱟᱹᱠᱛᱤᱭᱟᱱ ᱥᱟᱸᱜᱷᱟᱨ ᱟᱨ ᱮᱦᱚᱵ ᱵᱟᱹᱜᱤᱭᱟᱜ ᱢᱮ",
+                PanchangTimingKind.GULIKA_KAAL to "ᱱᱟᱣᱟ ᱠᱟᱹᱢᱤ ᱨᱮ ᱥᱚᱛᱚᱨᱠᱚ ᱛᱟᱦᱮᱸᱱ ᱢᱮ",
+                PanchangTimingKind.DUR_MUHURAT to "ᱚᱥᱩᱵᱷ ᱚᱠᱛᱚ — ᱱᱟᱣᱟ ᱠᱟᱹᱢᱤ ᱛᱷᱩᱠᱟᱹᱢ ᱢᱮ",
+                PanchangTimingKind.VARJYAM to "ᱱᱚᱠᱷᱭᱚᱛᱨᱚ ᱵᱚᱨᱡᱚᱢ ᱚᱠᱛᱚ — ᱱᱟᱣᱟ ᱮᱦᱚᱵ ᱵᱟᱝ"
+            )
+            c == "mni" -> mapOf(
+                PanchangTimingKind.BRAHMA_MUHURTA to "ꯙ꯭ꯌꯥꯟ, ꯌꯣꯒ ꯑꯃꯁꯨꯡ ꯑꯌꯨꯛꯀꯤ ꯂꯥꯏꯅꯤꯡꯒꯤꯗꯃꯛ ꯈ꯭ꯋꯥꯏꯗꯒꯤ ꯐꯕ",
+                PanchangTimingKind.PRATAH_SANDHYA to "ꯑꯌꯨꯛꯀꯤ ꯁꯟꯙ꯭ꯌꯥ ꯑꯃꯁꯨꯡ ꯅꯨꯃꯤꯠ ꯈꯨꯔꯨꯝꯕ",
+                PanchangTimingKind.ABHIJIT_MUHURAT to "ꯑꯐꯕ ꯊꯕꯛ ꯄꯨꯝꯅꯃꯛꯀꯤ ꯅꯨꯡꯊꯤꯜꯒꯤ ꯃꯨꯍꯨꯔꯇ",
+                PanchangTimingKind.VIJAY_MUHURAT to "ꯑꯅꯧꯕ ꯊꯕꯛ ꯑꯃꯁꯨꯡ ꯈꯣꯡꯆꯠꯀꯤꯗꯃꯛ ꯑꯐꯕ",
+                PanchangTimingKind.AMRIT_KAAL to "ꯅꯛꯁꯇ꯭ꯔ ꯌꯨꯝꯐꯝ ꯑꯣꯏꯕ ꯑꯃ꯭ꯔꯤꯠ ꯃꯇꯝ",
+                PanchangTimingKind.GODHULI_MUHURAT to "ꯅꯨꯃꯤꯗꯥꯡ ꯊꯥꯎꯃꯩ ꯊꯥꯟꯕ ꯑꯃꯁꯨꯡ ꯄꯨꯖꯥꯒꯤ ꯑꯐꯕ ꯃꯇꯝ",
+                PanchangTimingKind.SAYAHNA_SANDHYA to "ꯅꯨꯃꯤꯗꯥꯡ ꯑꯥꯔꯇꯤ ꯑꯃꯁꯨꯡ ꯊꯧꯅꯤꯖꯕ",
+                PanchangTimingKind.NISHITA_MUHURAT to "ꯑꯍꯤꯡ ꯅꯣꯡꯌꯥꯏ ꯙ꯭ꯌꯥꯟ ꯑꯃꯁꯨꯡ ꯃꯟꯇ꯭ꯔ ꯖꯞ",
+                PanchangTimingKind.RAHU_KAAL to "ꯑꯅꯧꯕ ꯑꯐꯕ ꯊꯕꯛ ꯍꯧꯕ ꯂꯦꯞꯄꯤꯌꯨ",
+                PanchangTimingKind.YAMAGANDA_KAAL to "ꯃꯔꯨꯑꯣꯏꯕ ꯈꯣꯡꯆꯠ ꯑꯃꯁꯨꯡ ꯍꯧꯗꯣꯛꯄ ꯉꯥꯛꯊꯣꯛꯎ",
+                PanchangTimingKind.GULIKA_KAAL to "ꯑꯅꯧꯕ ꯋꯥꯔꯦꯞꯁꯤꯡꯗ ꯆꯦꯛꯁꯤꯟꯅ ꯂꯩꯌꯨ",
+                PanchangTimingKind.DUR_MUHURAT to "ꯐꯠꯇꯕ ꯃꯇꯝ — ꯑꯐꯕ ꯊꯕꯛ ꯌꯥꯡꯁꯤꯟꯅ ꯍꯧꯗꯣꯛꯀꯅꯨ",
+                PanchangTimingKind.VARJYAM to "ꯅꯛꯁꯇ꯭ꯔ ꯕꯔꯖ꯭ꯌ ꯃꯇꯝ — ꯑꯅꯧꯕ ꯍꯧꯕ ꯉꯥꯛꯊꯣꯛꯎ"
+            )
             else -> mapOf(
                 PanchangTimingKind.BRAHMA_MUHURTA to "Best pre-dawn window for meditation, yoga & study",
                 PanchangTimingKind.PRATAH_SANDHYA to "Sacred morning twilight for prayer & Surya Arghya",

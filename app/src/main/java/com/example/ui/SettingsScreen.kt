@@ -74,6 +74,7 @@ import com.example.data.holidays.StateHolidayFetchState
 import com.example.data.holidays.VisibilityPreset
 import com.example.data.panchang.AppAutoSyncState
 import com.example.localization.I18nCoreLanguage
+import com.example.localization.I18nFormatter
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalCalendarStrings
@@ -98,6 +99,7 @@ fun SettingsScreen(
     notificationsEnabled: Boolean,
     notificationLeadDays: Int,
     regionalOnlyAlerts: Boolean,
+    notificationReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet(),
     isCheckingAlerts: Boolean,
     nextUpcomingFestival: HolidayDatabase.UpcomingHoliday?,
     isSignedIn: Boolean,
@@ -115,6 +117,8 @@ fun SettingsScreen(
     onToggleNotifications: (Boolean) -> Unit,
     onSelectNotificationLeadDays: (Int) -> Unit,
     onToggleRegionalOnlyAlerts: (Boolean) -> Unit,
+    onToggleNotificationReligion: (HolidayReligion) -> Unit = {},
+    onSetNotificationReligions: (Set<HolidayReligion>) -> Unit = {},
     onCheckAlertsNow: () -> Unit,
     onSignInWithGoogle: () -> Unit,
     onSignOut: () -> Unit,
@@ -402,7 +406,7 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "12 Core Indic i18n Locales · Android Per-App Language Ready",
+                                    text = "22 Official Indian Languages + English · Instant Dynamic UI & Panchang",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -723,6 +727,52 @@ fun SettingsScreen(
                         )
                     }
 
+                    Text(
+                        text = "Cultural & Religious Calendars for Push Alerts",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val coreFour = setOf(
+                            HolidayReligion.HINDU,
+                            HolidayReligion.ISLAMIC,
+                            HolidayReligion.SIKH,
+                            HolidayReligion.CHRISTIAN
+                        )
+                        FilterChip(
+                            selected = notificationReligions.size == HolidayReligion.entries.size,
+                            onClick = { onSetNotificationReligions(HolidayReligion.entries.toSet()) },
+                            label = { Text("All Calendars") },
+                            modifier = Modifier.testTag("notification_religions_all_chip")
+                        )
+                        FilterChip(
+                            selected = notificationReligions == coreFour,
+                            onClick = { onSetNotificationReligions(coreFour) },
+                            label = { Text("Hindu · Islamic · Sikh · Christian") },
+                            modifier = Modifier.testTag("notification_religions_core4_chip")
+                        )
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        HolidayReligion.entries.forEach { religion ->
+                            val selected = notificationReligions.contains(religion)
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onToggleNotificationReligion(religion) },
+                                label = { Text(religion.localizedLabel(activeLanguage.code)) },
+                                modifier = Modifier.testTag("notification_religion_chip_${religion.name.lowercase()}")
+                            )
+                        }
+                    }
+
                     if (nextUpcomingFestival != null) {
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
@@ -730,17 +780,18 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             val title = nextUpcomingFestival.holiday.localizedTitle(activeLanguage.code)
-                            val countdown = when (nextUpcomingFestival.daysUntil) {
-                                0 -> "Today"
-                                1 -> "Tomorrow"
-                                else -> "In ${activeLanguage.formatNumber(nextUpcomingFestival.daysUntil, useNativeNumerals)} days"
-                            }
+                            val religionLabel = nextUpcomingFestival.holiday.religion.localizedLabel(activeLanguage.code)
+                            val countdown = I18nFormatter.formatRelativeDays(
+                                daysUntil = nextUpcomingFestival.daysUntil,
+                                language = activeLanguage,
+                                useNativeNumerals = useNativeNumerals
+                            )
                             Column(
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Next Upcoming Alert Target",
+                                    text = "Next Upcoming Alert Target · $religionLabel",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )

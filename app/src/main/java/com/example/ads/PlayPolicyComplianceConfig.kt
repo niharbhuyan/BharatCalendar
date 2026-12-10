@@ -19,6 +19,11 @@ data class GeneratedPlayPolicyUrls(
     val adMobAppId: String
 )
 
+data class AdMobDomainCheck(
+    val isCompatible: Boolean,
+    val warningMessage: String? = null
+)
+
 object PlayPolicyComplianceConfig {
     const val APP_NAME = "Bharat Calendar"
     const val PACKAGE_NAME = "com.niharsales.bharatcalendar"
@@ -39,6 +44,25 @@ object PlayPolicyComplianceConfig {
         return if (clean == "https://" || clean == "http://") DEFAULT_HOSTING_BASE_URL else clean
     }
 
+    fun checkDeveloperWebsiteForAdMob(rawUrl: String): AdMobDomainCheck {
+        val lower = rawUrl.trim().lowercase()
+        return when {
+            lower.isEmpty() -> AdMobDomainCheck(
+                isCompatible = false,
+                warningMessage = "Enter a public HTTPS domain where /app-ads.txt is hosted."
+            )
+            lower.contains("ais-dev-") || lower.contains("ais-pre-") || lower.contains(".run.app") -> AdMobDomainCheck(
+                isCompatible = false,
+                warningMessage = "AI Studio preview URLs (*.run.app) require authentication and return HTML instead of app-ads.txt. Set your Google Play Developer Website to a public domain (such as $DEFAULT_HOSTING_BASE_URL/ after deploying public/, GitHub Pages, or your own domain)."
+            )
+            lower.contains("sites.google.com") -> AdMobDomainCheck(
+                isCompatible = false,
+                warningMessage = "Google Sites URLs can host your Privacy Policy, but Google Sites does not serve root /app-ads.txt files for AdMob. Use a public root domain like $DEFAULT_HOSTING_BASE_URL/ or GitHub Pages as your Play Developer Website."
+            )
+            else -> AdMobDomainCheck(isCompatible = true)
+        }
+    }
+
     fun generateUrls(customBaseUrl: String = DEFAULT_HOSTING_BASE_URL): GeneratedPlayPolicyUrls {
         val base = normalizeBaseUrl(customBaseUrl)
         val isGoogleSitesUrl = base.contains("sites.google.com/view/", ignoreCase = true)
@@ -51,7 +75,7 @@ object PlayPolicyComplianceConfig {
         }
         val resolvedDeveloperSiteUrl = when {
             isGoogleSitesUrl -> base
-            isDefaultDomain -> LIVE_PRIVACY_POLICY_URL
+            isDefaultDomain -> "$DEFAULT_HOSTING_BASE_URL/"
             else -> "$base/"
         }
 

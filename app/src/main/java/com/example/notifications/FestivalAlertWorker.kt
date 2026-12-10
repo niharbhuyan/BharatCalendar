@@ -7,6 +7,7 @@ import androidx.work.workDataOf
 import com.example.data.firebase.CalendarEvent
 import com.example.data.firebase.CalendarRepository
 import com.example.data.holidays.HolidayDatabase
+import com.example.data.holidays.HolidayVisibilityStore
 import com.example.data.holidays.IndianState
 import com.example.data.local.GuestCalendarStore
 import com.example.localization.IndianLanguageRegistry
@@ -56,6 +57,8 @@ class FestivalAlertWorker(
         val useNativeNumerals = store.getUseNativeNumerals()
         val leadDays = store.getNotificationLeadDays()
         val regionalOnly = store.getRegionalOnlyAlerts()
+        val enabledReligions = store.getNotificationReligions()
+        val hiddenKeys = HolidayVisibilityStore(applicationContext).stateFlow.value.hiddenHolidayKeys
         val now = Calendar.getInstance()
 
         // 1. Evaluate synced Firestore / local personal event reminders
@@ -97,23 +100,26 @@ class FestivalAlertWorker(
             store.markEventRemindersNotified(newlyNotifiedEvents)
         }
 
-        // 2. Evaluate regional festival alerts
+        // 2. Evaluate regional & cultural festival alerts (Hindu, Islamic, Sikh, Christian, etc.)
         val upcomingInWindow = HolidayDatabase.upcomingHolidaysWithinDays(
             fromCalendar = now,
             withinDays = leadDays,
             state = activeState,
-            regionalOnly = regionalOnly
-        )
+            regionalOnly = regionalOnly,
+            enabledReligions = enabledReligions
+        ).filterNot { it.holiday.canonicalPreferenceKey() in hiddenKeys }
 
         val candidates = if (upcomingInWindow.isNotEmpty()) {
             upcomingInWindow
         } else if (isImmediateCheck) {
             listOfNotNull(
-                HolidayDatabase.nextUpcomingHoliday(
+                HolidayDatabase.upcomingHolidaysWithinDays(
                     fromCalendar = now,
+                    withinDays = 365,
                     state = activeState,
-                    regionalOnly = regionalOnly
-                )
+                    regionalOnly = regionalOnly,
+                    enabledReligions = enabledReligions
+                ).firstOrNull { it.holiday.canonicalPreferenceKey() !in hiddenKeys }
             )
         } else {
             emptyList()

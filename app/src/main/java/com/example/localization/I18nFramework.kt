@@ -127,7 +127,8 @@ object I18nLocaleManager {
         "kas" to "ks",
         "san" to "sa",
         "nep" to "ne",
-        "snd" to "sd"
+        "snd" to "sd",
+        "bod" to "brx"
     )
 
     /**
@@ -315,6 +316,7 @@ object I18nFormatter {
         val n = language.formatNumber(count, useNativeNumerals)
         return when (language.code.lowercase(Locale.ROOT)) {
             "hi", "mai", "doi" -> "$n त्योहार"
+            "brx" -> "$n फोरबो"
             "ne" -> "$n चाडपर्व"
             "sa" -> "$n पर्वाणि"
             "kok" -> "$n परब"
@@ -330,6 +332,8 @@ object I18nFormatter {
             "ml" -> if (count == 1) "$n ഉത്സവം" else "$n ഉത്സവങ്ങൾ"
             "pa" -> "$n ਤਿਉਹਾਰ"
             "as" -> "${n}টা উৎসৱ"
+            "sat" -> "$n ᱯᱚᱨᱚᱵᱽ"
+            "mni" -> "$n ꯀꯨꯝꯃꯩ"
             else -> if (count == 1) "$n holiday" else "$n holidays"
         }
     }
@@ -347,6 +351,7 @@ object I18nFormatter {
         if (daysUntil == 1) {
             return when (code) {
                 "hi", "mai", "doi" -> "कल"
+                "brx" -> "गाबोन"
                 "ne" -> "भोलि"
                 "sa" -> "श्वः"
                 "kok" -> "फाल्यां"
@@ -362,12 +367,15 @@ object I18nFormatter {
                 "ml" -> "നാളെ"
                 "pa" -> "ਕੱਲ੍ਹ"
                 "as" -> "কাইলৈ"
+                "sat" -> "ᱜᱟᱯᱟ"
+                "mni" -> "ꯍꯌꯦꯡ"
                 else -> "Tomorrow"
             }
         }
         if (daysUntil > 1) {
             return when (code) {
                 "hi", "mai", "doi" -> "$n दिन में"
+                "brx" -> "$n सान उनाव"
                 "ne" -> "$n दिनमा"
                 "sa" -> "$n दिनेषु"
                 "kok" -> "$n दिसांनी"
@@ -383,11 +391,14 @@ object I18nFormatter {
                 "ml" -> "$n ദിവസത്തിനുള്ളിൽ"
                 "pa" -> "$n ਦਿਨਾਂ ਵਿੱਚ"
                 "as" -> "$n দিনৰ পিছত"
+                "sat" -> "$n ᱢᱟᱦᱟ ᱛᱟᱭᱚᱢ"
+                "mni" -> "$n ꯅꯨꯃꯤꯠ ꯇꯨꯡꯗ"
                 else -> "In $n days"
             }
         }
         return when (code) {
             "hi", "mai", "doi" -> "$n दिन पहले"
+            "brx" -> "$n सान सिगां"
             "ne" -> "$n दिन अघि"
             "sa" -> "$n दिनपूर्वम्"
             "kok" -> "$n दिसां आदीं"
@@ -403,6 +414,8 @@ object I18nFormatter {
             "ml" -> "$n ദിവസം മുമ്പ്"
             "pa" -> "$n ਦਿਨ ਪਹਿਲਾਂ"
             "as" -> "$n দিন আগতে"
+            "sat" -> "$n ᱢᱟᱦᱟ ᱞᱟᱦᱟ"
+            "mni" -> "$n ꯅꯨꯃꯤꯠ ꯃꯃꯥꯡꯗ"
             else -> "$n days ago"
         }
     }

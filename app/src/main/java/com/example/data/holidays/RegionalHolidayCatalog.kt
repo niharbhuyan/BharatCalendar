@@ -963,6 +963,72 @@ internal object RegionalHolidayCatalog {
             gazetted = false,
             religion = HolidayReligion.CIVIC_CULTURAL,
             datesByYear = mapOf(2025 to (12 to 27), 2026 to (12 to 27), 2027 to (12 to 27))
+        ),
+        ExtendedFestivalTemplate(
+            key = "maghi_sikh",
+            defaultName = "Maghi (Chali Mukte Remembrance)",
+            localizedNames = mapOf(
+                "pa" to "ਮਾਘੀ (ਚਾਲੀ ਮੁਕਤੇ)", "hi" to "माघी (चाली मुक्ते स्मृति)",
+                "bn" to "মাঘী", "mr" to "माघी", "ta" to "மாகி", "te" to "మాఘి"
+            ),
+            states = setOf(IndianState.PUNJAB, IndianState.CHANDIGARH, IndianState.HARYANA, IndianState.DELHI),
+            significance = CulturalSignificance.RELIGIOUS,
+            tradition = "Sikh Historical Commemoration (Sri Muktsar Sahib)",
+            description = "Observed across Punjab and North India honoring the forty liberated martyrs (Chali Mukte) at Sri Muktsar Sahib.",
+            gazetted = false,
+            religion = HolidayReligion.SIKH,
+            datesByYear = mapOf(2025 to (1 to 14), 2026 to (1 to 14), 2027 to (1 to 14))
+        ),
+        ExtendedFestivalTemplate(
+            key = "bandi_chhor_divas",
+            defaultName = "Bandi Chhor Divas",
+            localizedNames = mapOf(
+                "pa" to "ਬੰਦੀ ਛੋੜ ਦਿਵਸ", "hi" to "बंदी छोड़ दिवस",
+                "mr" to "बंदी छोड दिवस", "bn" to "বন্দী ছোড় দিবস", "ta" to "பந்தி சோர் திவாஸ்", "te" to "బందీ చోర్ దివస్"
+            ),
+            states = setOf(IndianState.ALL_INDIA),
+            significance = CulturalSignificance.RELIGIOUS,
+            tradition = "Sikh Festival of Liberation (Sri Harmandir Sahib)",
+            description = "Celebrates the release of Guru Hargobind Sahib Ji and 52 rulers with Deepmala illuminations at the Golden Temple, Amritsar.",
+            gazetted = false,
+            religion = HolidayReligion.SIKH,
+            datesByYear = mapOf(2025 to (10 to 21), 2026 to (11 to 8), 2027 to (10 to 29))
+        ),
+        ExtendedFestivalTemplate(
+            key = "palm_sunday",
+            defaultName = "Palm Sunday (Hosanna Sunday)",
+            localizedNames = mapOf(
+                "ml" to "ഓശാന ഞായർ", "ta" to "குருத்தோலை ஞாயிறு", "hi" to "पाम संडे (खजूर रविवार)",
+                "mr" to "पाम संडे", "bn" to "পাম সানডে", "te" to "పామ్ సండే"
+            ),
+            states = setOf(
+                IndianState.KERALA, IndianState.GOA, IndianState.TAMIL_NADU,
+                IndianState.MIZORAM, IndianState.MEGHALAYA, IndianState.NAGALAND, IndianState.ALL_INDIA
+            ),
+            significance = CulturalSignificance.RELIGIOUS,
+            tradition = "Christian Holy Week Beginning",
+            description = "Marks the beginning of Holy Week with palm-frond processions across churches in Kerala, Goa, Tamil Nadu, and the North-East.",
+            gazetted = false,
+            religion = HolidayReligion.CHRISTIAN,
+            datesByYear = mapOf(2025 to (4 to 13), 2026 to (3 to 29), 2027 to (3 to 21))
+        ),
+        ExtendedFestivalTemplate(
+            key = "christmas_eve",
+            defaultName = "Christmas Eve",
+            localizedNames = mapOf(
+                "hi" to "क्रिसमस की पूर्व संध्या", "ml" to "ക്രിസ്മസ് രാത്രി", "ta" to "கிறிஸ்துமஸ் ஈவ்",
+                "mr" to "नाताळ पूर्वसंध्येला", "bn" to "বড়দিনের আগের সন্ধ্যা", "te" to "క్రిస్మస్ ఈవ్"
+            ),
+            states = setOf(
+                IndianState.GOA, IndianState.KERALA, IndianState.MEGHALAYA,
+                IndianState.MIZORAM, IndianState.NAGALAND, IndianState.MANIPUR, IndianState.PUDUCHERRY
+            ),
+            significance = CulturalSignificance.RELIGIOUS,
+            tradition = "Christian Midnight Vigil & Carols",
+            description = "Observed with vibrant midnight church services, Crib displays, and star lanterns across Goa, Kerala, and the North-East.",
+            gazetted = false,
+            religion = HolidayReligion.CHRISTIAN,
+            datesByYear = mapOf(2025 to (12 to 24), 2026 to (12 to 24), 2027 to (12 to 24))
         )
     )
 }

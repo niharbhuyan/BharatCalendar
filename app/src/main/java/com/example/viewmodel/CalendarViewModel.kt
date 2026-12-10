@@ -271,6 +271,9 @@ class CalendarViewModel(
     private val _regionalOnlyAlerts = MutableStateFlow(guestStore.getRegionalOnlyAlerts())
     val regionalOnlyAlerts: StateFlow<Boolean> = _regionalOnlyAlerts.asStateFlow()
 
+    private val _notificationReligions = MutableStateFlow(guestStore.getNotificationReligions())
+    val notificationReligions: StateFlow<Set<HolidayReligion>> = _notificationReligions.asStateFlow()
+
     private val _isCheckingAlerts = MutableStateFlow(false)
     val isCheckingAlerts: StateFlow<Boolean> = _isCheckingAlerts.asStateFlow()
 
@@ -319,13 +322,21 @@ class CalendarViewModel(
     }
 
     val nextUpcomingFestival: StateFlow<HolidayDatabase.UpcomingHoliday?> =
-        combine(_selectedState, _regionalOnlyAlerts, holidayVisibilityPrefs) { state, regionalOnly, prefs ->
+        combine(
+            _selectedState,
+            _regionalOnlyAlerts,
+            _notificationReligions,
+            holidayVisibilityPrefs
+        ) { state, regionalOnly, enabledReligions, prefs ->
             HolidayDatabase.upcomingHolidaysWithinDays(
                 fromCalendar = Calendar.getInstance(),
                 withinDays = 365,
                 state = state,
-                regionalOnly = regionalOnly
-            ).firstOrNull { HolidayVisibilityEngine.isHolidayVisible(it.holiday, state, prefs) }
+                regionalOnly = regionalOnly,
+                enabledReligions = enabledReligions
+            ).firstOrNull {
+                it.holiday.canonicalPreferenceKey() !in prefs.hiddenHolidayKeys
+            }
         }
             .flowOn(Dispatchers.Default)
             .stateIn(
@@ -1326,6 +1337,19 @@ class CalendarViewModel(
             leadDays = _notificationLeadDays.value,
             regionalOnly = _regionalOnlyAlerts.value
         )
+        FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
+    }
+
+    fun toggleNotificationReligion(religion: HolidayReligion) {
+        val updated = _notificationReligions.value.toMutableSet().apply {
+            if (!add(religion)) remove(religion)
+        }
+        setNotificationReligions(updated)
+    }
+
+    fun setNotificationReligions(religions: Set<HolidayReligion>) {
+        _notificationReligions.value = religions
+        guestStore.saveNotificationReligions(religions)
         FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
     }
 

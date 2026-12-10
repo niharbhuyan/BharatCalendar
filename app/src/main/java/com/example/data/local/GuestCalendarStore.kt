@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import com.example.data.firebase.CalendarEvent
 import com.example.data.firebase.EventCategory
+import com.example.data.holidays.HolidayReligion
 import com.example.data.panchang.JapamalaState
 import com.example.data.panchang.LunarAnniversaryRecord
 import com.example.data.panchang.LunarAnniversaryType
@@ -220,6 +221,20 @@ class GuestCalendarStore(context: Context) {
             .putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled)
             .putInt(KEY_NOTIFICATION_LEAD_DAYS, leadDays.coerceIn(0, 14))
             .putBoolean(KEY_REGIONAL_ONLY_ALERTS, regionalOnly)
+            .apply()
+    }
+
+    fun getNotificationReligions(): Set<HolidayReligion> {
+        val raw = prefs.getStringSet(KEY_NOTIFICATION_RELIGIONS, null)
+            ?: return HolidayReligion.entries.toSet()
+        return raw.mapNotNull { name ->
+            runCatching { HolidayReligion.valueOf(name) }.getOrNull()
+        }.toSet()
+    }
+
+    fun saveNotificationReligions(religions: Set<HolidayReligion>) {
+        prefs.edit()
+            .putStringSet(KEY_NOTIFICATION_RELIGIONS, religions.map { it.name }.toSet())
             .apply()
     }
 
@@ -622,6 +637,7 @@ class GuestCalendarStore(context: Context) {
         private const val KEY_NOTIFICATIONS_ENABLED = "festival_notifications_enabled"
         private const val KEY_NOTIFICATION_LEAD_DAYS = "festival_notification_lead_days"
         private const val KEY_REGIONAL_ONLY_ALERTS = "festival_regional_only_alerts"
+        private const val KEY_NOTIFICATION_RELIGIONS = "festival_notification_religions"
         private const val KEY_NOTIFIED_FESTIVAL_KEYS = "notified_festival_keys"
         private const val KEY_NOTIFIED_EVENT_KEYS = "notified_personal_event_keys"
         private const val KEY_EVENTS_JSON = "guest_events_json"

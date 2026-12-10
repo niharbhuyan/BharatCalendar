@@ -350,9 +350,9 @@ fun LaunchLanguageScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     if (showAllScheduled) {
-                                        "Show Featured 14 Languages"
+                                        "Show Core 14 Featured Languages"
                                     } else {
-                                        previewStrings.otherLanguagesOption
+                                        "${previewStrings.otherLanguagesOption} (22 Official + English)"
                                     }
                                 )
                             }

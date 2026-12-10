@@ -22,8 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -43,8 +46,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,18 +61,21 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ai.FestivalLookupScope
+import com.example.data.ai.GroundedLookupLocalization
 import com.example.data.ai.GroundedUpcomingHoliday
 import com.example.data.ai.GroundedUpcomingMuhurta
 import com.example.data.ai.GroundingSource
+import com.example.data.ai.RegionalLookupPresets
 import com.example.data.holidays.IndianState
 import com.example.localization.I18nFormatter
 import com.example.localization.IndianLanguage
 import com.example.viewmodel.GroundedLookupUiState
 
 /**
- * Interactive real-time Google Search-grounded Festival & Muhurta lookup card.
- * Fetches verified upcoming regional Indian holidays and auspicious IST Muhurta windows
- * anchored on today's date, the selected Indian State/UT, regional Panjika, and active language.
+ * Interactive real-time Google Search-grounded Regional Festival & Muhurta lookup card.
+ * Supports querying up-to-date regional festival dates across any of India's 36 States/UTs or
+ * Pan-India side-by-side comparison, custom queries, quick regional presets, year selection,
+ * calendar date jumping, greeting card creation, and clickable Google Search web sources.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -81,12 +90,47 @@ fun GroundedFestivalLookupCard(
     onJumpToDateIso: (String) -> Unit,
     onOpenSourceUrl: (String) -> Unit,
     onDismissResult: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRunRegionalLookup: ((FestivalLookupScope, IndianState, Int, String) -> Unit)? = null,
+    onCreateGreetingCard: ((GroundedUpcomingHoliday) -> Unit)? = null
 ) {
+    val labels = remember(language.code) { GroundedLookupLocalization.labelsFor(language) }
     var customQuery by rememberSaveable { mutableStateOf("") }
     var lastScope by rememberSaveable { mutableStateOf(FestivalLookupScope.UPCOMING_30_DAYS) }
+    var lookupTargetStateCode by rememberSaveable { mutableStateOf(selectedState.code) }
+    var lookupTargetYear by rememberSaveable { mutableIntStateOf(displayedYear) }
+    var hasUserOverriddenRegion by rememberSaveable { mutableStateOf(false) }
+    var showRegionPicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedState.code) {
+        if (!hasUserOverriddenRegion) {
+            lookupTargetStateCode = selectedState.code
+        }
+    }
+    LaunchedEffect(displayedYear) {
+        lookupTargetYear = displayedYear
+    }
+
+    val targetState = remember(lookupTargetStateCode) {
+        IndianState.fromCode(lookupTargetStateCode)
+    }
+    val targetStateLabel = if (targetState == IndianState.ALL_INDIA) {
+        labels.allIndiaLabel
+    } else {
+        targetState.displayName
+    }
+
     val isBusy = lookupState is GroundedLookupUiState.Loading ||
         lookupState is GroundedLookupUiState.Streaming
+
+    fun triggerLookup(scope: FestivalLookupScope, queryText: String, overrideState: IndianState = targetState) {
+        lastScope = scope
+        if (onRunRegionalLookup != null) {
+            onRunRegionalLookup.invoke(scope, overrideState, lookupTargetYear, queryText)
+        } else {
+            onRunLookup(scope, queryText)
+        }
+    }
 
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -102,6 +146,7 @@ fun GroundedFestivalLookupCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -118,7 +163,7 @@ fun GroundedFestivalLookupCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.TravelExplore,
-                            contentDescription = "Real-time Search-grounded festival and Muhurta lookup",
+                            contentDescription = labels.cardTitle,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
                                 .padding(8.dp)
@@ -127,12 +172,12 @@ fun GroundedFestivalLookupCard(
                     }
                     Column {
                         Text(
-                            text = "Live Festival & Muhurta Lookup",
+                            text = labels.cardTitle,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Google Search grounded · ${selectedState.displayName} · ${language.nativeName}",
+                            text = "$targetStateLabel · ${language.formatNumber(lookupTargetYear, useNativeNumerals)} · ${language.nativeName}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -156,7 +201,7 @@ fun GroundedFestivalLookupCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "Live",
+                            text = labels.liveBadge,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onTertiaryContainer
@@ -165,7 +210,74 @@ fun GroundedFestivalLookupCard(
                 }
             }
 
-            // Quick real-time lookup preset chips
+            // Inline Region (All India / App State / 36 States & UTs) & Year Selector
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = targetState == IndianState.ALL_INDIA,
+                    enabled = !isBusy,
+                    onClick = {
+                        hasUserOverriddenRegion = true
+                        lookupTargetStateCode = IndianState.ALL_INDIA.code
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(15.dp))
+                    },
+                    label = { Text(labels.allIndiaLabel) },
+                    modifier = Modifier.testTag("lookup_region_all_india_chip")
+                )
+
+                if (selectedState != IndianState.ALL_INDIA) {
+                    FilterChip(
+                        selected = targetState == selectedState,
+                        enabled = !isBusy,
+                        onClick = {
+                            hasUserOverriddenRegion = false
+                            lookupTargetStateCode = selectedState.code
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(15.dp))
+                        },
+                        label = { Text(selectedState.displayName) },
+                        modifier = Modifier.testTag("lookup_region_current_state_chip")
+                    )
+                }
+
+                AssistChip(
+                    onClick = { showRegionPicker = true },
+                    enabled = !isBusy,
+                    leadingIcon = {
+                        Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(15.dp))
+                    },
+                    label = {
+                        Text(
+                            if (targetState != IndianState.ALL_INDIA && targetState != selectedState) {
+                                "${targetState.displayName} ▾"
+                            } else {
+                                labels.changeStateLabel
+                            }
+                        )
+                    },
+                    modifier = Modifier.testTag("lookup_region_picker_chip")
+                )
+
+                listOf(2025, 2026, 2027).forEach { yr ->
+                    FilterChip(
+                        selected = lookupTargetYear == yr,
+                        enabled = !isBusy,
+                        onClick = { lookupTargetYear = yr },
+                        label = { Text(language.formatNumber(yr, useNativeNumerals)) },
+                        modifier = Modifier.testTag("lookup_year_chip_$yr")
+                    )
+                }
+            }
+
+            // Lookup scope preset chips
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -175,6 +287,7 @@ fun GroundedFestivalLookupCard(
                 listOf(
                     FestivalLookupScope.UPCOMING_30_DAYS,
                     FestivalLookupScope.STATE_HOLIDAYS,
+                    FestivalLookupScope.PAN_INDIA_COMPARE,
                     FestivalLookupScope.SHUBH_MUHURTAS,
                     FestivalLookupScope.MULTI_FAITH
                 ).forEach { scope ->
@@ -182,14 +295,19 @@ fun GroundedFestivalLookupCard(
                         selected = lastScope == scope && lookupState !is GroundedLookupUiState.Idle,
                         enabled = !isBusy,
                         onClick = {
-                            lastScope = scope
-                            onRunLookup(scope, "")
+                            val effectiveState = if (scope == FestivalLookupScope.PAN_INDIA_COMPARE) {
+                                IndianState.ALL_INDIA
+                            } else {
+                                targetState
+                            }
+                            triggerLookup(scope, "", overrideState = effectiveState)
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = when (scope) {
                                     FestivalLookupScope.SHUBH_MUHURTAS -> Icons.Rounded.Schedule
                                     FestivalLookupScope.STATE_HOLIDAYS -> Icons.Rounded.EventAvailable
+                                    FestivalLookupScope.PAN_INDIA_COMPARE -> Icons.Rounded.CompareArrows
                                     FestivalLookupScope.MULTI_FAITH -> Icons.Rounded.AutoAwesome
                                     else -> Icons.Rounded.CalendarMonth
                                 },
@@ -197,7 +315,7 @@ fun GroundedFestivalLookupCard(
                                 modifier = Modifier.size(15.dp)
                             )
                         },
-                        label = { Text(scope.label) },
+                        label = { Text(labels.labelForScope(scope)) },
                         modifier = Modifier.testTag("lookup_scope_chip_${scope.name.lowercase()}")
                     )
                 }
@@ -215,7 +333,7 @@ fun GroundedFestivalLookupCard(
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     placeholder = {
                         Text(
-                            text = "Lookup ${selectedState.displayName} holidays or Muhurta…",
+                            text = "${labels.searchPlaceholderPrefix} ($targetStateLabel)…",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -227,8 +345,7 @@ fun GroundedFestivalLookupCard(
                         onSearch = {
                             val trimmed = customQuery.trim()
                             if (trimmed.isNotEmpty() && !isBusy) {
-                                lastScope = FestivalLookupScope.CUSTOM
-                                onRunLookup(FestivalLookupScope.CUSTOM, trimmed)
+                                triggerLookup(FestivalLookupScope.CUSTOM, trimmed)
                             }
                         }
                     ),
@@ -240,11 +357,9 @@ fun GroundedFestivalLookupCard(
                     onClick = {
                         val trimmed = customQuery.trim()
                         if (trimmed.isNotEmpty()) {
-                            lastScope = FestivalLookupScope.CUSTOM
-                            onRunLookup(FestivalLookupScope.CUSTOM, trimmed)
+                            triggerLookup(FestivalLookupScope.CUSTOM, trimmed)
                         } else {
-                            lastScope = FestivalLookupScope.UPCOMING_30_DAYS
-                            onRunLookup(FestivalLookupScope.UPCOMING_30_DAYS, "")
+                            triggerLookup(FestivalLookupScope.UPCOMING_30_DAYS, "")
                         }
                     },
                     enabled = !isBusy,
@@ -256,7 +371,43 @@ fun GroundedFestivalLookupCard(
                     if (isBusy) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Search", style = MaterialTheme.typography.labelLarge)
+                        Text(labels.searchButton, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+
+            // Quick multi-state festival comparison presets
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = labels.quickIdeasLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RegionalLookupPresets.quickQueries.forEach { preset ->
+                        AssistChip(
+                            onClick = {
+                                val builtQuery = preset.queryForStateAndYear(targetState, lookupTargetYear)
+                                customQuery = builtQuery
+                                triggerLookup(preset.preferredScope, builtQuery)
+                            },
+                            enabled = !isBusy,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.TravelExplore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            label = { Text(preset.chipLabel, style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.testTag("lookup_quick_preset_${preset.id}")
+                        )
                     }
                 }
             }
@@ -264,7 +415,7 @@ fun GroundedFestivalLookupCard(
             when (lookupState) {
                 is GroundedLookupUiState.Idle -> {
                     Text(
-                        text = "Tap any preset above or enter a custom festival/Muhurta query to fetch real-time Google Search-grounded dates, IST Muhurat windows ($activeAlmanacName), and sources for ${selectedState.displayName} (${language.formatNumber(displayedYear, useNativeNumerals)}).",
+                        text = "$activeAlmanacName · $targetStateLabel (${language.formatNumber(lookupTargetYear, useNativeNumerals)}) — ${labels.searchingSubtitle}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -287,19 +438,21 @@ fun GroundedFestivalLookupCard(
                             CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Searching ${lookupState.queryTitle}…",
+                                    text = "${labels.searchingPrefix}: ${lookupState.queryTitle}",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Fetching verified dates, IST Muhurtas & regional calendars via Google Search",
+                                    text = labels.searchingSubtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(
                                 onClick = onDismissResult,
-                                modifier = Modifier.testTag("grounded_lookup_dismiss_button")
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("grounded_lookup_dismiss_button")
                             ) {
                                 Icon(Icons.Rounded.Close, contentDescription = "Cancel lookup")
                             }
@@ -332,7 +485,7 @@ fun GroundedFestivalLookupCard(
                                 ) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                     Text(
-                                        text = "Streaming live results: ${lookupState.queryTitle}",
+                                        text = "${labels.streamingPrefix}: ${lookupState.queryTitle}",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -341,7 +494,9 @@ fun GroundedFestivalLookupCard(
                                 }
                                 IconButton(
                                     onClick = onDismissResult,
-                                    modifier = Modifier.testTag("grounded_lookup_dismiss_button")
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("grounded_lookup_dismiss_button")
                                 ) {
                                     Icon(Icons.Rounded.Close, contentDescription = "Dismiss lookup")
                                 }
@@ -353,6 +508,7 @@ fun GroundedFestivalLookupCard(
                             )
                             if (lookupState.sources.isNotEmpty()) {
                                 GroundedSourceChipRow(
+                                    heading = labels.verifiedSourcesLabel,
                                     sources = lookupState.sources,
                                     onOpenSourceUrl = onOpenSourceUrl
                                 )
@@ -379,13 +535,16 @@ fun GroundedFestivalLookupCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Lookup failed · ${lookupState.queryTitle}",
+                                    text = "${labels.errorPrefix} · ${lookupState.queryTitle}",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(onClick = onDismissResult) {
+                                IconButton(
+                                    onClick = onDismissResult,
+                                    modifier = Modifier.size(48.dp)
+                                ) {
                                     Icon(
                                         Icons.Rounded.Close,
                                         contentDescription = "Dismiss error",
@@ -400,11 +559,13 @@ fun GroundedFestivalLookupCard(
                             )
                             OutlinedButton(
                                 onClick = {
-                                    onRunLookup(lookupState.scope, customQuery.trim())
+                                    triggerLookup(lookupState.scope, customQuery.trim())
                                 },
-                                modifier = Modifier.testTag("grounded_lookup_retry_button")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("grounded_lookup_retry_button")
                             ) {
-                                Text("Retry Live Lookup")
+                                Text(labels.retryButton)
                             }
                         }
                     }
@@ -436,14 +597,16 @@ fun GroundedFestivalLookupCard(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "${result.upcomingHolidays.size} holidays · ${result.upcomingMuhurtas.size} Muhurtas · ${result.sources.size} sources",
+                                        text = "${language.formatNumber(result.upcomingHolidays.size, useNativeNumerals)} ${labels.holidaysCountWord} · ${language.formatNumber(result.upcomingMuhurtas.size, useNativeNumerals)} ${labels.muhurtasCountWord} · ${language.formatNumber(result.sources.size, useNativeNumerals)} ${labels.sourcesCountWord}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                                 IconButton(
                                     onClick = onDismissResult,
-                                    modifier = Modifier.testTag("grounded_lookup_dismiss_button")
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("grounded_lookup_dismiss_button")
                                 ) {
                                     Icon(Icons.Rounded.Close, contentDescription = "Close lookup results")
                                 }
@@ -466,7 +629,7 @@ fun GroundedFestivalLookupCard(
 
                             if (result.upcomingHolidays.isNotEmpty()) {
                                 Text(
-                                    text = "Upcoming Verified Regional Holidays",
+                                    text = labels.verifiedHolidaysTitle,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -477,7 +640,10 @@ fun GroundedFestivalLookupCard(
                                             holiday = holiday,
                                             language = language,
                                             useNativeNumerals = useNativeNumerals,
-                                            onJumpToDateIso = onJumpToDateIso
+                                            jumpLabel = labels.jumpToDateLabel,
+                                            createCardLabel = labels.createCardLabel,
+                                            onJumpToDateIso = onJumpToDateIso,
+                                            onCreateGreetingCard = onCreateGreetingCard
                                         )
                                     }
                                 }
@@ -488,7 +654,7 @@ fun GroundedFestivalLookupCard(
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 }
                                 Text(
-                                    text = "Upcoming Auspicious Muhurtas (IST)",
+                                    text = labels.upcomingMuhurtasTitle,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.tertiary
@@ -499,6 +665,7 @@ fun GroundedFestivalLookupCard(
                                             muhurta = muhurta,
                                             language = language,
                                             useNativeNumerals = useNativeNumerals,
+                                            jumpLabel = labels.jumpToDateLabel,
                                             onJumpToDateIso = onJumpToDateIso
                                         )
                                     }
@@ -507,7 +674,7 @@ fun GroundedFestivalLookupCard(
 
                             if (result.searchQueries.isNotEmpty()) {
                                 Text(
-                                    text = "Google Search Queries: ${result.searchQueries.joinToString(" · ")}",
+                                    text = "${labels.searchQueriesLabel}: ${result.searchQueries.joinToString(" · ")}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -515,6 +682,7 @@ fun GroundedFestivalLookupCard(
 
                             if (result.sources.isNotEmpty()) {
                                 GroundedSourceChipRow(
+                                    heading = labels.verifiedSourcesLabel,
                                     sources = result.sources,
                                     onOpenSourceUrl = onOpenSourceUrl
                                 )
@@ -525,6 +693,18 @@ fun GroundedFestivalLookupCard(
             }
         }
     }
+
+    if (showRegionPicker) {
+        StatePickerDialog(
+            selectedState = targetState,
+            onSelectState = { picked ->
+                hasUserOverriddenRegion = picked != selectedState
+                lookupTargetStateCode = picked.code
+                showRegionPicker = false
+            },
+            onDismiss = { showRegionPicker = false }
+        )
+    }
 }
 
 @Composable
@@ -532,7 +712,10 @@ private fun GroundedHolidayItemRow(
     holiday: GroundedUpcomingHoliday,
     language: IndianLanguage,
     useNativeNumerals: Boolean,
-    onJumpToDateIso: (String) -> Unit
+    jumpLabel: String,
+    createCardLabel: String,
+    onJumpToDateIso: (String) -> Unit,
+    onCreateGreetingCard: ((GroundedUpcomingHoliday) -> Unit)?
 ) {
     val formattedDate = formatIsoDateLocalized(holiday.dateIso, language, useNativeNumerals)
     Surface(
@@ -543,7 +726,7 @@ private fun GroundedHolidayItemRow(
     ) {
         Column(
             modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -564,17 +747,18 @@ private fun GroundedHolidayItemRow(
                         )
                     }
                 }
-                AssistChip(
-                    onClick = { onJumpToDateIso(holiday.dateIso) },
-                    label = { Text(formattedDate, style = MaterialTheme.typography.labelSmall) },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Rounded.CalendarMonth,
-                            contentDescription = "Jump to ${holiday.dateIso}",
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        text = formattedDate,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
             }
             Text(
                 text = "${holiday.religionLabel} · ${holiday.regionLabel}",
@@ -588,6 +772,37 @@ private fun GroundedHolidayItemRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AssistChip(
+                    onClick = { onJumpToDateIso(holiday.dateIso) },
+                    label = { Text(jumpLabel, style = MaterialTheme.typography.labelSmall) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.CalendarMonth,
+                            contentDescription = "Jump to ${holiday.dateIso}",
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                )
+                if (onCreateGreetingCard != null) {
+                    AssistChip(
+                        onClick = { onCreateGreetingCard(holiday) },
+                        label = { Text(createCardLabel, style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.Palette,
+                                contentDescription = createCardLabel,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    )
+                }
+            }
         }
     }
 }
@@ -597,6 +812,7 @@ private fun GroundedMuhurtaItemRow(
     muhurta: GroundedUpcomingMuhurta,
     language: IndianLanguage,
     useNativeNumerals: Boolean,
+    jumpLabel: String,
     onJumpToDateIso: (String) -> Unit
 ) {
     val formattedDate = formatIsoDateLocalized(muhurta.dateIso, language, useNativeNumerals)
@@ -623,6 +839,13 @@ private fun GroundedMuhurtaItemRow(
                 )
                 AssistChip(
                     onClick = { onJumpToDateIso(muhurta.dateIso) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.CalendarMonth,
+                            contentDescription = jumpLabel,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    },
                     label = { Text(formattedDate, style = MaterialTheme.typography.labelSmall) }
                 )
             }
@@ -664,12 +887,13 @@ private fun GroundedMuhurtaItemRow(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroundedSourceChipRow(
+    heading: String,
     sources: List<GroundingSource>,
     onOpenSourceUrl: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            text = "Verified Web Sources",
+            text = heading,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
         )

@@ -24,7 +24,7 @@ class PlayPolicyAndAdMobUrlsTest {
         val urls = PlayPolicyComplianceConfig.generateUrls()
         assertEquals("https://gen-lang-client-0354340513.web.app", urls.baseDomainUrl)
         assertEquals(
-            "https://sites.google.com/view/bharat-calendar-privacy",
+            "https://gen-lang-client-0354340513.web.app/",
             urls.developerWebsiteUrl
         )
         assertEquals(
@@ -41,6 +41,26 @@ class PlayPolicyAndAdMobUrlsTest {
         )
         assertEquals(AdMobConfig.APP_ADS_TXT_LINE, urls.appAdsTxtContent)
         assertEquals(AdMobConfig.APP_ID, urls.adMobAppId)
+    }
+
+    @Test
+    fun admobDomainCheckFlagsAiStudioPreviewAndGoogleSitesDomains() {
+        val aiStudioCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
+            "https://ais-dev-om5rsf22wxxclflaszhhtg-613265325843.asia-east1.run.app"
+        )
+        assertFalse(aiStudioCheck.isCompatible)
+        assertTrue(aiStudioCheck.warningMessage?.contains("run.app") == true)
+
+        val googleSitesCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
+            "https://sites.google.com/view/bharat-calendar-privacy"
+        )
+        assertFalse(googleSitesCheck.isCompatible)
+        assertTrue(googleSitesCheck.warningMessage?.contains("Google Sites") == true)
+
+        val firebaseCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
+            "https://gen-lang-client-0354340513.web.app"
+        )
+        assertTrue(firebaseCheck.isCompatible)
     }
 
     @Test

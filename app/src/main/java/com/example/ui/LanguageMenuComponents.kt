@@ -286,12 +286,15 @@ fun PersistentLanguageBottomBar(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(50),
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(50))
                         .clickable { showDropdown = true }
                         .testTag("persistent_language_dropdown_trigger")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -357,12 +360,15 @@ fun PersistentLanguageBottomBar(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 shape = RoundedCornerShape(50),
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(50))
                     .clickable { onOpenLanguageBottomSheet() }
                     .testTag("persistent_language_sheet_trigger")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -516,10 +522,46 @@ fun LanguageSwitcherBottomSheet(
                 }
             }
 
+            // Quick-switch strip for major Indian languages (Hindi, Tamil, Telugu, Bengali, Marathi, English, etc.)
+            val majorQuickCodes = remember {
+                listOf("hi", "ta", "te", "bn", "mr", "en", "gu", "kn", "ml", "pa", "or")
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Major Indian Languages (1-Tap Switch)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    majorQuickCodes.forEach { code ->
+                        val lang = IndianLanguageRegistry.byCode(code)
+                        val isSelected = lang.code == activeLanguage.code
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onSelectLanguage(lang.code) },
+                            label = {
+                                Text(
+                                    text = "${lang.nativeName} · ${lang.englishName}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            modifier = Modifier.testTag("sheet_quick_lang_${lang.code}")
+                        )
+                    }
+                }
+            }
+
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp),
+                    .heightIn(max = 390.dp),
                 contentPadding = PaddingValues(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {

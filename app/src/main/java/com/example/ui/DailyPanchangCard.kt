@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Brightness3
@@ -39,6 +41,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.AlertDialog
@@ -59,6 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +88,7 @@ import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
+import com.example.localization.I18nFormatter
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
 import com.example.notifications.DailyPanchangNotificationScheduler
@@ -136,6 +142,7 @@ fun DailyPanchangCard(
     }
     var showLocationPickerDialog by remember { mutableStateOf(false) }
     var showTraditionalPanchangSheet by remember { mutableStateOf(false) }
+    var showCardLanguageDropdown by remember { mutableStateOf(false) }
 
     val activePanchang = if (focusCurrentDateOnly && !isSelectedDateSameAsToday) {
         currentDatePanchang
@@ -226,7 +233,7 @@ fun DailyPanchangCard(
                                     modifier = Modifier.testTag("panchang_current_date_badge")
                                 ) {
                                     Text(
-                                        text = "TODAY",
+                                        text = strings.today,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -298,7 +305,7 @@ fun DailyPanchangCard(
                 }
             }
 
-            // Current Date vs Selected Date + Udaya Sunrise vs Live Moment Mode Strip
+            // Quick Language Selector (22 Official Indian Languages + English) + Date/Sunrise Mode Strip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -306,13 +313,60 @@ fun DailyPanchangCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .clickable { showCardLanguageDropdown = true }
+                            .testTag("panchang_card_language_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Translate,
+                                contentDescription = strings.switchLanguageLabel,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "${language.nativeName} · ${language.englishName}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowDropDown,
+                                contentDescription = strings.otherLanguagesOption,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    LanguageSwitcherDropdownMenu(
+                        expanded = showCardLanguageDropdown,
+                        activeLanguage = language,
+                        onDismiss = { showCardLanguageDropdown = false },
+                        onSelectLanguage = onSelectLanguage,
+                        onOpenOtherLanguages = onOpenAllLanguages
+                    )
+                }
+
                 if (!isSelectedDateSameAsToday) {
                     FilterChip(
                         selected = focusCurrentDateOnly,
                         onClick = { focusCurrentDateOnly = true },
                         label = {
                             Text(
-                                text = "Current Date (${currentDatePanchang.dateIso})",
+                                text = "${strings.today} (${formatText(currentDatePanchang.dateIso)})",
                                 style = MaterialTheme.typography.labelSmall
                             )
                         },
@@ -330,7 +384,13 @@ fun DailyPanchangCard(
                         onClick = { focusCurrentDateOnly = false },
                         label = {
                             Text(
-                                text = "Selected (${selectedDate.toIso()})",
+                                text = I18nFormatter.formatShortDate(
+                                    year = selectedDate.year,
+                                    monthOneBased = selectedDate.month,
+                                    day = selectedDate.day,
+                                    language = language,
+                                    useNativeNumerals = useNativeNumerals
+                                ),
                                 style = MaterialTheme.typography.labelSmall
                             )
                         },
@@ -343,7 +403,7 @@ fun DailyPanchangCard(
                     onClick = { onToggleLiveMomentMode(false) },
                     label = {
                         Text(
-                            text = "Udaya Sunrise (${activePanchang.sunriseTime})",
+                            text = "${traditionalLabels.udayaSunriseLabel} (${formatText(activePanchang.sunriseTime)})",
                             style = MaterialTheme.typography.labelSmall
                         )
                     },
@@ -362,7 +422,7 @@ fun DailyPanchangCard(
                     onClick = { onToggleLiveMomentMode(true) },
                     label = {
                         Text(
-                            text = "Live Moment (Tatkalika)",
+                            text = traditionalLabels.liveMomentLabel,
                             style = MaterialTheme.typography.labelSmall
                         )
                     },
@@ -421,8 +481,8 @@ fun DailyPanchangCard(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${activePanchang.coordinatesLabel} · Suryodaya ${activePanchang.sunriseTime} · ${
-                                        if (useLiveMomentMode) "Live IST Anchor" else "Udaya Sunrise Anchor"
+                                    text = "${formatText(activePanchang.coordinatesLabel)} · ${strings.sunriseLabel} ${formatText(activePanchang.sunriseTime)} · ${
+                                        if (useLiveMomentMode) traditionalLabels.liveMomentLabel else traditionalLabels.udayaSunriseLabel
                                     }",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
@@ -539,9 +599,73 @@ fun DailyPanchangCard(
                 karanaLabel = strings.karanaLabel
             )
 
+            // Vedic Vara (Weekday), Ayana & Ritu (Season) Metadata Strip
+            val vedicContextParts = listOfNotNull(
+                activePanchang.varaName.takeIf { it.isNotBlank() }?.let {
+                    if (activePanchang.varaLordName.isNotBlank()) {
+                        "${traditionalLabels.varaLabel}: $it (${activePanchang.varaLordName})"
+                    } else {
+                        "${traditionalLabels.varaLabel}: $it"
+                    }
+                },
+                activePanchang.ayanaName.takeIf { it.isNotBlank() }?.let {
+                    "${traditionalLabels.ayanaLabel}: $it"
+                },
+                activePanchang.rituName.takeIf { it.isNotBlank() }?.let {
+                    "${traditionalLabels.rituLabel}: $it"
+                }
+            )
+            if (vedicContextParts.isNotEmpty()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("panchang_vedic_context_strip")
+                ) {
+                    Text(
+                        text = vedicContextParts.joinToString("  ·  "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-            // Solar Timings & Location-Accurate Localized Muhurat Windows
+            // Solar Timings & Location-Accurate Localized Muhurat Windows (Abhijit Muhurat + Rahu Kaal highlighted)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SolarTimingTile(
+                    icon = Icons.Rounded.WbSunny,
+                    label = "${traditionalLabels.shubhBadge} · ${
+                        TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.ABHIJIT_MUHURAT)
+                    }",
+                    value = formatText(activePanchang.abhijitMuhurat),
+                    highlightTone = TimingHighlightTone.AUSPICIOUS,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("panchang_abhijit_muhurat_tile")
+                )
+                SolarTimingTile(
+                    icon = Icons.Rounded.WarningAmber,
+                    label = "${traditionalLabels.ashubhBadge} · ${
+                        TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.RAHU_KAAL)
+                    }",
+                    value = formatText(activePanchang.rahuKaal),
+                    highlightTone = TimingHighlightTone.CAUTION,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("panchang_rahu_kaal_tile")
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -560,24 +684,6 @@ fun DailyPanchangCard(
                     } else {
                         formatText(activePanchang.abhijitMuhurat)
                     },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SolarTimingTile(
-                    icon = Icons.Rounded.WbSunny,
-                    label = TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.ABHIJIT_MUHURAT),
-                    value = formatText(activePanchang.abhijitMuhurat),
-                    modifier = Modifier.weight(1f)
-                )
-                SolarTimingTile(
-                    icon = Icons.Rounded.NightsStay,
-                    label = TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.RAHU_KAAL),
-                    value = formatText(activePanchang.rahuKaal),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -629,6 +735,13 @@ fun DailyPanchangCard(
                     }
                 }
             }
+
+            // Daily Vedic Panchang Detail View (Rahu Kalam Spotlight + Daylight Timeline + Expandable 4-Limb Vedic Analysis)
+            InlineDailyVedicPanchangDetailSection(
+                panchang = activePanchang,
+                language = language,
+                useNativeNumerals = useNativeNumerals
+            )
 
             // Launch Full Traditional Indian Panchang Patra View (5 Limbs + All Auspicious/Inauspicious Timings + 23 Languages)
             FilledTonalButton(
@@ -1546,41 +1659,71 @@ private fun PanchangElementTile(
     }
 }
 
+private enum class TimingHighlightTone {
+    NEUTRAL,
+    AUSPICIOUS,
+    CAUTION
+}
+
 @Composable
 private fun SolarTimingTile(
     icon: ImageVector,
     label: String,
     value: String,
+    highlightTone: TimingHighlightTone = TimingHighlightTone.NEUTRAL,
     modifier: Modifier = Modifier
 ) {
+    val containerColor = when (highlightTone) {
+        TimingHighlightTone.AUSPICIOUS -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        TimingHighlightTone.CAUTION -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.42f)
+        TimingHighlightTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+    val borderColor = when (highlightTone) {
+        TimingHighlightTone.AUSPICIOUS -> MaterialTheme.colorScheme.primary.copy(alpha = 0.40f)
+        TimingHighlightTone.CAUTION -> MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
+        TimingHighlightTone.NEUTRAL -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    }
+    val iconTint = when (highlightTone) {
+        TimingHighlightTone.AUSPICIOUS -> MaterialTheme.colorScheme.primary
+        TimingHighlightTone.CAUTION -> MaterialTheme.colorScheme.error
+        TimingHighlightTone.NEUTRAL -> MaterialTheme.colorScheme.secondary
+    }
+    val labelColor = when (highlightTone) {
+        TimingHighlightTone.AUSPICIOUS -> MaterialTheme.colorScheme.primary
+        TimingHighlightTone.CAUTION -> MaterialTheme.colorScheme.error
+        TimingHighlightTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = containerColor,
         shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(16.dp)
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(17.dp)
             )
             Column {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (highlightTone == TimingHighlightTone.NEUTRAL) FontWeight.Normal else FontWeight.SemiBold,
+                    color = labelColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }

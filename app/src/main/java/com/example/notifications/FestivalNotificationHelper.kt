@@ -18,6 +18,7 @@ import com.example.R
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
+import com.example.localization.I18nFormatter
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalizationFramework
 import kotlin.math.abs
@@ -29,6 +30,14 @@ data class DailyPanchangNotificationContent(
     val dateIso: String,
     val tithiHighlight: String,
     val nakshatraHighlight: String
+)
+
+data class FestivalNotificationContent(
+    val title: String,
+    val body: String,
+    val bigTextBody: String,
+    val religionLabel: String,
+    val regionLabel: String
 )
 
 object FestivalNotificationHelper {
@@ -163,6 +172,37 @@ object FestivalNotificationHelper {
         }
     }
 
+    fun formatFestivalNotificationContent(
+        holiday: HolidayRecord,
+        languageCode: String,
+        useNativeNumerals: Boolean,
+        state: IndianState,
+        daysUntil: Int
+    ): FestivalNotificationContent {
+        val language = IndianLanguageRegistry.byCode(languageCode)
+        val strings = LocalizationFramework.stringsFor(language.code)
+        val localizedTitle = holiday.localizedTitle(language.code)
+        val countdownPrefix = I18nFormatter.formatRelativeDays(daysUntil, language, useNativeNumerals)
+        val religionLabel = holiday.religion.localizedLabel(language.code)
+        val regionLabel = if (holiday.isPanIndia()) {
+            strings.allStates
+        } else if (state != IndianState.ALL_INDIA && holiday.states.contains(state)) {
+            state.displayName
+        } else {
+            holiday.states.joinToString(", ") { it.displayName }
+        }
+        val title = "$countdownPrefix: $localizedTitle"
+        val body = "$religionLabel · $regionLabel — ${holiday.description}"
+        val bigTextBody = "$religionLabel · $regionLabel (${holiday.tradition})\n${holiday.description}"
+        return FestivalNotificationContent(
+            title = title,
+            body = body,
+            bigTextBody = bigTextBody,
+            religionLabel = religionLabel,
+            regionLabel = regionLabel
+        )
+    }
+
     fun postFestivalNotification(
         context: Context,
         holiday: HolidayRecord,
@@ -174,24 +214,13 @@ object FestivalNotificationHelper {
         if (!hasNotificationPermission(context)) return false
         createNotificationChannel(context)
 
-        val language = IndianLanguageRegistry.byCode(languageCode)
-        val localizedTitle = holiday.localizedTitle(language.code)
-        val countdownPrefix = when (daysUntil) {
-            0 -> "Today"
-            1 -> "Tomorrow"
-            else -> "In ${language.formatNumber(daysUntil, useNativeNumerals)} days"
-        }
-
-        val regionLabel = if (holiday.isPanIndia()) {
-            "All India"
-        } else if (state != IndianState.ALL_INDIA && holiday.states.contains(state)) {
-            state.displayName
-        } else {
-            holiday.states.joinToString(", ") { it.displayName }
-        }
-
-        val title = "$countdownPrefix: $localizedTitle"
-        val body = "$regionLabel · ${holiday.significance.displayName} — ${holiday.description}"
+        val content = formatFestivalNotificationContent(
+            holiday = holiday,
+            languageCode = languageCode,
+            useNativeNumerals = useNativeNumerals,
+            state = state,
+            daysUntil = daysUntil
+        )
 
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -209,9 +238,9 @@ object FestivalNotificationHelper {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_bharat)
             .apply { if (brandLargeIcon != null) setLargeIcon(brandLargeIcon) }
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentTitle(content.title)
+            .setContentText(content.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(content.bigTextBody))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
@@ -236,11 +265,7 @@ object FestivalNotificationHelper {
         createNotificationChannel(context)
 
         val language = IndianLanguageRegistry.byCode(languageCode)
-        val countdownPrefix = when (daysUntil) {
-            0 -> "Today"
-            1 -> "Tomorrow"
-            else -> "In ${language.formatNumber(daysUntil, useNativeNumerals)} days"
-        }
+        val countdownPrefix = I18nFormatter.formatRelativeDays(daysUntil, language, useNativeNumerals)
         val timeSegment = event.timeLabel?.takeIf { it.isNotBlank() }?.let { " at $it" } ?: ""
         val categoryLabel = event.parsedCategory().label
         val noteLine = event.notes?.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""

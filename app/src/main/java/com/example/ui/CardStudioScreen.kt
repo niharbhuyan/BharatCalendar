@@ -3,6 +3,7 @@ package com.example.ui
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,15 +31,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,16 +63,19 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ai.CardOverlayTheme
 import com.example.data.ai.FestivalGreetingCatalog
 import com.example.data.ai.GreetingCardFestival
+import com.example.data.ai.GreetingWishTone
 import com.example.data.ai.ImageAspectRatioOption
 import com.example.data.ai.ImageQualityTier
 import com.example.data.ai.ImageResolutionOption
 import com.example.localization.IndianLanguage
+import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalCalendarStrings
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.GreetingWishUiState
@@ -105,9 +113,23 @@ fun CardStudioScreen(
     onQualityTierChange: (ImageQualityTier) -> Unit,
     onResolutionChange: (ImageResolutionOption) -> Unit,
     onAspectRatioChange: (ImageAspectRatioOption) -> Unit,
-    onGenerate: (String) -> Unit
+    onGenerate: (String) -> Unit,
+    wishTone: GreetingWishTone = GreetingWishTone.TRADITIONAL_BLESSING,
+    traditionalSalutationText: String = "",
+    aiWishSuggestions: List<String> = emptyList(),
+    artEditInstruction: String = "",
+    onWishToneChange: (GreetingWishTone) -> Unit = {},
+    onApplyAiWishSuggestion: (String) -> Unit = {},
+    onGenerateCompleteAiCard: () -> Unit = {},
+    onArtEditInstructionChange: (String) -> Unit = {},
+    onRefineArtwork: (String?) -> Unit = {},
+    onSelectLanguage: (String) -> Unit = {},
+    onOpenAllLanguages: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
+    val uiLabels = remember(language.code) {
+        FestivalGreetingCatalog.uiLabelsFor(language)
+    }
     val context = LocalContext.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     var showFestivalPicker by remember { mutableStateOf(false) }
@@ -117,21 +139,23 @@ fun CardStudioScreen(
         allCalendarFestivals.distinctBy { it.defaultName }.take(8)
     }
 
+    val quickLanguages = remember(language.code) {
+        val core = IndianLanguageRegistry.allLanguages.filter { it.isCoreFeatured }
+        if (core.any { it.code.equals(language.code, ignoreCase = true) }) {
+            core
+        } else {
+            listOf(language) + core
+        }
+    }
+
     LaunchedEffect(language.code, allCalendarFestivals.firstOrNull()?.id) {
         onSyncLanguageDefault(allCalendarFestivals.firstOrNull())
     }
 
-    val artStyles = listOf(
-        "Tanjore Gold",
-        "Odisha Pattachitra",
-        "Madhubani Folk",
-        "Marigold Watercolor",
-        "Kashmiri Papier-Mache",
-        "Minimalist Editorial"
-    )
+    val artStyles = FestivalGreetingCatalog.artStyles
 
     val headerSection: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -160,565 +184,804 @@ fun CardStudioScreen(
                 }
             }
             Text(
-                text = "Select a festival from your calendar and create a 4K AI greeting card with custom ${language.nativeName} wishes.",
+                text = uiLabels.studioSubtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            // Inline 23-Language Switcher Strip for Instant Regional Wish & Card Script Switching
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("card_studio_language_strip"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalButton(
+                    onClick = onOpenAllLanguages,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("card_studio_all_languages_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Translate,
+                        contentDescription = strings.switchLanguageLabel,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "${language.nativeName} (23)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                quickLanguages.forEach { itemLang ->
+                    val selected = itemLang.code.equals(language.code, ignoreCase = true)
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectLanguage(itemLang.code) },
+                        label = {
+                            Text(
+                                text = itemLang.nativeName,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        modifier = Modifier.testTag("card_studio_lang_${itemLang.code}")
+                    )
+                }
+            }
         }
     }
 
     val festivalPickerCard: @Composable () -> Unit = {
         Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "1. Festival from Calendar",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = selectedFestival?.let {
-                                    "${it.displayTitle(language.code)} · ${it.dateIso}"
-                                } ?: "Tap a festival below or browse calendar",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        FilledTonalButton(
-                            onClick = { showFestivalPicker = true },
-                            modifier = Modifier.testTag("pick_calendar_festival_button")
-                        ) {
-                            Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Browse (${allCalendarFestivals.size})")
-                        }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = uiLabels.step1FestivalTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = selectedFestival?.let {
+                                "${it.displayTitle(language.code)} · ${it.dateIso}"
+                            } ?: "Tap a festival below or browse calendar",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    FilledTonalButton(
+                        onClick = { showFestivalPicker = true },
+                        modifier = Modifier.testTag("pick_calendar_festival_button")
                     ) {
-                        quickFestivals.forEach { fest ->
-                            FilterChip(
-                                selected = selectedFestival?.id == fest.id,
-                                onClick = { onSelectFestival(fest) },
-                                label = {
-                                    Text(
-                                        text = fest.displayTitle(language.code),
-                                        maxLines = 1
-                                    )
-                                },
-                                modifier = Modifier.testTag("quick_festival_chip_${fest.id}")
-                            )
-                        }
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Browse (${allCalendarFestivals.size})")
                     }
+                }
 
-                    val targetShareFestival = selectedFestival ?: allCalendarFestivals.firstOrNull()
-                    if (targetShareFestival != null) {
-                        OutlinedButton(
-                            onClick = {
-                                activeSharePayload = FestivalSharePayload.fromGreetingCardFestival(
-                                    festival = targetShareFestival,
-                                    language = language,
-                                    useNativeNumerals = true,
-                                    state = com.example.data.holidays.IndianState.ALL_INDIA,
-                                    almanacName = "Bharat Panchang",
-                                    customTitle = greetingTitleText,
-                                    customWish = greetingMessageText
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quickFestivals.forEach { fest ->
+                        FilterChip(
+                            selected = selectedFestival?.id == fest.id,
+                            onClick = { onSelectFestival(fest) },
+                            label = {
+                                Text(
+                                    text = fest.displayTitle(language.code),
+                                    maxLines = 1
                                 )
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("card_studio_share_invite_or_card_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                            modifier = Modifier.testTag("quick_festival_chip_${fest.id}")
+                        )
+                    }
+                }
+
+                // One-Tap Complete Firebase AI Greeting Card Button (Localized Wish + Festive Artwork)
+                Button(
+                    onClick = onGenerateCompleteAiCard,
+                    enabled = uiState !is ImageStudioUiState.Loading && greetingWishState !is GreetingWishUiState.Loading,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("generate_complete_ai_card_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = uiLabels.oneTapFullCardButton,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                val targetShareFestival = selectedFestival ?: allCalendarFestivals.firstOrNull()
+                if (targetShareFestival != null) {
+                    OutlinedButton(
+                        onClick = {
+                            activeSharePayload = FestivalSharePayload.fromGreetingCardFestival(
+                                festival = targetShareFestival,
+                                language = language,
+                                useNativeNumerals = true,
+                                state = com.example.data.holidays.IndianState.ALL_INDIA,
+                                almanacName = "Bharat Panchang",
+                                customTitle = greetingTitleText,
+                                customWish = greetingMessageText
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Share Calendar Invite (.ics) or Instant Card")
-                        }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("card_studio_share_invite_or_card_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Share Calendar Invite (.ics) or Instant Card")
                     }
                 }
             }
+        }
     }
 
     val greetingTextCard: @Composable () -> Unit = {
         Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Text(
+                        text = uiLabels.step2WishTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = onResetWishTemplate,
+                        modifier = Modifier.testTag("reset_wish_template_button")
                     ) {
-                        Text(
-                            text = "2. Text in ${language.nativeName}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        TextButton(
-                            onClick = onResetWishTemplate,
-                            modifier = Modifier.testTag("reset_wish_template_button")
-                        ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Default Wish")
-                        }
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Default Wish")
                     }
+                }
 
+                // Greeting Tone Selector Chips
+                Text(
+                    text = uiLabels.wishToneLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GreetingWishTone.entries.forEach { toneOpt ->
+                        FilterChip(
+                            selected = wishTone == toneOpt,
+                            onClick = { onWishToneChange(toneOpt) },
+                            label = {
+                                Text(
+                                    text = toneOpt.localizedLabel(language.code),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            modifier = Modifier.testTag("wish_tone_chip_${toneOpt.name.lowercase()}")
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = greetingTitleText,
+                    onValueChange = onGreetingTitleChange,
+                    label = { Text("Festival Heading (${language.nativeName})") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("card_title_input")
+                )
+
+                OutlinedTextField(
+                    value = greetingMessageText,
+                    onValueChange = onGreetingMessageChange,
+                    label = { Text("Custom Greeting Message (${language.nativeName})") },
+                    placeholder = { Text("Write a personalized blessing or festive wish in ${language.nativeName}…") },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("card_message_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(
-                        value = greetingTitleText,
-                        onValueChange = onGreetingTitleChange,
-                        label = { Text("Festival Heading (${language.nativeName})") },
+                        value = recipientName,
+                        onValueChange = onRecipientNameChange,
+                        label = { Text("To (Optional)") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("card_title_input")
+                            .weight(1f)
+                            .testTag("card_recipient_input")
                     )
-
                     OutlinedTextField(
-                        value = greetingMessageText,
-                        onValueChange = onGreetingMessageChange,
-                        label = { Text("Custom Greeting Message (${language.nativeName})") },
-                        placeholder = { Text("Write a personalized blessing or festive wish in ${language.nativeName}…") },
-                        minLines = 2,
-                        maxLines = 4,
+                        value = senderName,
+                        onValueChange = onSenderNameChange,
+                        label = { Text("From (Optional)") },
+                        singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("card_message_input")
+                            .weight(1f)
+                            .testTag("card_sender_input")
                     )
+                }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = recipientName,
-                            onValueChange = onRecipientNameChange,
-                            label = { Text("To (Optional)") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("card_recipient_input")
-                        )
-                        OutlinedTextField(
-                            value = senderName,
-                            onValueChange = onSenderNameChange,
-                            label = { Text("From (Optional)") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("card_sender_input")
-                        )
+                FilledTonalButton(
+                    onClick = onGenerateAiWish,
+                    enabled = greetingWishState !is GreetingWishUiState.Loading,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("ai_write_wish_button")
+                ) {
+                    if (greetingWishState is GreetingWishUiState.Loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(uiLabels.aiComposingWishLabel)
+                    } else {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(uiLabels.aiComposeWishButton)
                     }
+                }
 
-                    FilledTonalButton(
-                        onClick = onGenerateAiWish,
-                        enabled = greetingWishState !is GreetingWishUiState.Loading,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ai_write_wish_button")
+                // Tappable AI Wish Variations returned by Firebase AI structured package
+                if (aiWishSuggestions.size > 1) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.testTag("ai_wish_suggestions_section")
                     ) {
-                        if (greetingWishState is GreetingWishUiState.Loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Composing ${language.nativeName} Wish…")
-                        } else {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Write Personalized ${language.nativeName} Wish with AI")
-                        }
-                    }
-
-                    if (greetingWishState is GreetingWishUiState.Error) {
                         Text(
-                            text = greetingWishState.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            text = uiLabels.aiAlternativesLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
                         )
-                    }
-
-                    Text(
-                        text = "Card Text Layout",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CardOverlayTheme.entries.forEach { theme ->
-                            FilterChip(
-                                selected = overlayTheme == theme,
-                                onClick = { onOverlayThemeChange(theme) },
-                                label = { Text(theme.label) },
-                                modifier = Modifier.testTag("card_overlay_${theme.name.lowercase()}")
-                            )
+                        aiWishSuggestions.forEachIndexed { idx, candidate ->
+                            val isSelected = greetingMessageText.trim() == candidate.trim()
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(role = Role.Button) { onApplyAiWishSuggestion(candidate) }
+                                    .testTag("ai_wish_variation_chip_$idx")
+                            ) {
+                                Text(
+                                    text = candidate,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
                 }
+
+                if (greetingWishState is GreetingWishUiState.Error) {
+                    Text(
+                        text = greetingWishState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Text(
+                    text = "Card Text Layout",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CardOverlayTheme.entries.forEach { theme ->
+                        FilterChip(
+                            selected = overlayTheme == theme,
+                            onClick = { onOverlayThemeChange(theme) },
+                            label = { Text(theme.label) },
+                            modifier = Modifier.testTag("card_overlay_${theme.name.lowercase()}")
+                        )
+                    }
+                }
             }
+        }
     }
 
     val artworkControlsCard: @Composable () -> Unit = {
         Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Text(
+                    text = uiLabels.step3ArtTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                OutlinedTextField(
+                    value = prompt,
+                    onValueChange = onPromptChange,
+                    label = { Text("Festival Artwork Description") },
+                    placeholder = { Text("Describe motifs, festive lights, flowers, and mood…") },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("art_prompt_input")
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = "3. Artwork Style & Generation",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    OutlinedTextField(
-                        value = prompt,
-                        onValueChange = onPromptChange,
-                        label = { Text("Festival Artwork Description") },
-                        placeholder = { Text("Describe motifs, festive lights, flowers, and mood…") },
-                        minLines = 2,
-                        maxLines = 4,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("art_prompt_input")
-                    )
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        artStyles.forEach { style ->
-                            FilterChip(
-                                selected = artStyle == style,
-                                onClick = { onArtStyleChange(style) },
-                                label = { Text(style) }
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ImageQualityTier.entries.forEach { tier ->
-                            FilterChip(
-                                selected = qualityTier == tier,
-                                onClick = { onQualityTierChange(tier) },
-                                label = {
-                                    Column(modifier = Modifier.padding(vertical = 2.dp)) {
-                                        Text(tier.label, fontWeight = FontWeight.SemiBold)
-                                        Text(
-                                            text = if (tier == ImageQualityTier.STUDIO_PRO) "Studio Quality" else "Fast Default",
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("image_model_${tier.name.lowercase()}")
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ImageResolutionOption.entries.forEach { sizeOpt ->
-                            FilterChip(
-                                selected = resolution == sizeOpt,
-                                onClick = { onResolutionChange(sizeOpt) },
-                                label = { Text(sizeOpt.label, fontWeight = FontWeight.Bold) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("image_size_${sizeOpt.label.lowercase()}")
-                            )
-                        }
-                    }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        ImageAspectRatioOption.entries.forEach { ratioOpt ->
-                            FilterChip(
-                                selected = aspectRatio == ratioOpt,
-                                onClick = { onAspectRatioChange(ratioOpt) },
-                                label = { Text(ratioOpt.label) },
-                                modifier = Modifier.testTag("aspect_ratio_${ratioOpt.label.replace(":", "_")}")
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = {
-                            val base = prompt.trim().ifBlank {
-                                selectedFestival?.let {
-                                    FestivalGreetingCatalog.buildVisualPrompt(it, artStyle)
-                                } ?: "Vibrant Indian festive greeting card with brass diyas and marigold garlands in $artStyle aesthetic; clean space for greeting text; no embedded text"
-                            }
-                            onGenerate(base)
-                        },
-                        enabled = uiState !is ImageStudioUiState.Loading,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("generate_art_button")
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("${strings.generateArtButton} (${resolution.label} · ${aspectRatio.label})")
+                    artStyles.forEach { style ->
+                        FilterChip(
+                            selected = artStyle == style,
+                            onClick = { onArtStyleChange(style) },
+                            label = { Text(style) }
+                        )
                     }
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ImageQualityTier.entries.forEach { tier ->
+                        FilterChip(
+                            selected = qualityTier == tier,
+                            onClick = { onQualityTierChange(tier) },
+                            label = {
+                                Column(modifier = Modifier.padding(vertical = 2.dp)) {
+                                    Text(tier.label, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = if (tier == ImageQualityTier.STUDIO_PRO) "Studio Quality" else "Fast Default",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("image_model_${tier.name.lowercase()}")
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ImageResolutionOption.entries.forEach { sizeOpt ->
+                        FilterChip(
+                            selected = resolution == sizeOpt,
+                            onClick = { onResolutionChange(sizeOpt) },
+                            label = { Text(sizeOpt.label, fontWeight = FontWeight.Bold) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("image_size_${sizeOpt.label.lowercase()}")
+                        )
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ImageAspectRatioOption.entries.forEach { ratioOpt ->
+                        FilterChip(
+                            selected = aspectRatio == ratioOpt,
+                            onClick = { onAspectRatioChange(ratioOpt) },
+                            label = { Text(ratioOpt.label) },
+                            modifier = Modifier.testTag("aspect_ratio_${ratioOpt.label.replace(":", "_")}")
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val base = prompt.trim().ifBlank {
+                            selectedFestival?.let {
+                                FestivalGreetingCatalog.buildVisualPrompt(it, artStyle)
+                            } ?: "Vibrant Indian festive greeting card with brass diyas and marigold garlands in $artStyle aesthetic; clean space for greeting text; no embedded text"
+                        }
+                        onGenerate(base)
+                    },
+                    enabled = uiState !is ImageStudioUiState.Loading,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("generate_art_button")
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("${strings.generateArtButton} (${resolution.label} · ${aspectRatio.label})")
+                }
             }
+        }
     }
 
     val previewCard: @Composable () -> Unit = {
         when (uiState) {
-                is ImageStudioUiState.Idle -> {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(22.dp),
-                        modifier = Modifier.fillMaxWidth()
+            is ImageStudioUiState.Idle -> {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(34.dp)
-                            )
-                            Text(
-                                text = "Your personalized ${language.nativeName} greeting card preview will appear here after generation.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                is ImageStudioUiState.Loading -> {
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CircularProgressIndicator()
-                            Text(
-                                text = "Creating ${uiState.sizeLabel} greeting card (${uiState.ratioLabel})…",
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Text(
-                                text = "${uiState.modelLabel} synthesis typically takes 20–60 seconds.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                is ImageStudioUiState.Success -> {
-                    val signature = remember(senderName, language.code) {
-                        FestivalGreetingCatalog.formatSignatureLine(senderName, language.code)
-                    }
-                    val dateSubtitle = selectedFestival?.dateIso.orEmpty()
-                    val brandLogoBitmap = remember(context) {
-                        runCatching {
-                            android.graphics.BitmapFactory.decodeResource(
-                                context.resources,
-                                com.example.R.drawable.bharat_calendar_emblem_round
-                            )
-                        }.getOrNull()
-                    }
-                    val composedCardBitmap = remember(
-                        uiState.bitmap,
-                        greetingTitleText,
-                        greetingMessageText,
-                        signature,
-                        dateSubtitle,
-                        overlayTheme,
-                        language.isRtl,
-                        ultraHd4k.enabled,
-                        resolution,
-                        brandLogoBitmap
-                    ) {
-                        GreetingCardBitmapRenderer.composePersonalizedCardBitmap(
-                            baseArtwork = uiState.bitmap,
-                            festivalTitle = greetingTitleText,
-                            greetingMessage = greetingMessageText,
-                            signatureLine = signature,
-                            dateSubtitle = dateSubtitle,
-                            overlayTheme = overlayTheme,
-                            isRtl = language.isRtl,
-                            enable4kUpscale = ultraHd4k.enabled || resolution == ImageResolutionOption.SIZE_4K,
-                            logoBitmap = brandLogoBitmap
+                        Icon(
+                            Icons.Rounded.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Text(
+                            text = "Your personalized ${language.nativeName} greeting card preview will appear here after generation.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    val renderedDimBadge = remember(composedCardBitmap.width, composedCardBitmap.height) {
-                        GreetingCardBitmapRenderer.resolutionBadgeFor(composedCardBitmap)
-                    }
+                }
+            }
 
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.testTag("generated_card_preview")
+            is ImageStudioUiState.Loading -> {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        CircularProgressIndicator()
+                        Text(
+                            text = "Creating ${uiState.sizeLabel} greeting card (${uiState.ratioLabel})…",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "${uiState.modelLabel} synthesis typically takes 20–60 seconds.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            is ImageStudioUiState.Success -> {
+                val signature = remember(senderName, language.code) {
+                    FestivalGreetingCatalog.formatSignatureLine(senderName, language.code)
+                }
+                val dateSubtitle = remember(selectedFestival?.dateIso, traditionalSalutationText) {
+                    listOfNotNull(
+                        traditionalSalutationText.takeIf { it.isNotBlank() },
+                        selectedFestival?.dateIso?.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                }
+                val brandLogoBitmap = remember(context) {
+                    runCatching {
+                        android.graphics.BitmapFactory.decodeResource(
+                            context.resources,
+                            com.example.R.drawable.bharat_calendar_emblem_round
+                        )
+                    }.getOrNull()
+                }
+                val composedCardBitmap = remember(
+                    uiState.bitmap,
+                    greetingTitleText,
+                    greetingMessageText,
+                    signature,
+                    dateSubtitle,
+                    overlayTheme,
+                    language.isRtl,
+                    ultraHd4k.enabled,
+                    resolution,
+                    brandLogoBitmap
+                ) {
+                    GreetingCardBitmapRenderer.composePersonalizedCardBitmap(
+                        baseArtwork = uiState.bitmap,
+                        festivalTitle = greetingTitleText,
+                        greetingMessage = greetingMessageText,
+                        signatureLine = signature,
+                        dateSubtitle = dateSubtitle,
+                        overlayTheme = overlayTheme,
+                        isRtl = language.isRtl,
+                        enable4kUpscale = ultraHd4k.enabled || resolution == ImageResolutionOption.SIZE_4K,
+                        logoBitmap = brandLogoBitmap
+                    )
+                }
+                val renderedDimBadge = remember(composedCardBitmap.width, composedCardBitmap.height) {
+                    GreetingCardBitmapRenderer.resolutionBadgeFor(composedCardBitmap)
+                }
+
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.testTag("generated_card_preview")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
+                            Image(
+                                bitmap = composedCardBitmap.asImageBitmap(),
+                                contentDescription = "Personalized ${language.nativeName} festival greeting card",
+                                contentScale = ContentScale.Fit,
+                                filterQuality = ultraHd4k.filterQuality,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp)),
-                                contentAlignment = Alignment.Center
+                                    .height(if (ultraHd4k.is4kViewport) 480.dp else 360.dp)
+                            )
+                        }
+
+                        Text(
+                            text = "${uiState.modelLabel} · $renderedDimBadge · ${uiState.ratioLabel} · ${language.nativeName}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    val saved = GreetingCardBitmapRenderer.saveGreetingCardToGallery(context, composedCardBitmap)
+                                    Toast.makeText(
+                                        context,
+                                        if (saved) "Greeting card saved to Photos gallery" else "Unable to save image",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("save_art_gallery_button")
                             ) {
-                                Image(
-                                    bitmap = composedCardBitmap.asImageBitmap(),
-                                    contentDescription = "Personalized ${language.nativeName} festival greeting card",
-                                    contentScale = ContentScale.Fit,
-                                    filterQuality = ultraHd4k.filterQuality,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(if (ultraHd4k.is4kViewport) 480.dp else 360.dp)
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(uiLabels.saveCardLabel)
+                            }
+
+                            Button(
+                                onClick = {
+                                    val ok = GreetingCardBitmapRenderer.shareGreetingCard(
+                                        context = context,
+                                        bitmap = composedCardBitmap,
+                                        festivalTitle = greetingTitleText,
+                                        greetingMessage = greetingMessageText
+                                    )
+                                    if (!ok) {
+                                        Toast.makeText(context, "Unable to open share sheet", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("share_card_button")
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(uiLabels.shareCardLabel)
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                        // Firebase AI Image-to-Image Festive Artwork Refinement Panel
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("card_studio_refine_artwork_panel")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = uiLabels.refineArtworkLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
 
-                            Text(
-                                text = "${uiState.modelLabel} · $renderedDimBadge · ${uiState.ratioLabel} · ${language.nativeName}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FestivalGreetingCatalog.quickArtworkRefinements.forEachIndexed { idx, preset ->
+                                    FilterChip(
+                                        selected = artEditInstruction == preset,
+                                        onClick = {
+                                            onArtEditInstructionChange(preset)
+                                            onRefineArtwork(preset)
+                                        },
+                                        label = {
+                                            Text(
+                                                text = preset,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("quick_refine_chip_$idx")
+                                    )
+                                }
+                            }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                OutlinedTextField(
+                                    value = artEditInstruction,
+                                    onValueChange = onArtEditInstructionChange,
+                                    placeholder = { Text(uiLabels.refineArtworkPlaceholder) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("refine_art_input")
+                                )
                                 FilledTonalButton(
-                                    onClick = {
-                                        val saved = GreetingCardBitmapRenderer.saveGreetingCardToGallery(context, composedCardBitmap)
-                                        Toast.makeText(
-                                            context,
-                                            if (saved) "Greeting card saved to Photos gallery" else "Unable to save image",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
+                                    onClick = { onRefineArtwork(artEditInstruction) },
+                                    enabled = artEditInstruction.isNotBlank(),
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("save_art_gallery_button")
+                                        .heightIn(min = 48.dp)
+                                        .testTag("refine_art_button")
                                 ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Save Card")
+                                    Text(uiLabels.refineArtworkButton)
                                 }
-
-                                Button(
-                                    onClick = {
-                                        val ok = GreetingCardBitmapRenderer.shareGreetingCard(
-                                            context = context,
-                                            bitmap = composedCardBitmap,
-                                            festivalTitle = greetingTitleText,
-                                            greetingMessage = greetingMessageText
-                                        )
-                                        if (!ok) {
-                                            Toast.makeText(context, "Unable to open share sheet", Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("share_card_button")
-                                ) {
-                                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Share Card")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                is ImageStudioUiState.Error -> {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("card_studio_error_card")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = uiState.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            OutlinedButton(
-                                onClick = {
-                                    val base = prompt.trim().ifBlank {
-                                        selectedFestival?.let {
-                                            FestivalGreetingCatalog.buildVisualPrompt(it, artStyle)
-                                        } ?: "Vibrant Indian festive greeting card with brass diyas"
-                                    }
-                                    onGenerate(base)
-                                }
-                            ) {
-                                Text("Retry")
                             }
                         }
                     }
                 }
             }
+
+            is ImageStudioUiState.Error -> {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("card_studio_error_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = uiState.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val base = prompt.trim().ifBlank {
+                                    selectedFestival?.let {
+                                        FestivalGreetingCatalog.buildVisualPrompt(it, artStyle)
+                                    } ?: "Vibrant Indian festive greeting card with brass diyas"
+                                }
+                                onGenerate(base)
+                            }
+                        ) {
+                            Text("Retry")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     BoxWithConstraints(

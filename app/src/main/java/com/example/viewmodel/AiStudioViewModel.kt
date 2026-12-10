@@ -12,6 +12,7 @@ import com.example.data.ai.CulturalWisdomTopic
 import com.example.data.ai.FestivalGreetingCatalog
 import com.example.data.ai.FestivalLookupScope
 import com.example.data.ai.GreetingCardFestival
+import com.example.data.ai.GreetingWishTone
 import com.example.data.ai.GroundedFestivalVerification
 import com.example.data.ai.GroundedLookupParser
 import com.example.data.ai.GroundedRegionalLookupResult
@@ -209,6 +210,18 @@ class AiStudioViewModel(
 
     private val _cardOverlayTheme = MutableStateFlow(CardOverlayTheme.FESTIVE_BANNER)
     val cardOverlayTheme: StateFlow<CardOverlayTheme> = _cardOverlayTheme.asStateFlow()
+
+    private val _wishTone = MutableStateFlow(GreetingWishTone.TRADITIONAL_BLESSING)
+    val wishTone: StateFlow<GreetingWishTone> = _wishTone.asStateFlow()
+
+    private val _traditionalSalutationText = MutableStateFlow("")
+    val traditionalSalutationText: StateFlow<String> = _traditionalSalutationText.asStateFlow()
+
+    private val _aiWishSuggestions = MutableStateFlow<List<String>>(emptyList())
+    val aiWishSuggestions: StateFlow<List<String>> = _aiWishSuggestions.asStateFlow()
+
+    private val _artEditInstruction = MutableStateFlow("")
+    val artEditInstruction: StateFlow<String> = _artEditInstruction.asStateFlow()
 
     private val _greetingWishState = MutableStateFlow<GreetingWishUiState>(GreetingWishUiState.Idle)
     val greetingWishState: StateFlow<GreetingWishUiState> = _greetingWishState.asStateFlow()
@@ -459,10 +472,14 @@ class AiStudioViewModel(
         } else {
             scope
         }
+        val labels = com.example.data.ai.GroundedLookupLocalization.labelsFor(language)
+        val scopeDisplay = labels.labelForScope(effectiveScope)
+        val regionDisplay = if (state == IndianState.ALL_INDIA) labels.allIndiaLabel else state.displayName
+        val effectiveReligionHint = if (effectiveScope == FestivalLookupScope.PAN_INDIA_COMPARE) null else religionFilterLabel
         val queryTitle = when {
-            cleanCustom.isNotEmpty() -> cleanCustom
-            !religionFilterLabel.isNullOrBlank() -> "${effectiveScope.label} · $religionFilterLabel (${state.displayName})"
-            else -> "${effectiveScope.label} · ${state.displayName}"
+            cleanCustom.isNotEmpty() -> "$cleanCustom · $regionDisplay ($targetYear)"
+            !effectiveReligionHint.isNullOrBlank() -> "$scopeDisplay · $effectiveReligionHint ($regionDisplay · $targetYear)"
+            else -> "$scopeDisplay · $regionDisplay ($targetYear)"
         }
 
         activeGroundedLookupJob?.cancel()
@@ -651,11 +668,17 @@ class AiStudioViewModel(
         _selectedCardFestival.value = festival
         val localizedTitle = festival.displayTitle(language.code)
         _greetingTitleText.value = localizedTitle
+        _traditionalSalutationText.value = FestivalGreetingCatalog.defaultSalutationFor(
+            festivalTitle = localizedTitle,
+            languageCode = language.code
+        )
         _greetingMessageText.value = FestivalGreetingCatalog.defaultWishFor(
             festivalTitle = localizedTitle,
             language = language,
-            recipientName = _recipientName.value
+            recipientName = _recipientName.value,
+            tone = _wishTone.value
         )
+        _aiWishSuggestions.value = emptyList()
         _artPrompt.value = FestivalGreetingCatalog.buildVisualPrompt(festival, _artStyle.value)
         _greetingWishState.value = GreetingWishUiState.Idle
         hasUserEditedGreetingText = false
@@ -671,11 +694,17 @@ class AiStudioViewModel(
         if (lastAutoLanguageCode != language.code && currentFestival != null && !hasUserEditedGreetingText) {
             val localizedTitle = currentFestival.displayTitle(language.code)
             _greetingTitleText.value = localizedTitle
+            _traditionalSalutationText.value = FestivalGreetingCatalog.defaultSalutationFor(
+                festivalTitle = localizedTitle,
+                languageCode = language.code
+            )
             _greetingMessageText.value = FestivalGreetingCatalog.defaultWishFor(
                 festivalTitle = localizedTitle,
                 language = language,
-                recipientName = _recipientName.value
+                recipientName = _recipientName.value,
+                tone = _wishTone.value
             )
+            _aiWishSuggestions.value = emptyList()
             lastAutoLanguageCode = language.code
         }
     }
@@ -690,6 +719,31 @@ class AiStudioViewModel(
         hasUserEditedGreetingText = true
     }
 
+    fun setWishTone(tone: GreetingWishTone, language: IndianLanguage) {
+        _wishTone.value = tone
+        if (!hasUserEditedGreetingText) {
+            val festival = _selectedCardFestival.value ?: return
+            val localizedTitle = festival.displayTitle(language.code)
+            _greetingMessageText.value = FestivalGreetingCatalog.defaultWishFor(
+                festivalTitle = localizedTitle,
+                language = language,
+                recipientName = _recipientName.value,
+                tone = tone
+            )
+        }
+    }
+
+    fun applyAiWishSuggestion(suggestion: String) {
+        if (suggestion.isNotBlank()) {
+            _greetingMessageText.value = suggestion.trim()
+            hasUserEditedGreetingText = true
+        }
+    }
+
+    fun setArtEditInstruction(instruction: String) {
+        _artEditInstruction.value = instruction
+    }
+
     fun setRecipientName(name: String, language: IndianLanguage) {
         _recipientName.value = name
         if (!hasUserEditedGreetingText) {
@@ -698,7 +752,8 @@ class AiStudioViewModel(
             _greetingMessageText.value = FestivalGreetingCatalog.defaultWishFor(
                 festivalTitle = localizedTitle,
                 language = language,
-                recipientName = name
+                recipientName = name,
+                tone = _wishTone.value
             )
         }
     }
@@ -723,11 +778,17 @@ class AiStudioViewModel(
         val festival = _selectedCardFestival.value ?: return
         val localizedTitle = festival.displayTitle(language.code)
         _greetingTitleText.value = localizedTitle
+        _traditionalSalutationText.value = FestivalGreetingCatalog.defaultSalutationFor(
+            festivalTitle = localizedTitle,
+            languageCode = language.code
+        )
         _greetingMessageText.value = FestivalGreetingCatalog.defaultWishFor(
             festivalTitle = localizedTitle,
             language = language,
-            recipientName = _recipientName.value
+            recipientName = _recipientName.value,
+            tone = _wishTone.value
         )
+        _aiWishSuggestions.value = emptyList()
         _greetingWishState.value = GreetingWishUiState.Idle
         hasUserEditedGreetingText = false
         lastAutoLanguageCode = language.code
@@ -739,26 +800,59 @@ class AiStudioViewModel(
             .ifBlank { festival?.displayTitle(language.code) ?: "Festival Celebration" }
         val festivalEnglish = festival?.defaultName ?: festivalNative
         val tradition = festival?.tradition ?: "Indian cultural celebration"
+        val description = festival?.description ?: "Auspicious Indian festival celebration"
 
         activeWishJob?.cancel()
         activeWishJob = viewModelScope.launch {
             _greetingWishState.value = GreetingWishUiState.Loading
             try {
-                val wish = aiService.generateRegionalFestivalGreeting(
-                    festivalEnglishName = festivalEnglish,
-                    festivalNativeName = festivalNative,
-                    tradition = tradition,
-                    languageEnglishName = language.englishName,
-                    languageNativeName = language.nativeName,
-                    recipientName = _recipientName.value,
-                    senderName = _senderName.value
-                )
-                if (wish.isNotBlank()) {
-                    _greetingMessageText.value = wish
+                val pkg = runCatching {
+                    aiService.generateFestivalGreetingPackage(
+                        festivalEnglishName = festivalEnglish,
+                        festivalNativeName = festivalNative,
+                        tradition = tradition,
+                        festivalDescription = description,
+                        language = language,
+                        tone = _wishTone.value,
+                        artStyle = _artStyle.value,
+                        recipientName = _recipientName.value,
+                        senderName = _senderName.value
+                    )
+                }.getOrNull()
+
+                if (pkg != null && pkg.primaryWish.isNotBlank()) {
+                    _greetingMessageText.value = pkg.primaryWish
+                    if (pkg.festivalHeading.isNotBlank() && !hasUserEditedGreetingText) {
+                        _greetingTitleText.value = pkg.festivalHeading
+                    }
+                    if (pkg.traditionalSalutation.isNotBlank()) {
+                        _traditionalSalutationText.value = pkg.traditionalSalutation
+                    }
+                    _aiWishSuggestions.value = pkg.candidateWishes()
+                    if (pkg.suggestedArtPrompt.isNotBlank()) {
+                        _artPrompt.value = pkg.suggestedArtPrompt
+                    }
                     _greetingWishState.value = GreetingWishUiState.Success
                     hasUserEditedGreetingText = true
                 } else {
-                    _greetingWishState.value = GreetingWishUiState.Error("The AI model returned an empty greeting.")
+                    val wish = aiService.generateRegionalFestivalGreeting(
+                        festivalEnglishName = festivalEnglish,
+                        festivalNativeName = festivalNative,
+                        tradition = tradition,
+                        languageEnglishName = language.englishName,
+                        languageNativeName = language.nativeName,
+                        recipientName = _recipientName.value,
+                        senderName = _senderName.value,
+                        tone = _wishTone.value
+                    )
+                    if (wish.isNotBlank()) {
+                        _greetingMessageText.value = wish
+                        _aiWishSuggestions.value = listOf(wish)
+                        _greetingWishState.value = GreetingWishUiState.Success
+                        hasUserEditedGreetingText = true
+                    } else {
+                        _greetingWishState.value = GreetingWishUiState.Error("The AI model returned an empty greeting.")
+                    }
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Greeting wish timed out", e)
@@ -768,6 +862,150 @@ class AiStudioViewModel(
             } catch (e: Exception) {
                 Log.e(TAG, "Greeting wish failed", e)
                 _greetingWishState.value = GreetingWishUiState.Error(e.localizedMessage ?: "Failed to craft AI wish.")
+            }
+        }
+    }
+
+    /**
+     * One-tap Firebase AI workflow that crafts both the personalized regional-language wish
+     * (and tailored visual prompt) AND synthesizes the festive artwork bitmap for the card.
+     */
+    fun generateCompleteAiGreetingCard(language: IndianLanguage) {
+        val festival = _selectedCardFestival.value
+        val festivalNative = _greetingTitleText.value.trim()
+            .ifBlank { festival?.displayTitle(language.code) ?: "Festival Celebration" }
+        val festivalEnglish = festival?.defaultName ?: festivalNative
+        val tradition = festival?.tradition ?: "Indian cultural celebration"
+        val description = festival?.description ?: "Auspicious Indian festival celebration"
+
+        val tier = _qualityTier.value
+        val size = _resolution.value
+        val ratio = _aspectRatio.value
+
+        activeWishJob?.cancel()
+        activeImageJob?.cancel()
+        activeImageJob = viewModelScope.launch {
+            _greetingWishState.value = GreetingWishUiState.Loading
+            _imageState.value = ImageStudioUiState.Loading(tier.label, size.label, ratio.label)
+
+            var effectiveArtPrompt = _artPrompt.value.trim().ifBlank {
+                festival?.let { FestivalGreetingCatalog.buildVisualPrompt(it, _artStyle.value) }
+                    ?: "Vibrant Indian festive greeting card with brass diyas and marigold garlands in ${_artStyle.value} style; clean space for greeting text; no embedded text."
+            }
+
+            try {
+                val pkg = aiService.generateFestivalGreetingPackage(
+                    festivalEnglishName = festivalEnglish,
+                    festivalNativeName = festivalNative,
+                    tradition = tradition,
+                    festivalDescription = description,
+                    language = language,
+                    tone = _wishTone.value,
+                    artStyle = _artStyle.value,
+                    recipientName = _recipientName.value,
+                    senderName = _senderName.value
+                )
+                if (pkg.primaryWish.isNotBlank()) {
+                    _greetingMessageText.value = pkg.primaryWish
+                    if (pkg.festivalHeading.isNotBlank() && !hasUserEditedGreetingText) {
+                        _greetingTitleText.value = pkg.festivalHeading
+                    }
+                    if (pkg.traditionalSalutation.isNotBlank()) {
+                        _traditionalSalutationText.value = pkg.traditionalSalutation
+                    }
+                    _aiWishSuggestions.value = pkg.candidateWishes()
+                    if (pkg.suggestedArtPrompt.isNotBlank()) {
+                        effectiveArtPrompt = pkg.suggestedArtPrompt
+                        _artPrompt.value = effectiveArtPrompt
+                    }
+                    _greetingWishState.value = GreetingWishUiState.Success
+                    hasUserEditedGreetingText = true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "AI wish step inside complete card flow failed; continuing to artwork generation", e)
+                _greetingWishState.value = GreetingWishUiState.Error(e.localizedMessage ?: "Failed to craft AI wish.")
+            }
+
+            try {
+                val bitmap = aiService.generateFestivalArtwork(
+                    prompt = effectiveArtPrompt,
+                    qualityTier = tier,
+                    resolution = size,
+                    aspectRatio = ratio
+                )
+                if (bitmap != null) {
+                    _imageState.value = ImageStudioUiState.Success(
+                        bitmap = bitmap,
+                        prompt = effectiveArtPrompt,
+                        modelLabel = tier.label,
+                        sizeLabel = size.label,
+                        ratioLabel = ratio.label
+                    )
+                } else {
+                    _imageState.value = ImageStudioUiState.Error("No artwork image was returned by the model.")
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Image generation timed out", e)
+                _imageState.value = ImageStudioUiState.Error("Image generation timed out. Try 2K/1K resolution or retry.")
+            } catch (e: QuotaExceededException) {
+                Log.e(TAG, "Image generation quota exceeded", e)
+                _imageState.value = ImageStudioUiState.Error("Rate limit or quota exceeded. Please try again later.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Image generation failed", e)
+                _imageState.value = ImageStudioUiState.Error(e.localizedMessage ?: "Artwork generation failed.")
+            }
+        }
+    }
+
+    /**
+     * Refines the currently generated festival artwork bitmap using Firebase AI Logic
+     * image-to-image editing (`content { image(currentBitmap); text(editInstruction) }`).
+     */
+    fun refineGeneratedArtwork(customInstruction: String? = null) {
+        val currentSuccess = _imageState.value as? ImageStudioUiState.Success ?: return
+        val instruction = (customInstruction ?: _artEditInstruction.value).trim()
+        if (instruction.isEmpty()) return
+        _artEditInstruction.value = instruction
+
+        val tier = _qualityTier.value
+        val size = _resolution.value
+        val ratio = _aspectRatio.value
+
+        activeImageJob?.cancel()
+        activeImageJob = viewModelScope.launch {
+            _imageState.value = ImageStudioUiState.Loading(tier.label, size.label, ratio.label)
+            try {
+                val editedBitmap = aiService.editFestivalArtwork(
+                    existingBitmap = currentSuccess.bitmap,
+                    editInstruction = instruction,
+                    qualityTier = tier
+                )
+                if (editedBitmap != null) {
+                    _imageState.value = ImageStudioUiState.Success(
+                        bitmap = editedBitmap,
+                        prompt = "${currentSuccess.prompt} | Refined: $instruction",
+                        modelLabel = tier.label,
+                        sizeLabel = size.label,
+                        ratioLabel = ratio.label
+                    )
+                } else {
+                    _imageState.value = ImageStudioUiState.Error("No refined artwork image was returned by the model.")
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Image refinement timed out", e)
+                _imageState.value = ImageStudioUiState.Error("Artwork refinement timed out after 95 seconds. Please retry.")
+            } catch (e: QuotaExceededException) {
+                Log.e(TAG, "Image refinement quota exceeded", e)
+                _imageState.value = ImageStudioUiState.Error("Rate limit or quota exceeded. Please try again later.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Image refinement failed", e)
+                _imageState.value = ImageStudioUiState.Error(e.localizedMessage ?: "Artwork refinement failed.")
             }
         }
     }
