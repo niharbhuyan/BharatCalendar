@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangEngine
+import com.example.localization.DynamicStringCatalog
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalizationFramework
@@ -80,10 +81,11 @@ fun LaunchLanguageScreen(
     var selectedCode by remember { mutableStateOf(initialLanguageCode) }
     var useNativeNumerals by remember { mutableStateOf(initialUseNativeNumerals) }
     var searchQuery by remember { mutableStateOf("") }
-    var showAllScheduled by remember { mutableStateOf(false) }
+    var showAllScheduled by remember { mutableStateOf(true) }
 
     val previewLang = remember(selectedCode) { IndianLanguageRegistry.byCode(selectedCode) }
     val previewStrings = remember(selectedCode) { LocalizationFramework.stringsFor(selectedCode) }
+    val previewDynamicStrings = remember(selectedCode) { DynamicStringCatalog.forLanguage(selectedCode) }
     val previewDirection = if (previewLang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
     val today = remember { CalendarDate.today() }
     val previewPanchang = remember(selectedCode, today) {
@@ -245,7 +247,7 @@ fun LaunchLanguageScreen(
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         Text(
-                                            text = "${previewLang.nativeName} (${previewLang.englishName})",
+                                            text = "${previewLang.nativeName} (${previewLang.englishName}) · ${previewDynamicStrings.all23BadgeLabel}",
                                             style = MaterialTheme.typography.labelLarge,
                                             color = Color(0xFFFDE68A),
                                             fontWeight = FontWeight.Bold
@@ -255,6 +257,13 @@ fun LaunchLanguageScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Color.White,
                                             maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${previewStrings.navCalendar} · ${previewStrings.navFestivals} · ${previewStrings.navPanjika} · ${previewStrings.panchangTitle}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
@@ -270,7 +279,7 @@ fun LaunchLanguageScreen(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
                                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                                placeholder = { Text("Search Hindi, Odia, Tamil, Bengali, English…") },
+                                placeholder = { Text(previewDynamicStrings.searchLanguagesPlaceholder) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
@@ -350,9 +359,9 @@ fun LaunchLanguageScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     if (showAllScheduled) {
-                                        "Show Core 14 Featured Languages"
+                                        previewDynamicStrings.featuredFilterLabel
                                     } else {
-                                        "${previewStrings.otherLanguagesOption} (22 Official + English)"
+                                        "${previewStrings.otherLanguagesOption} (${previewDynamicStrings.all23BadgeLabel})"
                                     }
                                 )
                             }

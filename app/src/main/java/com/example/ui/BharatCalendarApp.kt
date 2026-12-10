@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Celebration
@@ -55,6 +58,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -99,8 +103,10 @@ import com.example.data.firebase.onGoogleSignInClicked
 import com.example.data.firebase.signOutUser
 import com.example.data.holidays.LocationStateDetector
 import com.example.data.local.GuestCalendarStore
+import com.example.localization.DynamicStringCatalog
 import com.example.localization.I18nLocaleManager
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalDynamicAppStrings
 import com.example.localization.LocalI18nState
 import com.example.localization.LocalRegionalCalendarLabels
 import com.example.localization.LocalizationFramework
@@ -247,6 +253,9 @@ private fun CalendarShell(
     val allStateHolidaysForYear by calendarViewModel.allStateHolidaysForYear.collectAsStateWithLifecycle()
     val hiddenHolidaysCount by calendarViewModel.hiddenHolidaysCount.collectAsStateWithLifecycle()
     val stateHolidayFetchState by calendarViewModel.stateHolidayFetchState.collectAsStateWithLifecycle()
+    val selectedCommunity by calendarViewModel.selectedCommunity.collectAsStateWithLifecycle()
+    val communityCalendarBundle by calendarViewModel.communityCalendarBundle.collectAsStateWithLifecycle()
+    val communityCalendarFetchState by calendarViewModel.communityCalendarFetchState.collectAsStateWithLifecycle()
     val holidayVisibilityPrefs by calendarViewModel.holidayVisibilityPrefs.collectAsStateWithLifecycle()
     val significanceFilter by calendarViewModel.holidaySignificanceFilter.collectAsStateWithLifecycle()
     val holidaySearchQuery by calendarViewModel.holidaySearchQuery.collectAsStateWithLifecycle()
@@ -507,6 +516,9 @@ private fun CalendarShell(
     val localizedStrings = remember(language.code) {
         LocalizationFramework.stringsFor(language.code)
     }
+    val dynamicAppStrings = remember(language.code) {
+        DynamicStringCatalog.forLanguage(language.code)
+    }
     val regionalCalendarLabels = remember(language.code) {
         RegionalCalendarLocalization.forLanguage(language.code)
     }
@@ -520,6 +532,7 @@ private fun CalendarShell(
 
     CompositionLocalProvider(
         LocalCalendarStrings provides localizedStrings,
+        LocalDynamicAppStrings provides dynamicAppStrings,
         LocalRegionalCalendarLabels provides regionalCalendarLabels,
         LocalI18nState provides i18nState,
         LocalLayoutDirection provides i18nState.layoutDirection
@@ -558,16 +571,49 @@ private fun CalendarShell(
                                 )
                             }
                         } else {
-                            Box {
-                                IconButton(
-                                    onClick = { showTopLanguageMenu = true },
-                                    modifier = Modifier.testTag("app_bar_language_menu_button")
+                            Box(modifier = Modifier.padding(start = 6.dp)) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { showTopLanguageMenu = true }
+                                        .testTag("app_bar_language_menu_button")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Translate,
-                                        contentDescription = localizedStrings.switchLanguageLabel,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Translate,
+                                            contentDescription = localizedStrings.switchLanguageLabel,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = language.nativeName,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 76.dp)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowDropDown,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                                 LanguageSwitcherDropdownMenu(
                                     expanded = showTopLanguageMenu,
@@ -756,7 +802,10 @@ private fun CalendarShell(
                             selectedPanjikasByLanguage = selectedPanjikasByLanguage,
                             appAutoSyncState = appAutoSyncState,
                             aiDailyPanchangState = aiDailyPanchangState,
-                            onFetchTodayAiPanchang = { calendarViewModel.fetchTodayAiPanchang(force = true) },
+                            onFetchTodayAiPanchang = { calendarViewModel.fetchAiPanchangForDate(force = true) },
+                            onFetchAiPanchangForDate = { date ->
+                                calendarViewModel.fetchAiPanchangForDate(targetDate = date, force = true)
+                            },
                             choghadiyaTimeline = choghadiyaTimeline,
                             selectedMuhuratCeremony = selectedMuhuratCeremony,
                             upcomingShubhMuhurats = upcomingShubhMuhurats,
@@ -859,7 +908,10 @@ private fun CalendarShell(
                             },
                             onSelectMuhuratScanDays = calendarViewModel::setMuhuratScanDays,
                             onSelectMuhuratTimePreference = calendarViewModel::setMuhuratTimePreference,
-                            onToggleMuhuratPersonalMatch = calendarViewModel::toggleMuhuratPersonalMatch
+                            onToggleMuhuratPersonalMatch = calendarViewModel::toggleMuhuratPersonalMatch,
+                            selectedCommunity = selectedCommunity,
+                            communityAuspiciousDates = communityCalendarBundle.auspiciousDates,
+                            onSaveCommunityAuspiciousReminder = calendarViewModel::saveCommunityAuspiciousReminder
                         )
 
                         AppTab.FESTIVALS -> FestivalsScreen(
@@ -1051,7 +1103,13 @@ private fun CalendarShell(
                                 aiViewModel.selectFestivalForCard(cardFestival, language)
                             },
                             onDismissGroundedLookup = aiViewModel::dismissGroundedLookup,
-                            onOpenLanguageSwitcher = { showOtherLanguagesDialog = true }
+                            onOpenLanguageSwitcher = { showOtherLanguagesDialog = true },
+                            selectedCommunity = selectedCommunity,
+                            communityBundle = communityCalendarBundle,
+                            communityFetchState = communityCalendarFetchState,
+                            onSelectCommunity = calendarViewModel::selectCommunity,
+                            onFetchCommunityNow = { calendarViewModel.fetchCommunityCalendarNow(force = true) },
+                            onSaveCommunityAuspiciousReminder = calendarViewModel::saveCommunityAuspiciousReminder
                         )
 
                         AppTab.AI_PANDIT -> {
@@ -1478,7 +1536,9 @@ private fun CalendarShell(
                 useNativeNumerals = useNativeNumerals,
                 onSelectLanguage = calendarViewModel::selectLanguage,
                 onToggleNativeNumerals = calendarViewModel::toggleNativeNumerals,
-                onDismiss = { showOtherLanguagesDialog = false }
+                onDismiss = { showOtherLanguagesDialog = false },
+                followSystemLanguage = followSystemLanguage,
+                onToggleFollowSystemLanguage = calendarViewModel::toggleFollowSystemLanguage
             )
         }
 

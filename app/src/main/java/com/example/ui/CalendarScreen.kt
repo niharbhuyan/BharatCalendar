@@ -95,9 +95,11 @@ import com.example.data.firebase.CalendarEvent
 import androidx.compose.material.icons.rounded.Checklist
 import com.example.voice.ParsedVoiceEventCommand
 import com.example.data.holidays.AuspiciousDatesDatabase
+import com.example.data.holidays.CommunityAuspiciousDate
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.HolidayVisibilityPreferences
+import com.example.data.holidays.IndianCommunity
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.data.holidays.StateHolidayFetchState
@@ -136,6 +138,7 @@ import com.example.data.panchang.VedicRashi
 import com.example.data.panchang.VratObservanceEntry
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalDynamicAppStrings
 import com.example.localization.LocalRegionalCalendarLabels
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.ui.theme.NationalHolidayGold
@@ -195,6 +198,7 @@ fun CalendarScreen(
     onOpenAllLanguagesPanjikas: () -> Unit = {},
     aiDailyPanchangState: AiDailyPanchangUiState = AiDailyPanchangUiState.Idle,
     onFetchTodayAiPanchang: () -> Unit = {},
+    onFetchAiPanchangForDate: ((CalendarDate) -> Unit)? = null,
     choghadiyaTimeline: List<ChoghadiyaSlot> = emptyList(),
     selectedMuhuratCeremony: MuhuratCeremony = MuhuratCeremony.VIVAH,
     upcomingShubhMuhurats: List<ShubhMuhuratWindow> = emptyList(),
@@ -289,9 +293,13 @@ fun CalendarScreen(
     onResetMuhuratStartDateToday: () -> Unit = {},
     onSelectMuhuratScanDays: (Int) -> Unit = {},
     onSelectMuhuratTimePreference: (MuhuratTimePreference) -> Unit = {},
-    onToggleMuhuratPersonalMatch: (Boolean) -> Unit = {}
+    onToggleMuhuratPersonalMatch: (Boolean) -> Unit = {},
+    selectedCommunity: IndianCommunity = IndianCommunity.ALL_COMMUNITIES,
+    communityAuspiciousDates: List<CommunityAuspiciousDate> = emptyList(),
+    onSaveCommunityAuspiciousReminder: (CommunityAuspiciousDate) -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
+    val dynamicStrings = LocalDynamicAppStrings.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     val haptics = LocalHapticFeedback.current
     val themePrefs by com.example.ui.theme.ThemePreferenceStore.state.collectAsStateWithLifecycle()
@@ -329,6 +337,11 @@ fun CalendarScreen(
             languageCode = language.code
         )
     }
+    val dayCommunityAuspiciousDates = remember(communityAuspiciousDates, selectedDate) {
+        communityAuspiciousDates.filter {
+            it.year == selectedDate.year && it.month == selectedDate.month && it.day == selectedDate.day
+        }
+    }
 
     val holidaysByDay = remember(monthHolidays) { monthHolidays.groupBy { it.day } }
     val eventsByDayInMonth = remember(allEvents, displayedYear, displayedMonth) {
@@ -361,7 +374,7 @@ fun CalendarScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Mic,
-                        contentDescription = "Create Event by Voice"
+                        contentDescription = dynamicStrings.voiceAddEventLabel
                     )
                 }
 
@@ -457,7 +470,7 @@ fun CalendarScreen(
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                    contentDescription = "Previous month"
+                                    contentDescription = dynamicStrings.previousMonthDesc
                                 )
                             }
 
@@ -488,7 +501,7 @@ fun CalendarScreen(
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = "Next month"
+                                    contentDescription = dynamicStrings.nextMonthDesc
                                 )
                             }
                         }
@@ -648,7 +661,7 @@ fun CalendarScreen(
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Swipe left or right to glide across months",
+                            text = dynamicStrings.swipeMonthHint,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                             textAlign = TextAlign.Center,
@@ -661,7 +674,11 @@ fun CalendarScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${selectedState.displayName} · ${holidayVisibilityPrefs.visibleReligions.size}/${HolidayReligion.entries.size} traditions",
+                                text = "${selectedState.displayName} · ${
+                                    language.formatNumber(holidayVisibilityPrefs.visibleReligions.size, useNativeNumerals)
+                                }/${
+                                    language.formatNumber(HolidayReligion.entries.size, useNativeNumerals)
+                                } ${dynamicStrings.traditionsWord}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier.weight(1f)
@@ -675,9 +692,11 @@ fun CalendarScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = if (hiddenHolidaysCount > 0) {
-                                        "Festivals ($hiddenHolidaysCount hidden)"
+                                        "${dynamicStrings.festivalVisibilityLabel} (${
+                                            language.formatNumber(hiddenHolidaysCount, useNativeNumerals)
+                                        })"
                                     } else {
-                                        "Festival Visibility"
+                                        dynamicStrings.festivalVisibilityLabel
                                     },
                                     style = MaterialTheme.typography.labelSmall
                                 )
@@ -719,6 +738,7 @@ fun CalendarScreen(
                     },
                     aiDailyPanchangState = aiDailyPanchangState,
                     onFetchTodayAiPanchang = onFetchTodayAiPanchang,
+                    onFetchAiPanchangForDate = onFetchAiPanchangForDate,
                     dailyPanchangNotificationsEnabled = dailyPanchangNotificationsEnabled,
                     dailyPanchangNotificationHour = dailyPanchangNotificationHour,
                     isSendingDailyPanchangNotification = isSendingDailyPanchangNotification,
@@ -862,6 +882,19 @@ fun CalendarScreen(
                 }
             }
 
+            // Community-Specific Auspicious & Sacred Dates for Selected Day
+            if (dayCommunityAuspiciousDates.isNotEmpty()) {
+                item(key = "day_community_auspicious_${selectedCommunity.id}_${selectedDate.toIso()}") {
+                    DayCommunityAuspiciousCard(
+                        community = selectedCommunity,
+                        records = dayCommunityAuspiciousDates,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        onSaveReminder = onSaveCommunityAuspiciousReminder
+                    )
+                }
+            }
+
             // Selected Day Holidays
             if (dayHolidays.isNotEmpty()) {
                 item {
@@ -964,7 +997,7 @@ fun CalendarScreen(
                                             almanacName = activeAlmanac.nativeName
                                         )
                                     },
-                                    label = { Text("Share Invite / Card") },
+                                    label = { Text(dynamicStrings.shareInviteCardLabel) },
                                     leadingIcon = {
                                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                                     },

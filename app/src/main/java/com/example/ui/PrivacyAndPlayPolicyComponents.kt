@@ -227,6 +227,26 @@ fun PlayPolicyAndAdMobUrlsCard(
                 )
             }
 
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AssistChip(
+                    onClick = { customDomainInput = PlayPolicyComplianceConfig.DEFAULT_GITHUB_PAGES_URL },
+                    label = { Text("GitHub Pages Site") },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("use_github_pages_domain_chip")
+                )
+                AssistChip(
+                    onClick = { customDomainInput = PlayPolicyComplianceConfig.DEFAULT_HOSTING_BASE_URL },
+                    label = { Text("Firebase Hosting") },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("use_firebase_hosting_domain_chip")
+                )
+            }
+
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -237,7 +257,7 @@ fun PlayPolicyAndAdMobUrlsCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Static files in public/ (index.html, privacy-policy.html, app-ads.txt) are not live until published. Run `firebase deploy --only hosting --project gen-lang-client-0354340513` or upload them to GitHub Pages / your HTTPS domain.",
+                        text = "GitHub Pages site ready in docs/ (index.html, privacy-policy.html, app-ads.txt) plus .github/workflows/pages.yml. Push to a <username>.github.io GitHub repo and enable Settings -> Pages -> Deploy from main (/docs) or GitHub Actions, or deploy public/ via `firebase deploy --only hosting --project gen-lang-client-0354340513`.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

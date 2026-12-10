@@ -71,11 +71,16 @@ import com.example.data.ai.FestivalLookupScope
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.ai.GroundedUpcomingHoliday
 import com.example.data.ai.GroundingSource
+import com.example.data.holidays.CommunityAuspiciousDate
+import com.example.data.holidays.CommunityAuspiciousDatesCatalog
+import com.example.data.holidays.CommunityCalendarBundle
+import com.example.data.holidays.CommunityCalendarFetchState
 import com.example.data.holidays.CulturalSignificance
 import com.example.data.holidays.HolidayLocalizationCatalog
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.HolidayVisibilityPreferences
+import com.example.data.holidays.IndianCommunity
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.data.holidays.StateHolidayFetchState
@@ -93,6 +98,7 @@ import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalDynamicAppStrings
 import com.example.localization.LocalRegionalCalendarLabels
 import com.example.ui.theme.HarvestGreen
 import com.example.ui.theme.HeritageIndigo
@@ -173,9 +179,22 @@ fun FestivalsScreen(
     onRunGroundedRegionalLookup: ((FestivalLookupScope, IndianState, Int, String) -> Unit)? = null,
     onCreateGroundedHolidayCard: ((GroundedUpcomingHoliday) -> Unit)? = null,
     onDismissGroundedLookup: () -> Unit = {},
-    onOpenLanguageSwitcher: () -> Unit = {}
+    onOpenLanguageSwitcher: () -> Unit = {},
+    selectedCommunity: IndianCommunity = IndianCommunity.ALL_COMMUNITIES,
+    communityBundle: CommunityCalendarBundle = CommunityAuspiciousDatesCatalog.buildBundle(
+        community = selectedCommunity,
+        state = selectedState,
+        year = displayedYear,
+        language = language,
+        stateHolidaysForYear = allStateHolidays
+    ),
+    communityFetchState: CommunityCalendarFetchState = CommunityCalendarFetchState(),
+    onSelectCommunity: (IndianCommunity) -> Unit = {},
+    onFetchCommunityNow: () -> Unit = {},
+    onSaveCommunityAuspiciousReminder: (CommunityAuspiciousDate) -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
+    val dynamicStrings = LocalDynamicAppStrings.current
     val regionalLabels = LocalRegionalCalendarLabels.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     val uriHandler = LocalUriHandler.current
@@ -264,6 +283,22 @@ fun FestivalsScreen(
                         onOpenLanguageSwitcher = onOpenLanguageSwitcher,
                         onOpenFestivalDetail = { activeCulturalHoliday = it },
                         onJumpToDate = onJumpToDate
+                    )
+
+                    CommunityCalendarExplorerCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        displayedYear = displayedYear,
+                        selectedState = selectedState,
+                        selectedCommunity = selectedCommunity,
+                        bundle = communityBundle,
+                        fetchState = communityFetchState,
+                        onSelectCommunity = onSelectCommunity,
+                        onFetchCommunityNow = onFetchCommunityNow,
+                        onOpenStatePicker = { showStateSheet = true },
+                        onJumpToDate = onJumpToDate,
+                        onOpenHolidayDetail = { activeCulturalHoliday = it },
+                        onSaveAuspiciousReminder = onSaveCommunityAuspiciousReminder
                     )
 
                     RegionalCulturalHolidaysExplorerCard(
@@ -376,7 +411,7 @@ fun FestivalsScreen(
                                         Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(Modifier.width(6.dp))
-                                    Text("GPS", style = MaterialTheme.typography.labelMedium)
+                                    Text(dynamicStrings.gpsButtonLabel, style = MaterialTheme.typography.labelMedium)
                                 }
                                 FilledTonalButton(
                                     onClick = { showStateSheet = true },
@@ -386,7 +421,7 @@ fun FestivalsScreen(
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                     modifier = Modifier.testTag("change_state_button")
                                 ) {
-                                    Text("State", style = MaterialTheme.typography.labelMedium)
+                                    Text(dynamicStrings.stateButtonLabel, style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -429,7 +464,7 @@ fun FestivalsScreen(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    placeholder = { Text("Search festivals, traditions, or states…") },
+                    placeholder = { Text(dynamicStrings.searchFestivalsPlaceholder) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -447,7 +482,7 @@ fun FestivalsScreen(
                     FilterChip(
                         selected = significanceFilter == null,
                         onClick = { onSignificanceChange(null) },
-                        label = { Text("All Significance") }
+                        label = { Text(dynamicStrings.allSignificanceLabel) }
                     )
                     CulturalSignificance.entries.forEach { sig ->
                         FilterChip(
@@ -633,7 +668,7 @@ fun FestivalsScreen(
                                         almanacName = activeAlmanac.nativeName
                                     )
                                 },
-                                label = { Text("Share Invite / Card") },
+                                label = { Text(dynamicStrings.shareInviteCardLabel) },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
@@ -672,7 +707,7 @@ fun FestivalsScreen(
                                         "Share the cultural wisdom, story, regional rituals in ${selectedState.displayName}, and Panchang meaning of ${holiday.defaultName} (${holiday.localizedTitle(language.code)})."
                                     )
                                 },
-                                label = { Text("Cultural Wisdom") },
+                                label = { Text(dynamicStrings.culturalWisdomTitle) },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },

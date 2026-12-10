@@ -477,6 +477,10 @@ fun VedicFourLimbsDetailSection(
         VedicNakshatraGana.MANUSHYA -> VedicLimbNature.MADHYAM
         VedicNakshatraGana.RAKSHASA -> VedicLimbNature.MADHYAM
     }
+    val selectedDateFormatted = remember(panchang.dateIso, language.code, useNativeNumerals) {
+        language.formatDigitsInText(panchang.dateIso, useNativeNumerals)
+    }
+    var selectedLimbFilter by rememberSaveable { mutableIntStateOf(0) } // 0=All, 1=Tithi, 2=Nakshatra, 3=Yoga, 4=Karana
 
     Column(
         modifier = modifier
@@ -484,122 +488,238 @@ fun VedicFourLimbsDetailSection(
             .testTag("vedic_four_limbs_detail_section"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Section Header
+        // Section Header with Selected Date & Paksha Context Badge
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = ui.detailViewTitle,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Column {
-                Text(
-                    text = ui.detailViewTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = ui.detailViewTitle,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
                 )
+                Column {
+                    Text(
+                        text = ui.detailViewTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = ui.detailViewSubtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                modifier = Modifier.testTag("vedic_detail_selected_date_badge")
+            ) {
                 Text(
-                    text = ui.detailViewSubtitle,
+                    text = selectedDateFormatted,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
+        }
+
+        // Interactive 4-Limb Filter Strip (All | Tithi | Nakshatra | Yoga | Karana)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("vedic_limb_filter_row")
+        ) {
+            val allLabel = remember(language.code, useNativeNumerals) {
+                language.formatNumber(4, useNativeNumerals)
+            }
+            FilterChip(
+                selected = selectedLimbFilter == 0,
+                onClick = { selectedLimbFilter = 0 },
+                label = {
+                    Text(
+                        text = "${strings.tithiLabel.take(1)}·${strings.nakshatraLabel.take(1)}·${strings.yogaLabel.take(1)}·${strings.karanaLabel.take(1)} ($allLabel)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("vedic_limb_filter_all")
+            )
+            FilterChip(
+                selected = selectedLimbFilter == 1,
+                onClick = { selectedLimbFilter = if (selectedLimbFilter == 1) 0 else 1 },
+                label = {
+                    Text(
+                        text = strings.tithiLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("vedic_limb_filter_tithi")
+            )
+            FilterChip(
+                selected = selectedLimbFilter == 2,
+                onClick = { selectedLimbFilter = if (selectedLimbFilter == 2) 0 else 2 },
+                label = {
+                    Text(
+                        text = strings.nakshatraLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("vedic_limb_filter_nakshatra")
+            )
+            FilterChip(
+                selected = selectedLimbFilter == 3,
+                onClick = { selectedLimbFilter = if (selectedLimbFilter == 3) 0 else 3 },
+                label = {
+                    Text(
+                        text = strings.yogaLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("vedic_limb_filter_yoga")
+            )
+            FilterChip(
+                selected = selectedLimbFilter == 4,
+                onClick = { selectedLimbFilter = if (selectedLimbFilter == 4) 0 else 4 },
+                label = {
+                    Text(
+                        text = strings.karanaLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("vedic_limb_filter_karana")
+            )
         }
 
         // 1. TITHI DETAILED CARD
-        VedicLimbDetailCard(
-            limbTag = "vedic_limb_tithi_card",
-            icon = Icons.Default.Brightness2,
-            limbCategoryTitle = strings.tithiLabel,
-            primaryName = panchang.tithiName,
-            numberChip = "${panchang.pakshaName} • #$tithiNumFormatted",
-            endTimeText = "${tradLabels.uptoLabel} ${
-                language.formatDigitsInText(panchang.tithiEndTimeIst, useNativeNumerals)
-            }",
-            nextLimbText = "→ ${panchang.nextTithiName}",
-            progressPercent = panchang.tithiProgressPercent,
-            language = language,
-            useNativeNumerals = useNativeNumerals,
-            nature = tithiNature,
-            attributePills = listOf(
-                "${ui.deityLabel}: ${detail.tithiDeityLabel}",
-                "${ui.tithiGroupHeading}: ${detail.tithiGroupLabel}"
-            ),
-            guidanceText = detail.tithiGuidance
-        )
+        if (selectedLimbFilter == 0 || selectedLimbFilter == 1) {
+            VedicLimbDetailCard(
+                limbTag = "vedic_limb_tithi_card",
+                icon = Icons.Default.Brightness2,
+                limbCategoryTitle = strings.tithiLabel,
+                primaryName = panchang.tithiName,
+                numberChip = "${panchang.pakshaName} • #$tithiNumFormatted",
+                endTimeText = "${tradLabels.uptoLabel} ${
+                    language.formatDigitsInText(panchang.tithiEndTimeIst, useNativeNumerals)
+                }",
+                nextLimbText = "→ ${panchang.nextTithiName}",
+                progressPercent = panchang.tithiProgressPercent,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                nature = tithiNature,
+                attributePills = listOf(
+                    "${ui.deityLabel}: ${detail.tithiDeityLabel}",
+                    "${ui.tithiGroupHeading}: ${detail.tithiGroupLabel}"
+                ),
+                guidanceText = detail.tithiGuidance
+            )
+        }
 
         // 2. NAKSHATRA DETAILED CARD
-        VedicLimbDetailCard(
-            limbTag = "vedic_limb_nakshatra_card",
-            icon = Icons.Default.Star,
-            limbCategoryTitle = strings.nakshatraLabel,
-            primaryName = panchang.nakshatraName,
-            numberChip = "${tradLabels.padaLabel} $padaFormatted • ${tradLabels.moonSignLabel}: ${panchang.moonRashiName}",
-            endTimeText = "${tradLabels.uptoLabel} ${
-                language.formatDigitsInText(panchang.nakshatraEndTimeIst, useNativeNumerals)
-            }",
-            nextLimbText = "→ ${panchang.nextNakshatraName}",
-            progressPercent = panchang.nakshatraProgressPercent,
-            language = language,
-            useNativeNumerals = useNativeNumerals,
-            nature = nakshatraNature,
-            attributePills = listOf(
-                "${ui.rulerPlanetLabel}: ${detail.nakshatraRulerLabel}",
-                "${ui.nakshatraGanaHeading}: ${detail.nakshatraGanaLabel}"
-            ),
-            guidanceText = detail.nakshatraGuidance
-        )
+        if (selectedLimbFilter == 0 || selectedLimbFilter == 2) {
+            VedicLimbDetailCard(
+                limbTag = "vedic_limb_nakshatra_card",
+                icon = Icons.Default.Star,
+                limbCategoryTitle = strings.nakshatraLabel,
+                primaryName = panchang.nakshatraName,
+                numberChip = "${tradLabels.padaLabel} $padaFormatted • ${tradLabels.moonSignLabel}: ${panchang.moonRashiName}",
+                endTimeText = "${tradLabels.uptoLabel} ${
+                    language.formatDigitsInText(panchang.nakshatraEndTimeIst, useNativeNumerals)
+                }",
+                nextLimbText = "→ ${panchang.nextNakshatraName}",
+                progressPercent = panchang.nakshatraProgressPercent,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                nature = nakshatraNature,
+                attributePills = listOf(
+                    "${ui.rulerPlanetLabel}: ${detail.nakshatraRulerLabel}",
+                    "${ui.nakshatraGanaHeading}: ${detail.nakshatraGanaLabel}"
+                ),
+                guidanceText = detail.nakshatraGuidance
+            )
+        }
 
         // 3. YOGA DETAILED CARD
-        VedicLimbDetailCard(
-            limbTag = "vedic_limb_yoga_card",
-            icon = Icons.Default.SelfImprovement,
-            limbCategoryTitle = strings.yogaLabel,
-            primaryName = panchang.yogaName,
-            numberChip = "#$yogaNumFormatted • ${tradLabels.sunSignLabel}: ${panchang.sunRashiName}",
-            endTimeText = "${tradLabels.uptoLabel} ${
-                language.formatDigitsInText(panchang.yogaEndTimeIst, useNativeNumerals)
-            }",
-            nextLimbText = "→ ${panchang.nextYogaName}",
-            progressPercent = panchang.yogaProgressPercent,
-            language = language,
-            useNativeNumerals = useNativeNumerals,
-            nature = detail.yogaNature,
-            attributePills = listOf(
-                "${ui.yogaNatureHeading}: ${detail.yogaNatureLabel}"
-            ),
-            guidanceText = detail.yogaGuidance
-        )
+        if (selectedLimbFilter == 0 || selectedLimbFilter == 3) {
+            VedicLimbDetailCard(
+                limbTag = "vedic_limb_yoga_card",
+                icon = Icons.Default.SelfImprovement,
+                limbCategoryTitle = strings.yogaLabel,
+                primaryName = panchang.yogaName,
+                numberChip = "#$yogaNumFormatted • ${tradLabels.sunSignLabel}: ${panchang.sunRashiName}",
+                endTimeText = "${tradLabels.uptoLabel} ${
+                    language.formatDigitsInText(panchang.yogaEndTimeIst, useNativeNumerals)
+                }",
+                nextLimbText = "→ ${panchang.nextYogaName}",
+                progressPercent = panchang.yogaProgressPercent,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                nature = detail.yogaNature,
+                attributePills = listOf(
+                    "${ui.yogaNatureHeading}: ${detail.yogaNatureLabel}"
+                ),
+                guidanceText = detail.yogaGuidance
+            )
+        }
 
         // 4. KARANA DETAILED CARD
-        val karanaPills = buildList {
-            add("${ui.karanaTypeHeading}: ${detail.karanaTypeLabel}")
-            if (detail.isVishtiBhadra) {
-                add(ui.bhadraCautionBadge)
+        if (selectedLimbFilter == 0 || selectedLimbFilter == 4) {
+            val karanaPills = buildList {
+                add("${ui.karanaTypeHeading}: ${detail.karanaTypeLabel}")
+                if (detail.isVishtiBhadra) {
+                    add(ui.bhadraCautionBadge)
+                }
             }
+            VedicLimbDetailCard(
+                limbTag = "vedic_limb_karana_card",
+                icon = Icons.Default.WbSunny,
+                limbCategoryTitle = strings.karanaLabel,
+                primaryName = panchang.karanaName,
+                numberChip = "#$karanaNumFormatted • ${strings.tithiLabel}: ${panchang.tithiName}",
+                endTimeText = "${tradLabels.uptoLabel} ${
+                    language.formatDigitsInText(panchang.karanaEndTimeIst, useNativeNumerals)
+                }",
+                nextLimbText = "→ ${panchang.nextKaranaName}",
+                progressPercent = panchang.karanaProgressPercent,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                nature = detail.karanaNature,
+                attributePills = karanaPills,
+                guidanceText = detail.karanaGuidance
+            )
         }
-        VedicLimbDetailCard(
-            limbTag = "vedic_limb_karana_card",
-            icon = Icons.Default.WbSunny,
-            limbCategoryTitle = strings.karanaLabel,
-            primaryName = panchang.karanaName,
-            numberChip = "#$karanaNumFormatted • ${strings.tithiLabel}: ${panchang.tithiName}",
-            endTimeText = "${tradLabels.uptoLabel} ${
-                language.formatDigitsInText(panchang.karanaEndTimeIst, useNativeNumerals)
-            }",
-            nextLimbText = "→ ${panchang.nextKaranaName}",
-            progressPercent = panchang.karanaProgressPercent,
-            language = language,
-            useNativeNumerals = useNativeNumerals,
-            nature = detail.karanaNature,
-            attributePills = karanaPills,
-            guidanceText = detail.karanaGuidance
-        )
     }
 }
 
@@ -1070,7 +1190,7 @@ fun InlineDailyVedicPanchangDetailSection(
     panchang: PanchangInfo,
     language: IndianLanguage,
     useNativeNumerals: Boolean = true,
-    initiallyExpanded: Boolean = false,
+    initiallyExpanded: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val detail = remember(panchang, language.code) {

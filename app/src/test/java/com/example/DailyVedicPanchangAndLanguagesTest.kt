@@ -6,6 +6,7 @@ import com.example.data.holidays.PanchangEngine
 import com.example.data.holidays.PanchangTimingKind
 import com.example.data.holidays.TraditionalPanchangLocalization
 import com.example.data.holidays.VedicPanchangDetailCatalog
+import com.example.localization.DynamicStringCatalog
 import com.example.localization.I18nFormatter
 import com.example.localization.I18nLocaleManager
 import com.example.localization.IndianLanguageRegistry
@@ -221,5 +222,46 @@ class DailyVedicPanchangAndLanguagesTest {
             assertTrue("$rtlCode must use RTL layout direction", state.isRtl)
             assertEquals(LayoutDirection.Rtl, state.layoutDirection)
         }
+    }
+
+    @Test
+    fun dynamicStringCatalogAndRegionalLabelsCoverAll23LanguagesWithoutFallback() {
+        val enDynamic = DynamicStringCatalog.forLanguage("en")
+        val hiDynamic = DynamicStringCatalog.forLanguage("hi")
+        val enRegional = RegionalCalendarLocalization.forLanguage("en")
+        val hiRegional = RegionalCalendarLocalization.forLanguage("hi")
+        val urRegional = RegionalCalendarLocalization.forLanguage("ur")
+
+        all22ScheduledIndianCodes.forEach { code ->
+            val dyn = DynamicStringCatalog.forLanguage(code)
+            assertTrue("all23BadgeLabel must be non-blank for $code", dyn.all23BadgeLabel.isNotBlank())
+            assertNotEquals("all23BadgeLabel fell back to English for $code", enDynamic.all23BadgeLabel, dyn.all23BadgeLabel)
+            assertNotEquals("instantDynamicUpdateLabel fell back to English for $code", enDynamic.instantDynamicUpdateLabel, dyn.instantDynamicUpdateLabel)
+            assertNotEquals("searchLanguagesPlaceholder fell back to English for $code", enDynamic.searchLanguagesPlaceholder, dyn.searchLanguagesPlaceholder)
+            assertNotEquals("swipeMonthHint fell back to English for $code", enDynamic.swipeMonthHint, dyn.swipeMonthHint)
+            assertNotEquals("festivalVisibilityLabel fell back to English for $code", enDynamic.festivalVisibilityLabel, dyn.festivalVisibilityLabel)
+            assertNotEquals("allLanguagesPanjikasTitle fell back to English for $code", enDynamic.allLanguagesPanjikasTitle, dyn.allLanguagesPanjikasTitle)
+            assertNotEquals("culturalWisdomTitle fell back to English for $code", enDynamic.culturalWisdomTitle, dyn.culturalWisdomTitle)
+            assertNotEquals("upcomingAlertsTitle fell back to English for $code", enDynamic.upcomingAlertsTitle, dyn.upcomingAlertsTitle)
+            assertNotEquals("searchFestivalsPlaceholder fell back to English for $code", enDynamic.searchFestivalsPlaceholder, dyn.searchFestivalsPlaceholder)
+
+            val reg = RegionalCalendarLocalization.forLanguage(code)
+            assertNotEquals("regionalExplorerTitle fell back to English for $code", enRegional.regionalExplorerTitle, reg.regionalExplorerTitle)
+            assertNotEquals("signatureFestivalsTitle fell back to English for $code", enRegional.signatureFestivalsTitle, reg.signatureFestivalsTitle)
+            assertNotEquals("publicHolidaysTab fell back to English for $code", enRegional.publicHolidaysTab, reg.publicHolidaysTab)
+            assertNotEquals("auspiciousDatesTab fell back to English for $code", enRegional.auspiciousDatesTab, reg.auspiciousDatesTab)
+        }
+
+        // Verify the 5 newly separated regional bundles do not silently fall back to Hindi or Urdu
+        listOf("mai", "kok", "doi", "brx").forEach { code ->
+            val dyn = DynamicStringCatalog.forLanguage(code)
+            val reg = RegionalCalendarLocalization.forLanguage(code)
+            assertNotEquals("$code DynamicAppStrings should differ from Hindi", hiDynamic.searchLanguagesPlaceholder, dyn.searchLanguagesPlaceholder)
+            assertNotEquals("$code RegionalCalendarLabels should differ from Hindi", hiRegional.regionalExplorerTitle, reg.regionalExplorerTitle)
+        }
+        val sdDyn = DynamicStringCatalog.forLanguage("sd")
+        val sdReg = RegionalCalendarLocalization.forLanguage("sd")
+        assertNotEquals("Sindhi DynamicAppStrings should differ from Urdu", urRegional.regionalExplorerTitle, sdReg.regionalExplorerTitle)
+        assertNotEquals("Sindhi searchLanguagesPlaceholder should differ from Urdu", DynamicStringCatalog.forLanguage("ur").searchLanguagesPlaceholder, sdDyn.searchLanguagesPlaceholder)
     }
 }

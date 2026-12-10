@@ -59,17 +59,26 @@ import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
 import com.example.data.panchang.VedicRashi
+import com.example.localization.DynamicAppStrings
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
+import com.example.localization.LocalDynamicAppStrings
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.CalendarDate
 import com.example.viewmodel.MuhuratCalculatorConfig
 
-private enum class PanjikaScreenTraditionFilter(val label: String) {
-    ALL("All (23)"),
-    SOLAR("Solar"),
-    LUNAR("Lunar"),
-    HIJRI_SIKH("Hijri / Sikh")
+private enum class PanjikaScreenTraditionFilter {
+    ALL,
+    SOLAR,
+    LUNAR,
+    HIJRI_SIKH;
+
+    fun localizedLabel(strings: DynamicAppStrings): String = when (this) {
+        ALL -> strings.allScheduledFilterLabel
+        SOLAR -> strings.panjikaFilterSolar
+        LUNAR -> strings.panjikaFilterLunar
+        HIJRI_SIKH -> strings.panjikaFilterHijriSikh
+    }
 }
 
 @Composable
@@ -118,6 +127,7 @@ fun PanjikaScreen(
     onOpenAllLanguages: () -> Unit = {}
 ) {
     val ultraHd = LocalUltraHd4kConfig.current
+    val dynamicStrings = LocalDynamicAppStrings.current
     val maxContentWidth = ultraHd.maxContentWidth
 
     var searchQuery by remember { mutableStateOf("") }
@@ -340,12 +350,12 @@ fun PanjikaScreen(
                         )
                         Column {
                             Text(
-                                text = "All 23 Languages' Panjikas",
+                                text = dynamicStrings.allLanguagesPanjikasTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Tap any regional Panjika edition to switch language & almanac",
+                                text = dynamicStrings.tapPanjikaSubtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -356,7 +366,7 @@ fun PanjikaScreen(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                        placeholder = { Text("Search language, Panjika, city, or Samvat…") },
+                        placeholder = { Text(dynamicStrings.searchPanjikaPlaceholder) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
@@ -374,7 +384,7 @@ fun PanjikaScreen(
                             FilterChip(
                                 selected = traditionFilter == filter,
                                 onClick = { traditionFilter = filter },
-                                label = { Text(filter.label, maxLines = 1) },
+                                label = { Text(filter.localizedLabel(dynamicStrings), maxLines = 1) },
                                 modifier = Modifier.testTag("panjika_screen_filter_${filter.name.lowercase()}")
                             )
                         }
@@ -400,7 +410,7 @@ fun PanjikaScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "No matching Panjikas found. Clear search or select All (23).",
+                                text = dynamicStrings.noMatchingPanjikasHint,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

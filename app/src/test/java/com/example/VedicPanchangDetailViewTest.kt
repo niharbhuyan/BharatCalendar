@@ -110,4 +110,100 @@ class VedicPanchangDetailViewTest {
         assertTrue(observedYogaNatures.contains(VedicLimbNature.ASHUBH_CAUTION))
         assertTrue("Expected Vishti (Bhadra) Karana at least once in a 30-day lunar cycle", observedVishtiBhadra)
     }
+
+    @Test
+    fun selectedDateSelection_dynamicallyUpdatesTithiNakshatraYogaAndKarana() {
+        val en = IndianLanguageRegistry.byCode("en")
+        val dayOne = PanchangEngine.computeForDate(
+            year = 2026,
+            monthOneBased = 10,
+            day = 15,
+            language = en,
+            state = IndianState.UTTAR_PRADESH,
+            latitude = 25.3176,
+            longitude = 82.9739,
+            locationLabel = "Varanasi"
+        )
+        val dayTwo = PanchangEngine.computeForDate(
+            year = 2026,
+            monthOneBased = 10,
+            day = 16,
+            language = en,
+            state = IndianState.UTTAR_PRADESH,
+            latitude = 25.3176,
+            longitude = 82.9739,
+            locationLabel = "Varanasi"
+        )
+
+        assertEquals("2026-10-15", dayOne.dateIso)
+        assertEquals("2026-10-16", dayTwo.dateIso)
+        assertTrue(dayOne.tithiName != dayTwo.tithiName || dayOne.tithiNumber != dayTwo.tithiNumber)
+        assertTrue(dayOne.nakshatraName != dayTwo.nakshatraName || dayOne.nakshatraPada != dayTwo.nakshatraPada)
+        assertTrue(dayOne.yogaName != dayTwo.yogaName || dayOne.yogaIndex != dayTwo.yogaIndex)
+        assertTrue(dayOne.karanaName != dayTwo.karanaName || dayOne.karanaIndex != dayTwo.karanaIndex)
+
+        assertTrue(dayTwo.tithiEndTimeIst.isNotBlank() && dayTwo.nextTithiName.isNotBlank())
+        assertTrue(dayTwo.nakshatraEndTimeIst.isNotBlank() && dayTwo.nextNakshatraName.isNotBlank())
+        assertTrue(dayTwo.yogaEndTimeIst.isNotBlank() && dayTwo.nextYogaName.isNotBlank())
+        assertTrue(dayTwo.karanaEndTimeIst.isNotBlank() && dayTwo.nextKaranaName.isNotBlank())
+        assertTrue(dayTwo.nakshatraPada in 1..4)
+    }
+
+    @Test
+    fun tithiDeityLabels_usePureNativeScriptForMalayalamAndPunjabi() {
+        val ml = IndianLanguageRegistry.byCode("ml")
+        val pa = IndianLanguageRegistry.byCode("pa")
+
+        for (day in 1..30) {
+            val mlPanchang = PanchangEngine.computeForDate(2026, 7, day, ml, IndianState.KERALA)
+            val mlDetail = VedicPanchangDetailCatalog.resolveFor(mlPanchang, ml)
+            assertFalse(
+                "Malayalam deity must not contain Kannada characters: ${mlDetail.tithiDeityLabel}",
+                mlDetail.tithiDeityLabel.any { it in '\u0C80'..'\u0CFF' }
+            )
+
+            val paPanchang = PanchangEngine.computeForDate(2026, 7, day, pa, IndianState.PUNJAB)
+            val paDetail = VedicPanchangDetailCatalog.resolveFor(paPanchang, pa)
+            assertFalse(
+                "Punjabi deity must not contain Bengali characters: ${paDetail.tithiDeityLabel}",
+                paDetail.tithiDeityLabel.any { it in '\u0980'..'\u09FF' }
+            )
+        }
+    }
+
+    @Test
+    fun parseDailyPanchangJson_extractsAllFourLimbsForArbitrarySelectedDate() {
+        val sampleJson = """
+            {
+              "tithi": "Shukla Ekadashi upto 08:42 PM",
+              "paksha": "Shukla Paksha",
+              "nakshatra": "Shravana upto 11:15 PM",
+              "yoga": "Siddha Yoga",
+              "karana": "Vanija Karana",
+              "hinduMasa": "Kartika",
+              "sunriseTime": "06:28 AM",
+              "sunsetTime": "05:34 PM",
+              "abhijitMuhurat": "11:39 AM - 12:23 PM",
+              "rahuKaal": "01:28 PM - 02:51 PM",
+              "aiInsight": "Auspicious Prabodhini Ekadashi observance."
+            }
+        """.trimIndent()
+
+        val parsed = com.example.data.ai.BharatAiService.parseDailyPanchangJson(
+            jsonText = sampleJson,
+            dateIso = "2026-11-20",
+            languageCode = "en",
+            stateName = "Maharashtra",
+            locationLabel = "Pune, Maharashtra",
+            almanacName = "Date Panchang"
+        )
+
+        assertEquals("2026-11-20", parsed.dateIso)
+        assertTrue(parsed.tithi.contains("Ekadashi"))
+        assertTrue(parsed.nakshatra.contains("Shravana"))
+        assertTrue(parsed.yoga.contains("Siddha"))
+        assertTrue(parsed.karana.contains("Vanija"))
+        assertEquals("Kartika", parsed.hinduMasa)
+    }
 }
+

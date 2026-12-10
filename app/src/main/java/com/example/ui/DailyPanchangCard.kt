@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -51,6 +53,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -91,6 +94,7 @@ import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.localization.I18nFormatter
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalDynamicAppStrings
 import com.example.notifications.DailyPanchangNotificationScheduler
 import com.example.viewmodel.AiDailyPanchangUiState
 import com.example.viewmodel.CalendarDate
@@ -116,6 +120,7 @@ fun DailyPanchangCard(
     onAskCulturalWisdom: (() -> Unit)? = null,
     aiDailyPanchangState: AiDailyPanchangUiState = AiDailyPanchangUiState.Idle,
     onFetchTodayAiPanchang: () -> Unit = {},
+    onFetchAiPanchangForDate: ((CalendarDate) -> Unit)? = null,
     dailyPanchangNotificationsEnabled: Boolean = true,
     dailyPanchangNotificationHour: Int = 6,
     isSendingDailyPanchangNotification: Boolean = false,
@@ -128,6 +133,7 @@ fun DailyPanchangCard(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalCalendarStrings.current
+    val dynamicStrings = LocalDynamicAppStrings.current
     val traditionalLabels = remember(language.code) {
         TraditionalPanchangLocalization.labelsFor(language.code)
     }
@@ -272,7 +278,7 @@ fun DailyPanchangCard(
                             } else {
                                 Icons.AutoMirrored.Rounded.VolumeUp
                             },
-                            contentDescription = "Listen to Audio Panchang Briefing",
+                            contentDescription = dynamicStrings.audioBriefingDesc,
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -283,11 +289,11 @@ fun DailyPanchangCard(
                         ) {
                             Icon(
                                 Icons.Rounded.AutoAwesome,
-                                contentDescription = "Cultural Wisdom",
+                                contentDescription = dynamicStrings.culturalWisdomTitle,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text("Wisdom", style = MaterialTheme.typography.labelMedium)
+                            Text(dynamicStrings.wisdomButtonLabel, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     TextButton(
@@ -301,6 +307,95 @@ fun DailyPanchangCard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(strings.liveSearchButton, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+
+            // Direct Selected-Date Stepper (< Prev Day | Selected Date & Vara | Today | Next Day >)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("daily_panchang_date_stepper")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            focusCurrentDateOnly = false
+                            onStepDateDays(-1)
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("panchang_prev_day_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            contentDescription = traditionalLabels.prevDayLabel
+                        )
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 6.dp)
+                    ) {
+                        Text(
+                            text = "$dayStr $monthStr $yearStr",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${activePanchang.varaName} · ${activePanchang.pakshaName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    if (!isSelectedDateSameAsToday || focusCurrentDateOnly) {
+                        TextButton(
+                            onClick = {
+                                focusCurrentDateOnly = false
+                                onJumpToToday()
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("panchang_jump_today_button")
+                        ) {
+                            Text(
+                                text = strings.today,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    FilledTonalIconButton(
+                        onClick = {
+                            focusCurrentDateOnly = false
+                            onStepDateDays(1)
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("panchang_next_day_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = traditionalLabels.nextDayLabel
+                        )
                     }
                 }
             }
@@ -507,7 +602,7 @@ fun DailyPanchangCard(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Text("GPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text(dynamicStrings.gpsButtonLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             }
                             FilledTonalButton(
                                 onClick = { showLocationPickerDialog = true },
@@ -589,6 +684,29 @@ fun DailyPanchangCard(
             }
 
             // Four Core Panchang Limbs (Location-Anchored Astronomical Engine): Tithi, Nakshatra, Yoga, Karana
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${strings.tithiLabel} · ${strings.nakshatraLabel} · ${strings.yogaLabel} · ${strings.karanaLabel}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "$dayStr $monthStr $yearStr",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
             DailyPanchangLimbGrid(
                 panchang = activePanchang,
                 language = language,
@@ -767,9 +885,12 @@ fun DailyPanchangCard(
                 )
             }
 
-            // AI-Fetched Today's Panchang (Tithi, Nakshatra, Yoga, Karana) for Current Date
+            // AI-Fetched Panchang (Tithi, Nakshatra, Yoga, Karana) for Active Selected Date
             AiTodayPanchangSection(
                 state = aiDailyPanchangState,
+                selectedDateIso = activePanchang.dateIso,
+                selectedDateDisplay = "$dayStr $monthStr $yearStr",
+                formatText = formatText,
                 tithiLabel = strings.tithiLabel,
                 nakshatraLabel = strings.nakshatraLabel,
                 yogaLabel = strings.yogaLabel,
@@ -778,7 +899,13 @@ fun DailyPanchangCard(
                 sunsetLabel = strings.sunsetLabel,
                 muhuratLabel = strings.muhuratLabel,
                 rahuKaalLabel = strings.rahuKaalLabel,
-                onRefresh = onFetchTodayAiPanchang
+                onRefresh = {
+                    if (onFetchAiPanchangForDate != null) {
+                        onFetchAiPanchangForDate(activeDateParts)
+                    } else {
+                        onFetchTodayAiPanchang()
+                    }
+                }
             )
 
             // Daily WorkManager Panchang Highlights Notification Strip (Tithi & Nakshatra)
@@ -1317,6 +1444,9 @@ fun PanchangLocationPickerDialog(
 @Composable
 private fun AiTodayPanchangSection(
     state: AiDailyPanchangUiState,
+    selectedDateIso: String,
+    selectedDateDisplay: String,
+    formatText: (String) -> String,
     tithiLabel: String,
     nakshatraLabel: String,
     yogaLabel: String,
@@ -1357,20 +1487,22 @@ private fun AiTodayPanchangSection(
                     )
                     Column {
                         Text(
-                            text = "Today's AI Panchang",
+                            text = "AI Panchang · $selectedDateDisplay",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         val subtitle = when (state) {
                             is AiDailyPanchangUiState.Success ->
-                                "${state.details.dateIso} · ${state.details.hinduMasa.ifBlank { state.details.almanacName }}"
+                                "${formatText(state.details.dateIso)} · ${state.details.hinduMasa.ifBlank { state.details.almanacName }}"
                             is AiDailyPanchangUiState.Loading ->
-                                "Fetching live details for today…"
+                                "Fetching live details for $selectedDateDisplay…"
                             is AiDailyPanchangUiState.Error ->
                                 "Unable to load AI Panchang"
                             AiDailyPanchangUiState.Idle ->
-                                "Tithi · Nakshatra · Yoga · Karana"
+                                "$tithiLabel · $nakshatraLabel · $yogaLabel · $karanaLabel"
                         }
                         Text(
                             text = subtitle,
@@ -1391,7 +1523,7 @@ private fun AiTodayPanchangSection(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh Today's AI Panchang",
+                        contentDescription = "Refresh AI Panchang for $selectedDateDisplay",
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -1411,7 +1543,11 @@ private fun AiTodayPanchangSection(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Fetch Today's Tithi, Nakshatra, Yoga & Karana")
+                        Text(
+                            text = "Fetch $tithiLabel, $nakshatraLabel, $yogaLabel & $karanaLabel",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
@@ -1429,7 +1565,7 @@ private fun AiTodayPanchangSection(
                             strokeWidth = 2.dp
                         )
                         Text(
-                            text = "Fetching today's Tithi, Nakshatra, Yoga & Karana with AI…",
+                            text = "Fetching $selectedDateDisplay $tithiLabel, $nakshatraLabel, $yogaLabel & $karanaLabel with AI…",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1473,6 +1609,34 @@ private fun AiTodayPanchangSection(
 
                 is AiDailyPanchangUiState.Success -> {
                     val details = state.details
+                    if (details.dateIso != selectedDateIso) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Showing ${formatText(details.dateIso)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = onRefresh,
+                                    modifier = Modifier.testTag("fetch_ai_panchang_selected_date_button")
+                                ) {
+                                    Text("Load $selectedDateDisplay", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)

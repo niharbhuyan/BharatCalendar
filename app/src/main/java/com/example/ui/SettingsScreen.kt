@@ -78,6 +78,7 @@ import com.example.localization.I18nFormatter
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalDynamicAppStrings
 import com.example.localization.LocalI18nState
 import com.example.notifications.DailyPanchangNotificationScheduler
 import com.example.ui.theme.LocalUltraHd4kConfig
@@ -153,10 +154,11 @@ fun SettingsScreen(
     onResetHolidayVisibilityPreferences: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
+    val dynamicStrings = LocalDynamicAppStrings.current
     val context = LocalContext.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     var langQuery by remember { mutableStateOf("") }
-    var showAllScheduled by remember { mutableStateOf(false) }
+    var showAllScheduled by remember { mutableStateOf(true) }
     var showStateDialog by remember { mutableStateOf(false) }
     var showVisibilitySheet by remember { mutableStateOf(false) }
     var autoMatchStateLanguage by remember { mutableStateOf(false) }
@@ -204,7 +206,7 @@ fun SettingsScreen(
                         )
                         Column {
                             Text(
-                                text = "4K Ultra-HD Full-App Mode",
+                                text = dynamicStrings.ultraHd4kTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -406,7 +408,7 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "22 Official Indian Languages + English · Instant Dynamic UI & Panchang",
+                                    text = "${dynamicStrings.all23BadgeLabel} · ${dynamicStrings.instantDynamicUpdateLabel}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -471,7 +473,7 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Detected device locale: ${detectedSystemLang.nativeName} (${detectedSystemLang.englishName})",
+                                text = "${dynamicStrings.detectedSystemLocaleLabel}: ${detectedSystemLang.nativeName} (${detectedSystemLang.englishName})",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -510,7 +512,7 @@ fun SettingsScreen(
                     // 12 Core Indic Languages Quick-Switch Chips
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "12 Core Indic Languages (Instant Switch)",
+                            text = dynamicStrings.majorLanguagesHeader,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -540,7 +542,7 @@ fun SettingsScreen(
                         value = langQuery,
                         onValueChange = { langQuery = it },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                        placeholder = { Text("Search 22 Indian languages + English…") },
+                        placeholder = { Text(dynamicStrings.searchLanguagesPlaceholder) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
@@ -614,9 +616,9 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 if (showAllScheduled) {
-                                    "Show 13 Core Languages + English"
+                                    dynamicStrings.featuredFilterLabel
                                 } else {
-                                    "Show All 22 Constitutional Scheduled Indian Languages"
+                                    "${strings.otherLanguagesOption} (${dynamicStrings.all23BadgeLabel})"
                                 }
                             )
                         }
@@ -656,7 +658,7 @@ fun SettingsScreen(
                             )
                             Column {
                                 Text(
-                                    text = "Upcoming Festival Alerts",
+                                    text = dynamicStrings.upcomingAlertsTitle,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -675,7 +677,7 @@ fun SettingsScreen(
                     }
 
                     Text(
-                        text = "Alert Lead Window",
+                        text = dynamicStrings.alertLeadWindowLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -747,7 +749,7 @@ fun SettingsScreen(
                         FilterChip(
                             selected = notificationReligions.size == HolidayReligion.entries.size,
                             onClick = { onSetNotificationReligions(HolidayReligion.entries.toSet()) },
-                            label = { Text("All Calendars") },
+                            label = { Text(dynamicStrings.allCalendarsLabel) },
                             modifier = Modifier.testTag("notification_religions_all_chip")
                         )
                         FilterChip(

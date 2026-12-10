@@ -80,6 +80,7 @@ import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
+import com.example.localization.LocalDynamicAppStrings
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.AiQueryMode
 import com.example.viewmodel.AiTextUiState
@@ -114,6 +115,7 @@ fun AiPanditScreen(
     onClearCulturalQaThread: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
+    val dynamicStrings = LocalDynamicAppStrings.current
     val uriHandler = LocalUriHandler.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     val audioSpeaker = rememberPanchangAudioSpeaker()
@@ -159,7 +161,7 @@ fun AiPanditScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Cultural Wisdom",
+                            contentDescription = dynamicStrings.culturalWisdomTitle,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier
                                 .padding(10.dp)
@@ -168,13 +170,13 @@ fun AiPanditScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Cultural Wisdom · ${strings.navAiPandit}",
+                            text = "${dynamicStrings.culturalWisdomTitle} · ${strings.navAiPandit}",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Ask about Indian festivals, traditions & Panchang in ${language.nativeName} · ${selectedState.displayName}",
+                            text = "${dynamicStrings.askAboutSubtitle} (${language.nativeName}) · ${selectedState.displayName}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -241,7 +243,7 @@ fun AiPanditScreen(
                     FilterChip(
                         selected = queryMode == AiQueryMode.CULTURAL_WISDOM,
                         onClick = { onModeChange(AiQueryMode.CULTURAL_WISDOM) },
-                        label = { Text("Cultural Wisdom", fontWeight = FontWeight.SemiBold) },
+                        label = { Text(dynamicStrings.culturalWisdomTitle, fontWeight = FontWeight.SemiBold) },
                         leadingIcon = {
                             Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
@@ -781,6 +783,7 @@ private fun ResponseResultCard(
     onOpenSource: (String) -> Unit,
     onCrossModeAction: ((AiQueryMode) -> Unit)?
 ) {
+    val dynamicStrings = LocalDynamicAppStrings.current
     val isSearchGrounded = mode == AiQueryMode.LIVE_SEARCH || sources.isNotEmpty() || searchQueries.isNotEmpty()
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -813,7 +816,7 @@ private fun ResponseResultCard(
                     ) {
                         Text(
                             text = when (mode) {
-                                AiQueryMode.CULTURAL_WISDOM -> "Cultural Wisdom"
+                                AiQueryMode.CULTURAL_WISDOM -> dynamicStrings.culturalWisdomTitle
                                 AiQueryMode.LIVE_SEARCH -> "Google Search Grounded"
                                 AiQueryMode.DEEP_THINKING -> "High Thinking Analysis"
                             },

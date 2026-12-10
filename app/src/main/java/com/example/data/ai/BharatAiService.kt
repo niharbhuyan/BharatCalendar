@@ -1000,9 +1000,10 @@ class BharatAiService {
         almanacName: String
     ): AiDailyPanchangDetails {
         val prompt = """
-            Provide the Hindu Panchang details for today's Gregorian date: $dateIso.
+            Provide the Vedic / Hindu Panchang details for Gregorian date: $dateIso.
             Region / Location: $locationLabel (${state.displayName}, India).
             Regional Panjika / Almanac Tradition: $almanacName.
+            Include accurate astronomical Tithi (with Paksha), Nakshatra (with Pada if relevant), Nitya Yoga, Karana, Hindu lunar Masa, Sunrise/Sunset, Abhijit Muhurat, and Rahu Kaal for $dateIso.
             Write all descriptive Panchang names (tithi, paksha, nakshatra, yoga, karana, hinduMasa, aiInsight) naturally in ${language.englishName} (${language.nativeName}, script: ${language.scriptName}).
             Use standard IST clock timings for sunriseTime, sunsetTime, abhijitMuhurat, and rahuKaal.
             Return all requested JSON fields accurately and concisely.

@@ -32,6 +32,8 @@ object PlayPolicyComplianceConfig {
     const val DEFAULT_HOSTING_BASE_URL = "https://gen-lang-client-0354340513.web.app"
     const val LIVE_PRIVACY_POLICY_URL = "https://sites.google.com/view/bharat-calendar-privacy"
 
+    const val DEFAULT_GITHUB_PAGES_URL = "https://niharsales.github.io"
+
     fun normalizeBaseUrl(rawUrl: String): String {
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) return DEFAULT_HOSTING_BASE_URL
@@ -44,8 +46,21 @@ object PlayPolicyComplianceConfig {
         return if (clean == "https://" || clean == "http://") DEFAULT_HOSTING_BASE_URL else clean
     }
 
+    private fun extractSchemeAndHost(baseUrl: String): String {
+        val afterScheme = baseUrl.substringAfter("://", baseUrl)
+        val host = afterScheme.substringBefore('/')
+        return "https://$host"
+    }
+
+    private fun hasSubpath(baseUrl: String): Boolean {
+        val afterScheme = baseUrl.substringAfter("://", baseUrl)
+        return afterScheme.contains('/')
+    }
+
     fun checkDeveloperWebsiteForAdMob(rawUrl: String): AdMobDomainCheck {
+        val normalized = normalizeBaseUrl(rawUrl)
         val lower = rawUrl.trim().lowercase()
+        val hostLower = normalized.substringAfter("://", "").substringBefore('/').lowercase()
         return when {
             lower.isEmpty() -> AdMobDomainCheck(
                 isCompatible = false,
@@ -53,11 +68,19 @@ object PlayPolicyComplianceConfig {
             )
             lower.contains("ais-dev-") || lower.contains("ais-pre-") || lower.contains(".run.app") -> AdMobDomainCheck(
                 isCompatible = false,
-                warningMessage = "AI Studio preview URLs (*.run.app) require authentication and return HTML instead of app-ads.txt. Set your Google Play Developer Website to a public domain (such as $DEFAULT_HOSTING_BASE_URL/ after deploying public/, GitHub Pages, or your own domain)."
+                warningMessage = "AI Studio preview URLs (*.run.app) require authentication and return HTML instead of app-ads.txt. Set your Google Play Developer Website to a public domain (such as GitHub Pages https://<username>.github.io/ or $DEFAULT_HOSTING_BASE_URL/ after deploying)."
             )
             lower.contains("sites.google.com") -> AdMobDomainCheck(
                 isCompatible = false,
-                warningMessage = "Google Sites URLs can host your Privacy Policy, but Google Sites does not serve root /app-ads.txt files for AdMob. Use a public root domain like $DEFAULT_HOSTING_BASE_URL/ or GitHub Pages as your Play Developer Website."
+                warningMessage = "Google Sites URLs can host your Privacy Policy, but Google Sites does not serve root /app-ads.txt files for AdMob. Use GitHub Pages (https://<username>.github.io/) or a public root domain as your Play Developer Website."
+            )
+            hostLower == "github.com" || hostLower == "www.github.com" -> AdMobDomainCheck(
+                isCompatible = false,
+                warningMessage = "github.com repository URLs do not serve raw root /app-ads.txt. Enable GitHub Pages from docs/ in a <username>.github.io repository and use https://<username>.github.io/ instead."
+            )
+            hostLower.endsWith(".github.io") && hasSubpath(normalized) -> AdMobDomainCheck(
+                isCompatible = false,
+                warningMessage = "AdMob crawls app-ads.txt at the root domain ($hostLower/app-ads.txt), ignoring repo subpaths. Deploy docs/ in your root $hostLower repository or attach a custom domain."
             )
             else -> AdMobDomainCheck(isCompatible = true)
         }
@@ -67,6 +90,7 @@ object PlayPolicyComplianceConfig {
         val base = normalizeBaseUrl(customBaseUrl)
         val isGoogleSitesUrl = base.contains("sites.google.com/view/", ignoreCase = true)
         val isDefaultDomain = base.equals(DEFAULT_HOSTING_BASE_URL, ignoreCase = true)
+        val rootDomain = extractSchemeAndHost(base)
 
         val resolvedPrivacyUrl = when {
             isGoogleSitesUrl -> base
@@ -84,7 +108,7 @@ object PlayPolicyComplianceConfig {
             developerWebsiteUrl = resolvedDeveloperSiteUrl,
             privacyPolicyUrl = resolvedPrivacyUrl,
             dataDeletionUrl = "$resolvedPrivacyUrl#data-deletion",
-            adMobAppAdsTxtUrl = "$base/app-ads.txt",
+            adMobAppAdsTxtUrl = "$rootDomain/app-ads.txt",
             appAdsTxtContent = AdMobConfig.APP_ADS_TXT_LINE,
             adMobAppId = AdMobConfig.APP_ID
         )

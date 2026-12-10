@@ -16,6 +16,11 @@ import com.example.data.firebase.CalendarEvent
 import com.example.data.firebase.CalendarRepository
 import com.example.data.firebase.EventCategory
 import com.example.data.firebase.UserSettings
+import com.example.data.holidays.CommunityAuspiciousDate
+import com.example.data.holidays.CommunityAuspiciousDatesCatalog
+import com.example.data.holidays.CommunityCalendarBundle
+import com.example.data.holidays.CommunityCalendarFetchState
+import com.example.data.holidays.CommunityCalendarRepository
 import com.example.data.holidays.CulturalSignificance
 import com.example.data.holidays.HolidayDatabase
 import com.example.data.holidays.HolidayRecord
@@ -23,6 +28,7 @@ import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.HolidayVisibilityEngine
 import com.example.data.holidays.HolidayVisibilityPreferences
 import com.example.data.holidays.HolidayVisibilityStore
+import com.example.data.holidays.IndianCommunity
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.LocationDetectionResult
 import com.example.data.holidays.LocationStateDetector
@@ -300,9 +306,18 @@ class CalendarViewModel(
     val isSyncingCloud: StateFlow<Boolean> = _isSyncingCloud.asStateFlow()
 
     private val stateHolidayRepository = StateHolidayRepository(appContext)
+    private val communityCalendarRepository = CommunityCalendarRepository(appContext)
     private val holidayVisibilityStore = HolidayVisibilityStore(appContext)
 
     val stateHolidayFetchState: StateFlow<StateHolidayFetchState> = stateHolidayRepository.stateFlow
+    val communityCalendarFetchState: StateFlow<CommunityCalendarFetchState> = communityCalendarRepository.stateFlow
+    val selectedCommunity: StateFlow<IndianCommunity> = communityCalendarFetchState
+        .map { it.activeCommunity }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            communityCalendarRepository.readSelectedCommunity()
+        )
     val holidayVisibilityPrefs: StateFlow<HolidayVisibilityPreferences> = holidayVisibilityStore.stateFlow
 
     private val initialLanguage = IndianLanguageRegistry.byCode(guestStore.getLanguageCode())
@@ -445,16 +460,62 @@ class CalendarViewModel(
             )
 
     val allStateHolidaysForYear: StateFlow<List<HolidayRecord>> =
-        combine(_displayedYear, _selectedState, stateHolidayFetchState) { year, state, fetchState ->
-            HolidayDatabase.mergeCuratedAndFetchedHolidays(
+        combine(
+            _displayedYear,
+            _selectedState,
+            selectedLanguage,
+            stateHolidayFetchState,
+            communityCalendarFetchState
+        ) { year, state, lang, fetchState, commState ->
+            val stateMerged = HolidayDatabase.mergeCuratedAndFetchedHolidays(
                 curated = HolidayDatabase.allHolidays,
                 fetched = fetchState.holidaysFor(state, year),
+                state = state,
+                year = year
+            )
+            val commFetched = commState.entryFor(commState.activeCommunity, state, year, lang.code)?.holidays.orEmpty()
+            HolidayDatabase.mergeCuratedAndFetchedHolidays(
+                curated = stateMerged,
+                fetched = commFetched,
                 state = state,
                 year = year
             )
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val communityCalendarBundle: StateFlow<CommunityCalendarBundle> =
+        combine(
+            allStateHolidaysForYear,
+            _selectedState,
+            _displayedYear,
+            selectedLanguage,
+            communityCalendarFetchState
+        ) { stateHolidays, state, year, lang, commState ->
+            val comm = commState.activeCommunity
+            val cachedEntry = commState.entryFor(comm, state, year, lang.code)
+            CommunityAuspiciousDatesCatalog.buildBundle(
+                community = comm,
+                state = state,
+                year = year,
+                language = lang,
+                stateHolidaysForYear = stateHolidays,
+                fetchedCommunityHolidays = cachedEntry?.holidays.orEmpty(),
+                fetchedAuspiciousDates = cachedEntry?.auspiciousDates.orEmpty()
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                CommunityAuspiciousDatesCatalog.buildBundle(
+                    community = communityCalendarRepository.readSelectedCommunity(),
+                    state = initialState,
+                    year = today.year,
+                    language = initialLanguage,
+                    stateHolidaysForYear = HolidayDatabase.forStateAndYear(initialState, today.year)
+                )
+            )
 
     val hiddenHolidaysCount: StateFlow<Int> =
         combine(allStateHolidaysForYear, _selectedState, holidayVisibilityPrefs) { allForYear, state, prefs ->
@@ -1667,6 +1728,70 @@ class CalendarViewModel(
         )
     }
 
+    fun selectCommunity(community: IndianCommunity) {
+        communityCalendarRepository.selectCommunity(community)
+        _actionMessage.value = "${community.localizedName(selectedLanguage.value.code)} · ${community.sacredCalendarName}"
+        if (appAutoSyncStore.currentState().autoUpdateEnabled && isNetworkAvailable()) {
+            fetchCommunityCalendarNow(community = community, force = false)
+        }
+    }
+
+    fun fetchCommunityCalendarNow(
+        community: IndianCommunity = communityCalendarRepository.readSelectedCommunity(),
+        state: IndianState = _selectedState.value,
+        year: Int = _displayedYear.value,
+        force: Boolean = true
+    ) {
+        viewModelScope.launch {
+            runCommunityCalendarSync(community = community, state = state, year = year, force = force)
+        }
+    }
+
+    private suspend fun runCommunityCalendarSync(
+        community: IndianCommunity,
+        state: IndianState,
+        year: Int,
+        force: Boolean
+    ) {
+        if (!force && (!isNetworkAvailable() || !isCooldownElapsed(lastStateHolidayFailureMs))) {
+            return
+        }
+        val result = communityCalendarRepository.fetchOrRefresh(
+            community = community,
+            state = state,
+            year = year,
+            language = selectedLanguage.value,
+            force = force
+        )
+        result.fold(
+            onSuccess = { payload ->
+                if (force) {
+                    _actionMessage.value =
+                        "Fetched ${payload.holidays.size} holidays & ${payload.auspiciousDates.size} auspicious dates for ${community.shortLabel}"
+                }
+            },
+            onFailure = { err ->
+                if (force) {
+                    _actionMessage.value = err.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Showing curated ${community.shortLabel} holidays & auspicious dates"
+                }
+            }
+        )
+    }
+
+    fun saveCommunityAuspiciousReminder(record: CommunityAuspiciousDate) {
+        addOrUpdateEvent(
+            existingEventId = null,
+            title = record.localizedName.take(120),
+            notes = "${record.community.displayName} · ${record.sacredTiming} · Auspicious for: ${record.auspiciousFor}".take(900),
+            dateIso = record.dateIso(),
+            timeLabel = record.sacredTiming.take(40),
+            category = EventCategory.FESTIVAL,
+            reminderEnabled = true,
+            reminderLeadDays = 1
+        )
+    }
+
     fun togglePanIndiaHolidays(enabled: Boolean) {
         holidayVisibilityStore.setShowPanIndia(enabled)
     }
@@ -2368,12 +2493,22 @@ class CalendarViewModel(
     }
 
     /**
-     * Fetches today's structured Panchang (Tithi, Nakshatra, Yoga, Karana, Paksha, Masa,
-     * timings, and insight) via Firebase AI Logic for the current system date.
+     * Fetches structured Panchang details (Tithi, Nakshatra, Yoga, Karana, Paksha, Masa,
+     * timings, and insight) via Firebase AI Logic for the given calendar date (defaults to today).
      */
     fun fetchTodayAiPanchang(force: Boolean = false) {
-        val todayDate = CalendarDate.today()
-        val todayIso = todayDate.toIso()
+        fetchAiPanchangForDate(targetDate = CalendarDate.today(), force = force)
+    }
+
+    /**
+     * Fetches structured Panchang details (Tithi, Nakshatra, Yoga, Karana, Paksha, Masa,
+     * timings, and insight) via Firebase AI Logic for any selected calendar date.
+     */
+    fun fetchAiPanchangForDate(
+        targetDate: CalendarDate = _selectedDate.value,
+        force: Boolean = false
+    ) {
+        val targetIso = targetDate.toIso()
         val lang = IndianLanguageRegistry.byCode(_selectedLanguageCode.value)
         val state = _selectedState.value
         val anchor = _locationAnchor.value
@@ -2386,7 +2521,7 @@ class CalendarViewModel(
             lang.code,
             _selectedPanjikasByLanguage.value[lang.code.lowercase()]
         )
-        val requestKey = "${todayIso}_${lang.code}_${locationLabel}_${chosenAlmanac.id}"
+        val requestKey = "${targetIso}_${lang.code}_${locationLabel}_${chosenAlmanac.id}"
 
         if (!force) {
             if (!isNetworkAvailable()) return
@@ -2401,7 +2536,7 @@ class CalendarViewModel(
             _aiDailyPanchangState.value = AiDailyPanchangUiState.Loading
             try {
                 val details = bharatAiService.fetchDailyPanchangDetails(
-                    dateIso = todayIso,
+                    dateIso = targetIso,
                     language = lang,
                     state = state,
                     locationLabel = locationLabel,
@@ -2412,9 +2547,9 @@ class CalendarViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to fetch today's AI Panchang", e)
+                Log.w(TAG, "Failed to fetch AI Panchang for $targetIso", e)
                 val msg = e.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "Unable to fetch today's AI Panchang details."
+                    ?: "Unable to fetch AI Panchang details for $targetIso."
                 _aiDailyPanchangState.value = AiDailyPanchangUiState.Error(msg)
             }
         }

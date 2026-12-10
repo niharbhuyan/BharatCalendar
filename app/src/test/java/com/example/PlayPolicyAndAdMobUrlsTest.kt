@@ -146,4 +146,79 @@ class PlayPolicyAndAdMobUrlsTest {
         assertTrue(combinedText.contains(PlayPolicyComplianceConfig.DEVELOPER_EMAIL))
         assertTrue(combinedText.contains("AD_ID"))
     }
+
+    @Test
+    fun gitHubPagesSiteFilesExistAndMatchAdMobAndPlayRequirements() {
+        val docsAppAds = resolveWorkspaceFile("docs/app-ads.txt")
+        val docsIndex = resolveWorkspaceFile("docs/index.html")
+        val docsPolicy = resolveWorkspaceFile("docs/privacy-policy.html")
+        val docs404 = resolveWorkspaceFile("docs/404.html")
+        val noJekyll = resolveWorkspaceFile("docs/.nojekyll")
+        val workflow = resolveWorkspaceFile(".github/workflows/pages.yml")
+
+        assertTrue("Expected docs/app-ads.txt", docsAppAds.exists())
+        assertTrue("Expected docs/index.html", docsIndex.exists())
+        assertTrue("Expected docs/privacy-policy.html", docsPolicy.exists())
+        assertTrue("Expected docs/404.html", docs404.exists())
+        assertTrue("Expected docs/.nojekyll", noJekyll.exists())
+        assertTrue("Expected .github/workflows/pages.yml", workflow.exists())
+
+        assertEquals(AdMobConfig.APP_ADS_TXT_LINE, docsAppAds.readText().trim())
+
+        val indexHtml = docsIndex.readText()
+        assertTrue(indexHtml.contains("privacy-policy.html"))
+        assertTrue(indexHtml.contains("privacy-policy.html#data-deletion"))
+        assertTrue(indexHtml.contains("app-ads.txt"))
+        assertTrue(indexHtml.contains(AdMobConfig.APP_ID))
+        assertTrue(indexHtml.contains(AdMobConfig.APP_ADS_TXT_LINE))
+
+        val policyHtml = docsPolicy.readText()
+        assertTrue(policyHtml.contains(PlayPolicyComplianceConfig.PACKAGE_NAME))
+        assertTrue(policyHtml.contains(AdMobConfig.APP_ID))
+        assertTrue(policyHtml.contains(AdMobConfig.PUBLISHER_ID))
+        assertTrue(policyHtml.contains("id=\"data-deletion\""))
+        assertTrue(policyHtml.contains(PlayPolicyComplianceConfig.DEVELOPER_EMAIL))
+
+        val workflowText = workflow.readText()
+        assertTrue(workflowText.contains("upload-pages-artifact"))
+        assertTrue(workflowText.contains("deploy-pages"))
+        assertTrue(workflowText.contains("path: \"docs\""))
+    }
+
+    @Test
+    fun gitHubPagesRootAndSubpathUrlsResolveAdMobRootCorrectly() {
+        val rootGhCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
+            "https://niharsales.github.io"
+        )
+        assertTrue(rootGhCheck.isCompatible)
+
+        val rootGhUrls = PlayPolicyComplianceConfig.generateUrls("https://niharsales.github.io/")
+        assertEquals("https://niharsales.github.io/", rootGhUrls.developerWebsiteUrl)
+        assertEquals("https://niharsales.github.io/privacy-policy.html", rootGhUrls.privacyPolicyUrl)
+        assertEquals("https://niharsales.github.io/app-ads.txt", rootGhUrls.adMobAppAdsTxtUrl)
+
+        val subpathGhCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
+            "https://niharsales.github.io/bharat-calendar"
+        )
+        assertFalse(subpathGhCheck.isCompatible)
+        assertTrue(subpathGhCheck.warningMessage?.contains("app-ads.txt") == true)
+
+        val subpathGhUrls = PlayPolicyComplianceConfig.generateUrls(
+            "https://niharsales.github.io/bharat-calendar"
+        )
+        assertEquals(
+            "https://niharsales.github.io/app-ads.txt",
+            subpathGhUrls.adMobAppAdsTxtUrl
+        )
+        assertEquals(
+            "https://niharsales.github.io/bharat-calendar/privacy-policy.html",
+            subpathGhUrls.privacyPolicyUrl
+        )
+
+        val githubRepoCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
+            "https://github.com/niharsales/bharat-calendar"
+        )
+        assertFalse(githubRepoCheck.isCompatible)
+        assertTrue(githubRepoCheck.warningMessage?.contains("github.io") == true)
+    }
 }

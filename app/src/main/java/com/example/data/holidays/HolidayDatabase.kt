@@ -943,6 +943,9 @@ object HolidayDatabase {
             .sortedWith(compareBy({ it.year }, { it.month }, { it.day }, { it.defaultName }))
     }
 
+    fun forStateAndYear(state: IndianState, year: Int): List<HolidayRecord> =
+        allHolidays.filter { it.year == year && it.isApplicableTo(state) }
+
     /**
      * Returns state-specific (non-pan-India) holidays for a given [IndianState] and [year].
      */
