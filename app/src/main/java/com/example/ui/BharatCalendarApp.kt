@@ -124,7 +124,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class AppTab(
+internal enum class AppTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val testTagName: String
@@ -148,6 +148,7 @@ private val PRIMARY_NAV_TABS = listOf(
 @Composable
 fun BharatCalendarApp(
     deepLinkDateIso: String? = null,
+    deepLinkTab: String? = null,
     onDeepLinkHandled: () -> Unit = {}
 ) {
     val rootContext = LocalContext.current
@@ -186,6 +187,7 @@ fun BharatCalendarApp(
             userDisplayName = user?.displayName,
             credentialManager = rootCredentialManager,
             deepLinkDateIso = deepLinkDateIso,
+            deepLinkTab = deepLinkTab,
             onDeepLinkHandled = onDeepLinkHandled,
             onAuthStateUpdated = { currentUser = Firebase.auth.currentUser }
         )
@@ -199,6 +201,7 @@ private fun CalendarShell(
     userDisplayName: String?,
     credentialManager: CredentialManager,
     deepLinkDateIso: String?,
+    deepLinkTab: String?,
     onDeepLinkHandled: () -> Unit,
     onAuthStateUpdated: () -> Unit
 ) {
@@ -241,110 +244,13 @@ private fun CalendarShell(
     val language by calendarViewModel.selectedLanguage.collectAsStateWithLifecycle()
     val useNativeNumerals by calendarViewModel.useNativeNumerals.collectAsStateWithLifecycle()
     val ultraHd4kEnabled by calendarViewModel.ultraHd4kEnabled.collectAsStateWithLifecycle()
-    val selectedState by calendarViewModel.selectedState.collectAsStateWithLifecycle()
-    val displayedYear by calendarViewModel.displayedYear.collectAsStateWithLifecycle()
-    val displayedMonth by calendarViewModel.displayedMonth.collectAsStateWithLifecycle()
-    val selectedDate by calendarViewModel.selectedDate.collectAsStateWithLifecycle()
-    val panchang by calendarViewModel.selectedDatePanchang.collectAsStateWithLifecycle()
-    val currentDatePanchang by calendarViewModel.currentDatePanchang.collectAsStateWithLifecycle()
-    val panchangUseLiveMoment by calendarViewModel.panchangUseLiveMoment.collectAsStateWithLifecycle()
-    val monthHolidays by calendarViewModel.monthHolidays.collectAsStateWithLifecycle()
-    val filteredYearHolidays by calendarViewModel.filteredYearHolidays.collectAsStateWithLifecycle()
-    val allStateHolidaysForYear by calendarViewModel.allStateHolidaysForYear.collectAsStateWithLifecycle()
-    val hiddenHolidaysCount by calendarViewModel.hiddenHolidaysCount.collectAsStateWithLifecycle()
-    val stateHolidayFetchState by calendarViewModel.stateHolidayFetchState.collectAsStateWithLifecycle()
-    val selectedCommunity by calendarViewModel.selectedCommunity.collectAsStateWithLifecycle()
-    val communityCalendarBundle by calendarViewModel.communityCalendarBundle.collectAsStateWithLifecycle()
-    val communityCalendarFetchState by calendarViewModel.communityCalendarFetchState.collectAsStateWithLifecycle()
-    val holidayVisibilityPrefs by calendarViewModel.holidayVisibilityPrefs.collectAsStateWithLifecycle()
-    val significanceFilter by calendarViewModel.holidaySignificanceFilter.collectAsStateWithLifecycle()
-    val holidaySearchQuery by calendarViewModel.holidaySearchQuery.collectAsStateWithLifecycle()
-    val eventsState by calendarViewModel.eventsState.collectAsStateWithLifecycle()
-    val locationUiState by calendarViewModel.locationUiState.collectAsStateWithLifecycle()
     val actionMessage by calendarViewModel.actionMessage.collectAsStateWithLifecycle()
-    val notificationsEnabled by calendarViewModel.notificationsEnabled.collectAsStateWithLifecycle()
-    val notificationLeadDays by calendarViewModel.notificationLeadDays.collectAsStateWithLifecycle()
-    val regionalOnlyAlerts by calendarViewModel.regionalOnlyAlerts.collectAsStateWithLifecycle()
-    val notificationReligions by calendarViewModel.notificationReligions.collectAsStateWithLifecycle()
-    val isCheckingAlerts by calendarViewModel.isCheckingAlerts.collectAsStateWithLifecycle()
-    val dailyPanchangNotificationsEnabled by calendarViewModel.dailyPanchangNotificationsEnabled.collectAsStateWithLifecycle()
-    val dailyPanchangNotificationHour by calendarViewModel.dailyPanchangNotificationHour.collectAsStateWithLifecycle()
-    val isSendingDailyPanchangNotification by calendarViewModel.isSendingDailyPanchangNotification.collectAsStateWithLifecycle()
     val isSyncingCloud by calendarViewModel.isSyncingCloud.collectAsStateWithLifecycle()
-    val nextUpcomingFestival by calendarViewModel.nextUpcomingFestival.collectAsStateWithLifecycle()
-    val syncedEventsCount = (eventsState as? com.example.viewmodel.FirestoreUiState.Success)?.data?.size ?: 0
     val odiaAutoUpdateState by calendarViewModel.odiaAutoUpdateState.collectAsStateWithLifecycle()
-    val odiaEditionFilter by calendarViewModel.odiaEditionFilter.collectAsStateWithLifecycle()
-    val odiaCategoryFilter by calendarViewModel.odiaCategoryFilter.collectAsStateWithLifecycle()
-    val odiaSearchQuery by calendarViewModel.odiaSearchQuery.collectAsStateWithLifecycle()
-    val filteredOdiaFestivals by calendarViewModel.filteredOdiaFestivals.collectAsStateWithLifecycle()
-    val selectedDateOdiaMetadata by calendarViewModel.selectedDateOdiaMetadata.collectAsStateWithLifecycle()
-    val selectedEditionPanchang by calendarViewModel.selectedEditionPanchang.collectAsStateWithLifecycle()
     val appAutoSyncState by calendarViewModel.appAutoSyncState.collectAsStateWithLifecycle()
-    val activeRegionalPanjikaProfile by calendarViewModel.activeRegionalPanjikaProfile.collectAsStateWithLifecycle()
     val selectedPanjikasByLanguage by calendarViewModel.selectedPanjikasByLanguage.collectAsStateWithLifecycle()
     val activeRegionalAlmanac by calendarViewModel.activeRegionalAlmanac.collectAsStateWithLifecycle()
-    val aiDailyPanchangState by calendarViewModel.aiDailyPanchangState.collectAsStateWithLifecycle()
-    val upcomingShubhMuhurats by calendarViewModel.upcomingShubhMuhurats.collectAsStateWithLifecycle()
-    val muhuratCalculatorConfig by calendarViewModel.muhuratCalculatorConfig.collectAsStateWithLifecycle()
-    val calculatedShubhMuhurats by calendarViewModel.calculatedShubhMuhurats.collectAsStateWithLifecycle()
-    val selectedMuhuratCeremony by calendarViewModel.selectedMuhuratCeremony.collectAsStateWithLifecycle()
-    val choghadiyaTimeline by calendarViewModel.choghadiyaTimeline.collectAsStateWithLifecycle()
-    val monthVratObservances by calendarViewModel.monthVratObservances.collectAsStateWithLifecycle()
-    val kundaliDailyCompatibility by calendarViewModel.kundaliDailyCompatibility.collectAsStateWithLifecycle()
-    val checkedSamagriIds by calendarViewModel.checkedSamagriIds.collectAsStateWithLifecycle()
-    val resolvedLunarAnniversaries by calendarViewModel.resolvedLunarAnniversaries.collectAsStateWithLifecycle()
-    val sankalpProfile by calendarViewModel.sankalpProfile.collectAsStateWithLifecycle()
-    val dailySankalp by calendarViewModel.dailySankalp.collectAsStateWithLifecycle()
-    val japamalaState by calendarViewModel.japamalaState.collectAsStateWithLifecycle()
-    val grahanLiveStatuses by calendarViewModel.grahanLiveStatuses.collectAsStateWithLifecycle()
-    val planetaryTransits by calendarViewModel.planetaryTransits.collectAsStateWithLifecycle()
-    val panjikaComparisonMode by calendarViewModel.panjikaComparisonMode.collectAsStateWithLifecycle()
-    val panjikaComparisonReport by calendarViewModel.panjikaComparisonReport.collectAsStateWithLifecycle()
-    val favoriteBabyNameIds by calendarViewModel.favoriteBabyNameIds.collectAsStateWithLifecycle()
-    val liveTempleStatuses by calendarViewModel.liveTempleStatuses.collectAsStateWithLifecycle()
-    val todayDishaShool by calendarViewModel.todayDishaShool.collectAsStateWithLifecycle()
-    val numerologyDob by calendarViewModel.numerologyDob.collectAsStateWithLifecycle()
-    val checkedRecipeIngredientIds by calendarViewModel.checkedRecipeIngredientIds.collectAsStateWithLifecycle()
-    val longWeekendOpportunities by calendarViewModel.longWeekendOpportunities.collectAsStateWithLifecycle()
-    val horoscopeReport by calendarViewModel.horoscopeReport.collectAsStateWithLifecycle()
-    val selectedHoroscopePeriod by calendarViewModel.selectedHoroscopePeriod.collectAsStateWithLifecycle()
     val horoscopeAutoState by calendarViewModel.horoscopeAutoState.collectAsStateWithLifecycle()
-
-    val aiMode by aiViewModel.queryMode.collectAsStateWithLifecycle()
-    val wisdomTopic by aiViewModel.wisdomTopic.collectAsStateWithLifecycle()
-    val aiQueryInput by aiViewModel.queryInput.collectAsStateWithLifecycle()
-    val aiTextState by aiViewModel.aiTextState.collectAsStateWithLifecycle()
-    val wisdomHistory by aiViewModel.wisdomHistory.collectAsStateWithLifecycle()
-    val groundedFestivalState by aiViewModel.groundedFestivalState.collectAsStateWithLifecycle()
-    val groundedLookupState by aiViewModel.groundedLookupState.collectAsStateWithLifecycle()
-    val culturalQaDomain by aiViewModel.culturalQaDomain.collectAsStateWithLifecycle()
-    val culturalQaInput by aiViewModel.culturalQaInput.collectAsStateWithLifecycle()
-    val culturalQaState by aiViewModel.culturalQaState.collectAsStateWithLifecycle()
-    val culturalQaThread by aiViewModel.culturalQaThread.collectAsStateWithLifecycle()
-    val selectedCardFestival by aiViewModel.selectedCardFestival.collectAsStateWithLifecycle()
-    val greetingTitleText by aiViewModel.greetingTitleText.collectAsStateWithLifecycle()
-    val greetingMessageText by aiViewModel.greetingMessageText.collectAsStateWithLifecycle()
-    val recipientName by aiViewModel.recipientName.collectAsStateWithLifecycle()
-    val senderName by aiViewModel.senderName.collectAsStateWithLifecycle()
-    val artStyle by aiViewModel.artStyle.collectAsStateWithLifecycle()
-    val cardOverlayTheme by aiViewModel.cardOverlayTheme.collectAsStateWithLifecycle()
-    val wishTone by aiViewModel.wishTone.collectAsStateWithLifecycle()
-    val traditionalSalutationText by aiViewModel.traditionalSalutationText.collectAsStateWithLifecycle()
-    val aiWishSuggestions by aiViewModel.aiWishSuggestions.collectAsStateWithLifecycle()
-    val artEditInstruction by aiViewModel.artEditInstruction.collectAsStateWithLifecycle()
-    val greetingWishState by aiViewModel.greetingWishState.collectAsStateWithLifecycle()
-    val artPrompt by aiViewModel.artPrompt.collectAsStateWithLifecycle()
-    val artQualityTier by aiViewModel.qualityTier.collectAsStateWithLifecycle()
-    val artResolution by aiViewModel.resolution.collectAsStateWithLifecycle()
-    val artAspectRatio by aiViewModel.aspectRatio.collectAsStateWithLifecycle()
-    val imageState by aiViewModel.imageState.collectAsStateWithLifecycle()
-
-    val allCalendarFestivals = remember(filteredYearHolidays, filteredOdiaFestivals, monthHolidays) {
-        val base = (monthHolidays + filteredYearHolidays).map { GreetingCardFestival.fromHoliday(it) }
-        val odia = filteredOdiaFestivals.map { GreetingCardFestival.fromOdiaFestival(it) }
-        (base + odia).distinctBy { "${it.id}_${it.dateIso}" }
-    }
 
     var activeTab by remember { mutableStateOf(AppTab.CALENDAR) }
     var lastPrimaryTab by remember { mutableStateOf(AppTab.CALENDAR) }
@@ -396,10 +302,14 @@ private fun CalendarShell(
         }
     }
 
-    LaunchedEffect(deepLinkDateIso) {
+    LaunchedEffect(deepLinkDateIso, deepLinkTab) {
         if (!deepLinkDateIso.isNullOrBlank()) {
             calendarViewModel.selectDateIso(deepLinkDateIso)
-            activeTab = AppTab.CALENDAR
+            activeTab = if (deepLinkTab == FestivalNotificationHelper.TAB_PANJIKA) {
+                AppTab.PANJIKA
+            } else {
+                AppTab.CALENDAR
+            }
             onDeepLinkHandled()
         }
     }
@@ -726,644 +636,19 @@ private fun CalendarShell(
                         },
                         label = "bharat_tab_transition"
                     ) { currentTab ->
-                    when (currentTab) {
-                        AppTab.CALENDAR -> CalendarScreen(
-                            language = language,
-                            useNativeNumerals = useNativeNumerals,
-                            selectedState = selectedState,
-                            displayedYear = displayedYear,
-                            displayedMonth = displayedMonth,
-                            selectedDate = selectedDate,
-                            panchang = panchang,
-                            monthHolidays = monthHolidays,
-                            eventsState = eventsState,
-                            isSignedIn = calendarViewModel.isSignedIn,
-                            isSigningIn = isSigningIn,
-                            isSyncingCloud = isSyncingCloud,
-                            onGoogleSignIn = ::triggerOptionalGoogleSignIn,
-                            onSyncCloudNow = calendarViewModel::syncCloudEventsAndRemindersNow,
-                            onSelectDate = calendarViewModel::selectDate,
-                            onPreviousMonth = calendarViewModel::previousMonth,
-                            onNextMonth = calendarViewModel::nextMonth,
-                            onJumpToToday = calendarViewModel::jumpToToday,
-                            onOpenSettings = { activeTab = AppTab.SETTINGS },
-                            onRequestLocationDetect = { triggerLocationDetection(false) },
-                            onAddOrEditEvent = { existing, title, notes, dateIso, timeLabel, category, reminderEnabled, reminderLeadDays ->
-                                calendarViewModel.addOrUpdateEvent(
-                                    existingEventId = existing?.id,
-                                    title = title,
-                                    notes = notes,
-                                    dateIso = dateIso,
-                                    timeLabel = timeLabel,
-                                    category = category,
-                                    reminderEnabled = reminderEnabled,
-                                    reminderLeadDays = reminderLeadDays
-                                )
-                            },
-                            onDeleteEvent = calendarViewModel::deleteEvent,
-                            onLiveSearchDay = { prompt ->
-                                activeTab = AppTab.AI_PANDIT
-                                aiViewModel.submitQuery(
-                                    query = prompt,
-                                    mode = AiQueryMode.LIVE_SEARCH,
-                                    languageEnglishName = language.englishName,
-                                    languageNativeName = language.nativeName,
-                                    stateName = selectedState.displayName
-                                )
-                            },
-                            onAskCulturalWisdom = { prompt, topic ->
-                                val panchangSummary =
-                                    "${panchang.dateIso}: ${panchang.hinduMasaName}, Tithi ${panchang.tithiName} (${panchang.pakshaName}), Nakshatra ${panchang.nakshatraName}, Yoga ${panchang.yogaName}, Karana ${panchang.karanaName}"
-                                activeTab = AppTab.AI_PANDIT
-                                aiViewModel.submitQuery(
-                                    query = prompt,
-                                    mode = AiQueryMode.CULTURAL_WISDOM,
-                                    languageEnglishName = language.englishName,
-                                    languageNativeName = language.nativeName,
-                                    stateName = selectedState.displayName,
-                                    panchangContext = panchangSummary,
-                                    topicOverride = topic
-                                )
-                            },
-                            onCreateCardForHoliday = { festival ->
-                                activeTab = AppTab.CARD_STUDIO
-                                aiViewModel.selectFestivalForCard(festival, language)
-                            },
-                            onOpenOdiaCalendars = {
-                                showOdiaCalendars = true
-                                openPrimaryTab(AppTab.FESTIVALS)
-                            },
-                            onOpenRegionalPanjika = {
-                                showOdiaCalendars = false
-                                openPrimaryTab(AppTab.PANJIKA)
-                            },
-                            regionalProfile = activeRegionalPanjikaProfile,
-                            activeAlmanac = activeRegionalAlmanac,
-                            selectedPanjikasByLanguage = selectedPanjikasByLanguage,
-                            appAutoSyncState = appAutoSyncState,
-                            aiDailyPanchangState = aiDailyPanchangState,
-                            onFetchTodayAiPanchang = { calendarViewModel.fetchAiPanchangForDate(force = true) },
-                            onFetchAiPanchangForDate = { date ->
-                                calendarViewModel.fetchAiPanchangForDate(targetDate = date, force = true)
-                            },
-                            choghadiyaTimeline = choghadiyaTimeline,
-                            selectedMuhuratCeremony = selectedMuhuratCeremony,
-                            upcomingShubhMuhurats = upcomingShubhMuhurats,
-                            monthVratObservances = monthVratObservances,
-                            kundaliCompatibility = kundaliDailyCompatibility,
-                            checkedSamagriIds = checkedSamagriIds,
-                            onSelectMuhuratCeremony = calendarViewModel::selectMuhuratCeremony,
-                            onUpdateKundaliProfile = calendarViewModel::updateUserKundaliProfile,
-                            onToggleSamagriItemChecked = calendarViewModel::toggleSamagriItemChecked,
-                            onExport4kWallCalendar = calendarViewModel::exportMonthly4kWallCalendar,
-                            onSelectLanguage = calendarViewModel::selectLanguage,
-                            onOpenOtherLanguages = { showOtherLanguagesDialog = true },
-                            onSelectPanjika = calendarViewModel::selectPanjikaForLanguage,
-                            onOpenAllLanguagesPanjikas = { showAllLanguagesPanjikaDialog = true },
-                            dailyPanchangNotificationsEnabled = dailyPanchangNotificationsEnabled,
-                            dailyPanchangNotificationHour = dailyPanchangNotificationHour,
-                            isSendingDailyPanchangNotification = isSendingDailyPanchangNotification,
-                            onToggleDailyPanchangNotifications = { enabled ->
-                                if (enabled) {
-                                    runWithNotificationPermission {
-                                        calendarViewModel.updateDailyPanchangNotificationSettings(enabled = true)
-                                    }
-                                } else {
-                                    calendarViewModel.updateDailyPanchangNotificationSettings(enabled = false)
-                                }
-                            },
-                            onTriggerDailyPanchangNotificationNow = {
-                                runWithNotificationPermission {
-                                    calendarViewModel.triggerImmediateDailyPanchangNotification()
-                                }
-                            },
-                            lunarAnniversaries = resolvedLunarAnniversaries,
-                            onAddLunarAnniversary = { title, person, type, masaIdx, isShukla, tithiNum, notes ->
-                                calendarViewModel.addLunarAnniversary(
-                                    title = title,
-                                    personName = person,
-                                    type = type,
-                                    masaIndex = masaIdx,
-                                    isShukla = isShukla,
-                                    tithiNumber = tithiNum,
-                                    notes = notes
-                                )
-                            },
-                            onDeleteLunarAnniversary = calendarViewModel::deleteLunarAnniversary,
-                            onSyncLunarAnniversaryReminder = calendarViewModel::syncLunarAnniversaryToReminder,
-                            dailySankalp = dailySankalp,
-                            sankalpProfile = sankalpProfile,
-                            japamalaState = japamalaState,
-                            onUpdateSankalpProfile = calendarViewModel::updateSankalpProfile,
-                            onIncrementJapamalaBead = calendarViewModel::incrementJapamalaBead,
-                            onResetJapamalaBeads = calendarViewModel::resetJapamalaBeads,
-                            onSelectJapamalaMantra = calendarViewModel::selectJapamalaMantra,
-                            grahanStatuses = grahanLiveStatuses,
-                            planetaryTransits = planetaryTransits,
-                            panjikaComparisonMode = panjikaComparisonMode,
-                            panjikaComparisonReport = panjikaComparisonReport,
-                            onSelectPanjikaComparisonMode = calendarViewModel::setPanjikaComparisonMode,
-                            favoriteBabyNameIds = favoriteBabyNameIds,
-                            onToggleFavoriteBabyName = calendarViewModel::toggleFavoriteBabyName,
-                            liveTempleStatuses = liveTempleStatuses,
-                            todayDishaShool = todayDishaShool,
-                            numerologyDob = numerologyDob,
-                            onUpdateNumerologyDob = calendarViewModel::updateNumerologyDob,
-                            checkedRecipeIngredientIds = checkedRecipeIngredientIds,
-                            onToggleRecipeIngredient = calendarViewModel::toggleRecipeIngredientChecked,
-                            longWeekendOpportunities = longWeekendOpportunities,
-                            onSaveLongWeekendToCalendar = calendarViewModel::saveLongWeekendToCalendar,
-                            horoscopeReport = horoscopeReport,
-                            selectedHoroscopePeriod = selectedHoroscopePeriod,
-                            horoscopeAutoState = horoscopeAutoState,
-                            onSelectHoroscopeRashi = calendarViewModel::selectHoroscopeRashi,
-                            onSelectHoroscopePeriod = calendarViewModel::selectHoroscopePeriod,
-                            onToggleHoroscopeAutoUpdate = calendarViewModel::toggleHoroscopeAutoUpdate,
-                            onRefreshHoroscopeNow = { calendarViewModel.syncHoroscopeNow(force = true) },
-                            allStateHolidays = allStateHolidaysForYear,
-                            hiddenHolidaysCount = hiddenHolidaysCount,
-                            stateHolidayFetchState = stateHolidayFetchState,
-                            holidayVisibilityPrefs = holidayVisibilityPrefs,
-                            onStateChange = calendarViewModel::selectState,
-                            onFetchStateHolidaysNow = { calendarViewModel.fetchStateHolidaysNow(force = true) },
-                            onToggleReligionVisibility = calendarViewModel::toggleHolidayReligionVisibility,
-                            onTogglePanIndiaHolidays = calendarViewModel::togglePanIndiaHolidays,
-                            onToggleRegionalStateHolidays = calendarViewModel::toggleRegionalStateHolidays,
-                            onToggleGazettedOnlyHolidays = calendarViewModel::toggleGazettedOnlyHolidays,
-                            onSetIndividualHolidayVisible = calendarViewModel::setIndividualHolidayVisible,
-                            onTogglePinHoliday = calendarViewModel::togglePinHoliday,
-                            onApplyVisibilityPreset = calendarViewModel::applyHolidayVisibilityPreset,
-                            onRestoreAllHiddenHolidays = calendarViewModel::restoreAllHiddenHolidays,
-                            onResetHolidayVisibilityPreferences = calendarViewModel::resetHolidayVisibilityPreferences,
-                            currentDatePanchang = currentDatePanchang,
-                            panchangUseLiveMoment = panchangUseLiveMoment,
-                            onTogglePanchangLiveMomentMode = calendarViewModel::togglePanchangLiveMomentMode,
-                            onSelectPanchangLocationPreset = calendarViewModel::selectPanchangLocationPreset,
-                            onSetCustomPanchangLocation = calendarViewModel::setCustomPanchangLocation,
-                            muhuratCalculatorConfig = muhuratCalculatorConfig,
-                            calculatedShubhMuhurats = calculatedShubhMuhurats,
-                            onShiftMuhuratStartDateDays = calendarViewModel::shiftMuhuratStartDateDays,
-                            onResetMuhuratStartDateToday = {
-                                calendarViewModel.setMuhuratStartDate(com.example.viewmodel.CalendarDate.today())
-                            },
-                            onSelectMuhuratScanDays = calendarViewModel::setMuhuratScanDays,
-                            onSelectMuhuratTimePreference = calendarViewModel::setMuhuratTimePreference,
-                            onToggleMuhuratPersonalMatch = calendarViewModel::toggleMuhuratPersonalMatch,
-                            selectedCommunity = selectedCommunity,
-                            communityAuspiciousDates = communityCalendarBundle.auspiciousDates,
-                            onSaveCommunityAuspiciousReminder = calendarViewModel::saveCommunityAuspiciousReminder
-                        )
-
-                        AppTab.FESTIVALS -> FestivalsScreen(
-                            language = language,
-                            useNativeNumerals = useNativeNumerals,
-                            displayedYear = displayedYear,
-                            selectedState = selectedState,
-                            significanceFilter = significanceFilter,
-                            searchQuery = holidaySearchQuery,
-                            holidays = filteredYearHolidays,
-                            locationUiState = locationUiState,
-                            showOdiaCalendars = showOdiaCalendars,
-                            odiaAutoUpdateState = odiaAutoUpdateState,
-                            odiaEditionFilter = odiaEditionFilter,
-                            odiaCategoryFilter = odiaCategoryFilter,
-                            odiaSearchQuery = odiaSearchQuery,
-                            odiaFestivals = filteredOdiaFestivals,
-                            odiaMetadata = selectedDateOdiaMetadata,
-                            odiaEditionPanchang = selectedEditionPanchang,
-                            onShowOdiaCalendarsChange = { showOdiaCalendars = it },
-                            onYearChange = calendarViewModel::setDisplayedYear,
-                            onStateChange = calendarViewModel::selectState,
-                            onSignificanceChange = calendarViewModel::setHolidaySignificanceFilter,
-                            onSearchQueryChange = calendarViewModel::setHolidaySearchQuery,
-                            onRequestLocationDetect = { triggerLocationDetection(false) },
-                            onSelectOdiaEdition = calendarViewModel::selectOdiaEdition,
-                            onOdiaEditionFilterChange = calendarViewModel::setOdiaEditionFilter,
-                            onOdiaCategoryFilterChange = calendarViewModel::setOdiaCategoryFilter,
-                            onOdiaSearchQueryChange = calendarViewModel::setOdiaSearchQuery,
-                            onToggleOdiaAutoUpdate = calendarViewModel::toggleOdiaAutoUpdate,
-                            onSyncOdiaNow = calendarViewModel::syncOdiaCalendarsNow,
-                            onAutoSyncOdiaIfNeeded = calendarViewModel::syncOdiaCalendarsIfNeeded,
-                            onSearchOdiaWeb = calendarViewModel::searchOdiaPanjikaDetailsLive,
-                            onJumpToDate = { date ->
-                                calendarViewModel.selectDate(date)
-                                activeTab = AppTab.CALENDAR
-                            },
-                            onVerifyHolidayLive = { prompt ->
-                                activeTab = AppTab.AI_PANDIT
-                                aiViewModel.submitQuery(
-                                    query = prompt,
-                                    mode = AiQueryMode.LIVE_SEARCH,
-                                    languageEnglishName = language.englishName,
-                                    languageNativeName = language.nativeName,
-                                    stateName = selectedState.displayName
-                                )
-                            },
-                            onAskHolidayWisdom = { prompt ->
-                                val panchangSummary =
-                                    "${panchang.dateIso}: ${panchang.hinduMasaName}, Tithi ${panchang.tithiName} (${panchang.pakshaName}), Nakshatra ${panchang.nakshatraName}"
-                                activeTab = AppTab.AI_PANDIT
-                                aiViewModel.submitQuery(
-                                    query = prompt,
-                                    mode = AiQueryMode.CULTURAL_WISDOM,
-                                    languageEnglishName = language.englishName,
-                                    languageNativeName = language.nativeName,
-                                    stateName = selectedState.displayName,
-                                    panchangContext = panchangSummary,
-                                    topicOverride = com.example.data.ai.CulturalWisdomTopic.FESTIVALS
-                                )
-                            },
-                            onGenerateHolidayCard = { festival ->
-                                activeTab = AppTab.CARD_STUDIO
-                                aiViewModel.selectFestivalForCard(festival, language)
-                            },
-                            regionalProfile = activeRegionalPanjikaProfile,
-                            activeAlmanac = activeRegionalAlmanac,
-                            appAutoSyncState = appAutoSyncState,
-                            onSyncDailyPanjikaNow = { calendarViewModel.syncDailyPanjikaNow(force = true) },
-                            onSearchLanguagePanjikaLive = calendarViewModel::searchActiveLanguagePanjikaLive,
-                            onJumpToDateIso = { dateIso ->
-                                calendarViewModel.selectDateIso(dateIso)
-                                activeTab = AppTab.CALENDAR
-                            },
-                            onSelectPanjika = calendarViewModel::selectPanjikaForLanguage,
-                            onOpenAllLanguagesPanjikas = { showAllLanguagesPanjikaDialog = true },
-                            checkedSamagriIds = checkedSamagriIds,
-                            onToggleSamagriItemChecked = calendarViewModel::toggleSamagriItemChecked,
-                            groundedFestivalState = groundedFestivalState,
-                            onVerifyFestivalGrounded = { targetHoliday ->
-                                val target = targetHoliday
-                                    ?: nextUpcomingFestival?.holiday
-                                    ?: filteredYearHolidays.firstOrNull()
-                                if (target != null) {
-                                    aiViewModel.verifyFestivalWithGoogleSearch(
-                                        festivalId = target.id,
-                                        festivalDefaultName = target.defaultName,
-                                        festivalLocalizedName = target.localizedTitle(language.code),
-                                        year = target.year,
-                                        dateIsoHint = "%04d-%02d-%02d".format(target.year, target.month, target.day),
-                                        stateName = selectedState.displayName,
-                                        almanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
-                                        languageCode = language.code,
-                                        languageEnglishName = language.englishName,
-                                        languageNativeName = language.nativeName
-                                    )
-                                } else {
-                                    aiViewModel.verifyFestivalWithGoogleSearch(
-                                        festivalId = "year_${displayedYear}_${selectedState.code}",
-                                        festivalDefaultName = "Major Upcoming Indian Festivals in $displayedYear",
-                                        festivalLocalizedName = "Major Upcoming Indian Festivals in $displayedYear",
-                                        year = displayedYear,
-                                        dateIsoHint = selectedDate.toIso(),
-                                        stateName = selectedState.displayName,
-                                        almanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
-                                        languageCode = language.code,
-                                        languageEnglishName = language.englishName,
-                                        languageNativeName = language.nativeName
-                                    )
-                                }
-                            },
-                            onDismissGroundedVerification = aiViewModel::dismissGroundedFestivalVerification,
-                            onExportOdiaWallSheet = calendarViewModel::exportOdiaWallSheet,
-                            allStateHolidays = allStateHolidaysForYear,
-                            hiddenHolidaysCount = hiddenHolidaysCount,
-                            stateHolidayFetchState = stateHolidayFetchState,
-                            holidayVisibilityPrefs = holidayVisibilityPrefs,
-                            onFetchStateHolidaysNow = { calendarViewModel.fetchStateHolidaysNow(force = true) },
-                            onToggleReligionVisibility = calendarViewModel::toggleHolidayReligionVisibility,
-                            onTogglePanIndiaHolidays = calendarViewModel::togglePanIndiaHolidays,
-                            onToggleRegionalStateHolidays = calendarViewModel::toggleRegionalStateHolidays,
-                            onToggleGazettedOnlyHolidays = calendarViewModel::toggleGazettedOnlyHolidays,
-                            onSetIndividualHolidayVisible = calendarViewModel::setIndividualHolidayVisible,
-                            onTogglePinHoliday = calendarViewModel::togglePinHoliday,
-                            onApplyVisibilityPreset = calendarViewModel::applyHolidayVisibilityPreset,
-                            onRestoreAllHiddenHolidays = calendarViewModel::restoreAllHiddenHolidays,
-                            onResetHolidayVisibilityPreferences = calendarViewModel::resetHolidayVisibilityPreferences,
-                            groundedLookupState = groundedLookupState,
-                            onRunGroundedLookup = { scope, customQuery ->
-                                val now = java.util.Calendar.getInstance()
-                                val todayIso = "%04d-%02d-%02d".format(
-                                    now.get(java.util.Calendar.YEAR),
-                                    now.get(java.util.Calendar.MONTH) + 1,
-                                    now.get(java.util.Calendar.DAY_OF_MONTH)
-                                )
-                                val religionHint = if (
-                                    scope != com.example.data.ai.FestivalLookupScope.MULTI_FAITH &&
-                                    scope != com.example.data.ai.FestivalLookupScope.PAN_INDIA_COMPARE &&
-                                    holidayVisibilityPrefs.visibleReligions.size in 1..2
-                                ) {
-                                    holidayVisibilityPrefs.visibleReligions.joinToString(", ") { it.displayName }
-                                } else {
-                                    null
-                                }
-                                aiViewModel.lookupUpcomingFestivalsAndMuhurtas(
-                                    todayIso = todayIso,
-                                    targetYear = displayedYear,
-                                    state = selectedState,
-                                    almanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
-                                    scope = scope,
-                                    language = language,
-                                    religionFilterLabel = religionHint,
-                                    customQuery = customQuery
-                                )
-                            },
-                            onRunGroundedRegionalLookup = { scope, targetState, targetYear, customQuery ->
-                                val now = java.util.Calendar.getInstance()
-                                val todayIso = "%04d-%02d-%02d".format(
-                                    now.get(java.util.Calendar.YEAR),
-                                    now.get(java.util.Calendar.MONTH) + 1,
-                                    now.get(java.util.Calendar.DAY_OF_MONTH)
-                                )
-                                val religionHint = if (
-                                    scope != com.example.data.ai.FestivalLookupScope.MULTI_FAITH &&
-                                    scope != com.example.data.ai.FestivalLookupScope.PAN_INDIA_COMPARE &&
-                                    holidayVisibilityPrefs.visibleReligions.size in 1..2
-                                ) {
-                                    holidayVisibilityPrefs.visibleReligions.joinToString(", ") { it.displayName }
-                                } else {
-                                    null
-                                }
-                                aiViewModel.lookupUpcomingFestivalsAndMuhurtas(
-                                    todayIso = todayIso,
-                                    targetYear = targetYear,
-                                    state = targetState,
-                                    almanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
-                                    scope = scope,
-                                    language = language,
-                                    religionFilterLabel = religionHint,
-                                    customQuery = customQuery
-                                )
-                            },
-                            onCreateGroundedHolidayCard = { groundedHoliday ->
-                                val cardFestival = com.example.data.ai.GreetingCardFestival.fromGroundedHoliday(
-                                    holiday = groundedHoliday,
-                                    languageCode = language.code
-                                )
-                                activeTab = AppTab.CARD_STUDIO
-                                aiViewModel.selectFestivalForCard(cardFestival, language)
-                            },
-                            onDismissGroundedLookup = aiViewModel::dismissGroundedLookup,
-                            onOpenLanguageSwitcher = { showOtherLanguagesDialog = true },
-                            selectedCommunity = selectedCommunity,
-                            communityBundle = communityCalendarBundle,
-                            communityFetchState = communityCalendarFetchState,
-                            onSelectCommunity = calendarViewModel::selectCommunity,
-                            onFetchCommunityNow = { calendarViewModel.fetchCommunityCalendarNow(force = true) },
-                            onSaveCommunityAuspiciousReminder = calendarViewModel::saveCommunityAuspiciousReminder
-                        )
-
-                        AppTab.AI_PANDIT -> {
-                            val panchangSummary =
-                                "${panchang.dateIso}: ${panchang.hinduMasaName}, Tithi ${panchang.tithiName} (${panchang.pakshaName}), Nakshatra ${panchang.nakshatraName}, Yoga ${panchang.yogaName}, Karana ${panchang.karanaName}, Abhijit Muhurat ${panchang.abhijitMuhurat}, Rahu Kaal ${panchang.rahuKaal}"
-                            AiPanditScreen(
-                                language = language,
-                                selectedState = selectedState,
-                                panchang = panchang,
-                                queryMode = aiMode,
-                                wisdomTopic = wisdomTopic,
-                                queryInput = aiQueryInput,
-                                uiState = aiTextState,
-                                wisdomHistory = wisdomHistory,
-                                onModeChange = aiViewModel::setQueryMode,
-                                onTopicChange = aiViewModel::setWisdomTopic,
-                                onQueryChange = aiViewModel::setQueryInput,
-                                onSubmit = {
-                                    aiViewModel.submitQuery(
-                                        query = aiQueryInput,
-                                        mode = aiMode,
-                                        languageEnglishName = language.englishName,
-                                        languageNativeName = language.nativeName,
-                                        stateName = selectedState.displayName,
-                                        panchangContext = panchangSummary
-                                    )
-                                },
-                                onSelectQuickPrompt = { prompt, mode ->
-                                    aiViewModel.submitQuery(
-                                        query = prompt,
-                                        mode = mode,
-                                        languageEnglishName = language.englishName,
-                                        languageNativeName = language.nativeName,
-                                        stateName = selectedState.displayName,
-                                        panchangContext = panchangSummary
-                                    )
-                                },
-                                onClearHistory = aiViewModel::clearWisdomHistory,
-                                activeAlmanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
-                                culturalQaDomain = culturalQaDomain,
-                                culturalQaInput = culturalQaInput,
-                                culturalQaState = culturalQaState,
-                                culturalQaThread = culturalQaThread,
-                                onSelectCulturalQaDomain = aiViewModel::selectCulturalQaDomain,
-                                onCulturalQaInputChange = aiViewModel::setCulturalQaInput,
-                                onAskHighThinkingCulturalQa = { question, domainOverride ->
-                                    aiViewModel.askHighThinkingCulturalQa(
-                                        question = question,
-                                        domainOverride = domainOverride,
-                                        language = language,
-                                        stateName = selectedState.displayName,
-                                        almanacName = "${activeRegionalAlmanac.name} (${activeRegionalAlmanac.nativeName})",
-                                        panchangContext = panchangSummary
-                                    )
-                                },
-                                onClearCulturalQaThread = aiViewModel::clearCulturalQaThread
-                            )
-                        }
-
-                        AppTab.CARD_STUDIO -> CardStudioScreen(
-                            language = language,
-                            allCalendarFestivals = allCalendarFestivals,
-                            selectedFestival = selectedCardFestival,
-                            greetingTitleText = greetingTitleText,
-                            greetingMessageText = greetingMessageText,
-                            recipientName = recipientName,
-                            senderName = senderName,
-                            artStyle = artStyle,
-                            overlayTheme = cardOverlayTheme,
-                            greetingWishState = greetingWishState,
-                            prompt = artPrompt,
-                            qualityTier = artQualityTier,
-                            resolution = artResolution,
-                            aspectRatio = artAspectRatio,
-                            uiState = imageState,
-                            onSelectFestival = { fest ->
-                                aiViewModel.selectFestivalForCard(fest, language)
-                            },
-                            onSyncLanguageDefault = { defaultFest ->
-                                aiViewModel.syncCardLanguage(language, defaultFest)
-                            },
-                            onGreetingTitleChange = aiViewModel::setGreetingTitleText,
-                            onGreetingMessageChange = aiViewModel::setGreetingMessageText,
-                            onRecipientNameChange = { name -> aiViewModel.setRecipientName(name, language) },
-                            onSenderNameChange = aiViewModel::setSenderName,
-                            onArtStyleChange = aiViewModel::setArtStyle,
-                            onOverlayThemeChange = aiViewModel::setCardOverlayTheme,
-                            onResetWishTemplate = { aiViewModel.resetRegionalWishTemplate(language) },
-                            onGenerateAiWish = { aiViewModel.generateAiRegionalWish(language) },
-                            onPromptChange = aiViewModel::setArtPrompt,
-                            onQualityTierChange = aiViewModel::setQualityTier,
-                            onResolutionChange = aiViewModel::setResolution,
-                            onAspectRatioChange = aiViewModel::setAspectRatio,
-                            onGenerate = aiViewModel::generateArt,
-                            wishTone = wishTone,
-                            traditionalSalutationText = traditionalSalutationText,
-                            aiWishSuggestions = aiWishSuggestions,
-                            artEditInstruction = artEditInstruction,
-                            onWishToneChange = { tone -> aiViewModel.setWishTone(tone, language) },
-                            onApplyAiWishSuggestion = aiViewModel::applyAiWishSuggestion,
-                            onGenerateCompleteAiCard = { aiViewModel.generateCompleteAiGreetingCard(language) },
-                            onArtEditInstructionChange = aiViewModel::setArtEditInstruction,
-                            onRefineArtwork = aiViewModel::refineGeneratedArtwork,
-                            onSelectLanguage = calendarViewModel::selectLanguage,
-                            onOpenAllLanguages = { showOtherLanguagesDialog = true }
-                        )
-
-                        AppTab.PANJIKA -> PanjikaScreen(
-                            language = language,
-                            useNativeNumerals = useNativeNumerals,
-                            displayedYear = displayedYear,
-                            panchang = panchang,
-                            regionalProfile = activeRegionalPanjikaProfile,
-                            activeAlmanac = activeRegionalAlmanac,
-                            selectedPanjikasByLanguage = selectedPanjikasByLanguage,
-                            appAutoSyncState = appAutoSyncState,
-                            panjikaComparisonMode = panjikaComparisonMode,
-                            panjikaComparisonReport = panjikaComparisonReport,
-                            onSelectPanjikaComparisonMode = calendarViewModel::setPanjikaComparisonMode,
-                            onSyncDailyPanjikaNow = { calendarViewModel.syncDailyPanjikaNow(force = true) },
-                            onSearchLanguagePanjikaLive = calendarViewModel::searchActiveLanguagePanjikaLive,
-                            onSelectPanjika = calendarViewModel::selectPanjikaForLanguage,
-                            onOpenAllLanguagesPanjikas = { showAllLanguagesPanjikaDialog = true },
-                            onOpenOdiaCalendars = {
-                                showOdiaCalendars = true
-                                openPrimaryTab(AppTab.FESTIVALS)
-                            },
-                            onJumpToDateIso = { dateIso ->
-                                calendarViewModel.selectDateIso(dateIso)
-                                openPrimaryTab(AppTab.CALENDAR)
-                            },
-                            currentDatePanchang = currentDatePanchang,
-                            selectedState = selectedState,
-                            useLiveMomentMode = panchangUseLiveMoment,
-                            onToggleLiveMomentMode = calendarViewModel::togglePanchangLiveMomentMode,
-                            onRequestLocationDetect = { triggerLocationDetection(false) },
-                            onSelectLocationPreset = calendarViewModel::selectPanchangLocationPreset,
-                            onSetCustomLocation = calendarViewModel::setCustomPanchangLocation,
-                            muhuratConfig = muhuratCalculatorConfig,
-                            calculatedMuhurats = calculatedShubhMuhurats,
-                            userRashi = kundaliDailyCompatibility.userRashi,
-                            userNakshatraIndex = kundaliDailyCompatibility.userNakshatraIndex,
-                            onSelectMuhuratCeremony = calendarViewModel::selectMuhuratCeremony,
-                            onShiftMuhuratStartDateDays = calendarViewModel::shiftMuhuratStartDateDays,
-                            onResetMuhuratStartDateToday = {
-                                calendarViewModel.setMuhuratStartDate(com.example.viewmodel.CalendarDate.today())
-                            },
-                            onSelectMuhuratScanDays = calendarViewModel::setMuhuratScanDays,
-                            onSelectMuhuratTimePreference = calendarViewModel::setMuhuratTimePreference,
-                            onToggleMuhuratPersonalMatch = calendarViewModel::toggleMuhuratPersonalMatch,
-                            onUpdateKundaliProfile = calendarViewModel::updateUserKundaliProfile,
-                            onSaveMuhuratReminder = { result ->
-                                val category = when (result.ceremony) {
-                                    com.example.data.panchang.MuhuratCeremony.BUSINESS_LAUNCH ->
-                                        com.example.data.firebase.EventCategory.WORK
-                                    com.example.data.panchang.MuhuratCeremony.VIVAH,
-                                    com.example.data.panchang.MuhuratCeremony.GRIHA_PRAVESH ->
-                                        com.example.data.firebase.EventCategory.FAMILY
-                                    else -> com.example.data.firebase.EventCategory.VRAT
-                                }
-                                val topSlot = result.auspiciousSlots.firstOrNull()?.timeRangeLabel ?: result.abhijitWindow
-                                calendarViewModel.addOrUpdateEvent(
-                                    existingEventId = null,
-                                    title = "${result.ceremony.title} Muhurat (${result.grade.label})",
-                                    notes = "${result.tithiSummary} · ${result.nakshatraSummary} · Best Window: $topSlot · Avoid Rahu Kaal ${result.avoidRahuKaal}",
-                                    dateIso = result.dateIso,
-                                    timeLabel = topSlot,
-                                    category = category,
-                                    reminderEnabled = true,
-                                    reminderLeadDays = 1
-                                )
-                            },
-                            onAskAboutMuhurat = { prompt ->
-                                val panchangSummary =
-                                    "${panchang.dateIso}: ${panchang.hinduMasaName}, Tithi ${panchang.tithiName} (${panchang.pakshaName}), Nakshatra ${panchang.nakshatraName}"
-                                openPrimaryTab(AppTab.AI_PANDIT)
-                                aiViewModel.submitQuery(
-                                    query = prompt,
-                                    mode = AiQueryMode.CULTURAL_WISDOM,
-                                    languageEnglishName = language.englishName,
-                                    languageNativeName = language.nativeName,
-                                    stateName = selectedState.displayName,
-                                    panchangContext = panchangSummary,
-                                    topicOverride = com.example.data.ai.CulturalWisdomTopic.PANCHANG
-                                )
-                            },
-                            selectedDate = selectedDate,
-                            onStepDateDays = { deltaDays ->
-                                val cal = java.util.Calendar.getInstance().apply {
-                                    set(java.util.Calendar.YEAR, selectedDate.year)
-                                    set(java.util.Calendar.MONTH, selectedDate.month - 1)
-                                    set(java.util.Calendar.DAY_OF_MONTH, selectedDate.day)
-                                    add(java.util.Calendar.DAY_OF_MONTH, deltaDays)
-                                }
-                                calendarViewModel.selectDate(
-                                    com.example.viewmodel.CalendarDate(
-                                        year = cal.get(java.util.Calendar.YEAR),
-                                        month = cal.get(java.util.Calendar.MONTH) + 1,
-                                        day = cal.get(java.util.Calendar.DAY_OF_MONTH)
-                                    )
-                                )
-                            },
-                            onJumpToToday = calendarViewModel::jumpToToday,
-                            onSelectLanguage = calendarViewModel::selectLanguage,
-                            onOpenAllLanguages = { showOtherLanguagesDialog = true }
-                        )
-
-                        AppTab.SETTINGS -> SettingsScreen(
-                            activeLanguage = language,
-                            useNativeNumerals = useNativeNumerals,
-                            followSystemLanguage = followSystemLanguage,
-                            selectedState = selectedState,
-                            locationUiState = locationUiState,
-                            notificationsEnabled = notificationsEnabled,
-                            notificationLeadDays = notificationLeadDays,
-                            regionalOnlyAlerts = regionalOnlyAlerts,
-                            notificationReligions = notificationReligions,
-                            isCheckingAlerts = isCheckingAlerts,
-                            nextUpcomingFestival = nextUpcomingFestival,
-                            isSignedIn = calendarViewModel.isSignedIn,
-                            isSigningIn = isSigningIn,
-                            isSyncingCloud = isSyncingCloud,
-                            syncedEventsCount = syncedEventsCount,
-                            signInError = signInError,
+                        BharatTabContentHost(
+                            currentTab = currentTab,
+                            calendarViewModel = calendarViewModel,
+                            aiViewModel = aiViewModel,
                             userEmail = userEmail,
                             userDisplayName = userDisplayName,
-                            onSelectLanguage = calendarViewModel::selectLanguage,
-                            onToggleNativeNumerals = calendarViewModel::toggleNativeNumerals,
-                            onToggleFollowSystemLanguage = calendarViewModel::toggleFollowSystemLanguage,
-                            onSelectState = calendarViewModel::selectState,
-                            onDetectLocation = { autoSuggest -> triggerLocationDetection(autoSuggest) },
-                            onToggleNotifications = { enabled ->
-                                if (enabled) {
-                                    runWithNotificationPermission {
-                                        calendarViewModel.updateNotificationSettings(enabled = true)
-                                    }
-                                } else {
-                                    calendarViewModel.updateNotificationSettings(enabled = false)
-                                }
-                            },
-                            onSelectNotificationLeadDays = { days ->
-                                calendarViewModel.updateNotificationSettings(leadDays = days)
-                            },
-                            onToggleRegionalOnlyAlerts = { regionalOnly ->
-                                calendarViewModel.updateNotificationSettings(regionalOnly = regionalOnly)
-                            },
-                            onToggleNotificationReligion = calendarViewModel::toggleNotificationReligion,
-                            onSetNotificationReligions = calendarViewModel::setNotificationReligions,
-                            onCheckAlertsNow = {
-                                runWithNotificationPermission {
-                                    calendarViewModel.triggerImmediateFestivalAlertCheck()
-                                }
-                            },
-                            onSignInWithGoogle = ::triggerOptionalGoogleSignIn,
+                            isSigningIn = isSigningIn,
+                            signInError = signInError,
+                            showOdiaCalendars = showOdiaCalendars,
+                            onShowOdiaCalendarsChange = { showOdiaCalendars = it },
+                            onOpenPrimaryTab = openPrimaryTab,
+                            onOpenSettings = { activeTab = AppTab.SETTINGS },
+                            onTriggerGoogleSignIn = ::triggerOptionalGoogleSignIn,
                             onSignOut = {
                                 signOutUser(
                                     credentialManager = credentialManager,
@@ -1371,51 +656,11 @@ private fun CalendarShell(
                                     onSignOutComplete = onAuthStateUpdated
                                 )
                             },
-                            onSyncCloudNow = calendarViewModel::syncCloudEventsAndRemindersNow,
-                            appAutoSyncState = appAutoSyncState,
-                            onToggleAppAutoUpdate = calendarViewModel::toggleAppAutoUpdate,
-                            onToggleAppAutoRefresh = calendarViewModel::toggleAppAutoRefresh,
-                            onToggleAppAutoSync = calendarViewModel::toggleAppAutoSync,
-                            onSyncFullAppNow = calendarViewModel::syncAndRefreshFullAppNow,
-                            ultraHd4kEnabled = ultraHd4kEnabled,
-                            onToggleUltraHd4kMode = calendarViewModel::toggleUltraHd4kMode,
-                            dailyPanchangNotificationsEnabled = dailyPanchangNotificationsEnabled,
-                            dailyPanchangNotificationHour = dailyPanchangNotificationHour,
-                            isSendingDailyPanchangNotification = isSendingDailyPanchangNotification,
-                            onToggleDailyPanchangNotifications = { enabled ->
-                                if (enabled) {
-                                    runWithNotificationPermission {
-                                        calendarViewModel.updateDailyPanchangNotificationSettings(enabled = true)
-                                    }
-                                } else {
-                                    calendarViewModel.updateDailyPanchangNotificationSettings(enabled = false)
-                                }
-                            },
-                            onSelectDailyPanchangNotificationHour = { hour ->
-                                calendarViewModel.updateDailyPanchangNotificationSettings(hourOfDay = hour)
-                            },
-                            onTriggerDailyPanchangNotificationNow = {
-                                runWithNotificationPermission {
-                                    calendarViewModel.triggerImmediateDailyPanchangNotification()
-                                }
-                            },
-                            displayedYear = displayedYear,
-                            allStateHolidays = allStateHolidaysForYear,
-                            hiddenHolidaysCount = hiddenHolidaysCount,
-                            stateHolidayFetchState = stateHolidayFetchState,
-                            holidayVisibilityPrefs = holidayVisibilityPrefs,
-                            onFetchStateHolidaysNow = { calendarViewModel.fetchStateHolidaysNow(force = true) },
-                            onToggleReligionVisibility = calendarViewModel::toggleHolidayReligionVisibility,
-                            onTogglePanIndiaHolidays = calendarViewModel::togglePanIndiaHolidays,
-                            onToggleRegionalStateHolidays = calendarViewModel::toggleRegionalStateHolidays,
-                            onToggleGazettedOnlyHolidays = calendarViewModel::toggleGazettedOnlyHolidays,
-                            onSetIndividualHolidayVisible = calendarViewModel::setIndividualHolidayVisible,
-                            onTogglePinHoliday = calendarViewModel::togglePinHoliday,
-                            onApplyVisibilityPreset = calendarViewModel::applyHolidayVisibilityPreset,
-                            onRestoreAllHiddenHolidays = calendarViewModel::restoreAllHiddenHolidays,
-                            onResetHolidayVisibilityPreferences = calendarViewModel::resetHolidayVisibilityPreferences
+                            onTriggerLocationDetect = { autoSuggest -> triggerLocationDetection(autoSuggest) },
+                            onRunWithNotificationPermission = ::runWithNotificationPermission,
+                            onOpenOtherLanguages = { showOtherLanguagesDialog = true },
+                            onOpenAllLanguagesPanjikas = { showAllLanguagesPanjikaDialog = true }
                         )
-                    }
                     }
                 }
             }

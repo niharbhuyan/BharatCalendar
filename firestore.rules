@@ -70,6 +70,64 @@ service cloud.firestore {
         isValidTimestamp(data.updatedAt);
     }
 
+    function isValidFamilyCircle(data) {
+      return data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        data.joinCode is string &&
+        data.joinCode.size() >= 6 &&
+        data.joinCode.size() <= 10 &&
+        data.joinCode.matches('^[A-Z0-9]+$') &&
+        data.inviteEnabled is bool &&
+        data.memberUids is list &&
+        data.memberUids.size() >= 1 &&
+        data.memberUids.size() <= 20 &&
+        data.ownerId in data.memberUids &&
+        (!('traditionNote' in data) || data.traditionNote == null || (data.traditionNote is string && data.traditionNote.size() <= 200)) &&
+        (!('memberNames' in data) || data.memberNames == null || (data.memberNames is map && data.memberNames.size() <= 20)) &&
+        (!('lastJoinCodeAttempt' in data) || data.lastJoinCodeAttempt == null || (data.lastJoinCodeAttempt is string && data.lastJoinCodeAttempt.size() <= 12)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilySharedEvent(data, circleId) {
+      return data.circleId is string &&
+        data.circleId == circleId &&
+        data.createdByUid is string &&
+        data.createdByUid.size() >= 1 &&
+        data.createdByUid.size() <= 128 &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        data.dateIso is string &&
+        data.dateIso.size() == 10 &&
+        data.dateIso.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.category is string &&
+        data.category in ['PUJA', 'VIVAH_MUHURAT', 'GRIHA_PRAVESH', 'EKADASHI_VRAT', 'SHRADDHA_TITHI', 'FESTIVAL'] &&
+        data.isCompleted is bool &&
+        data.memberUids is list &&
+        data.memberUids.size() >= 1 &&
+        data.memberUids.size() <= 20 &&
+        (!('createdByName' in data) || data.createdByName == null || (data.createdByName is string && data.createdByName.size() <= 80)) &&
+        (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 600)) &&
+        (!('timeLabel' in data) || data.timeLabel == null || (data.timeLabel is string && data.timeLabel.size() <= 40)) &&
+        (!('assignedToName' in data) || data.assignedToName == null || (data.assignedToName is string && data.assignedToName.size() <= 80)) &&
+        (!('completedByName' in data) || data.completedByName == null || (data.completedByName is string && data.completedByName.size() <= 80)) &&
+        (!('reminderEnabled' in data) || data.reminderEnabled is bool) &&
+        (!('reminderLeadDays' in data) || (data.reminderLeadDays is int && data.reminderLeadDays >= 0 && data.reminderLeadDays <= 14)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isCircleMember(circleId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/familyCircles/$(circleId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/familyCircles/$(circleId)).data.memberUids;
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;
@@ -109,6 +167,88 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'dateIso', 'timeLabel', 'category', 'stateCode', 'languageCode', 'reminderEnabled', 'reminderLeadDays', 'updatedAt']);
 
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(eventId);
+      }
+    }
+
+    match /familyCircles/{circleId} {
+      allow get: if isSignedIn() && isValidId(circleId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(circleId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().memberUids.size() == 1 &&
+        incoming().keys().hasAll(['ownerId', 'name', 'joinCode', 'inviteEnabled', 'memberUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'joinCode', 'inviteEnabled', 'traditionNote', 'memberUids', 'memberNames', 'lastJoinCodeAttempt', 'createdAt', 'updatedAt']) &&
+        isValidFamilyCircle(incoming());
+
+      allow update: if isValidFamilyCircle(incoming()) &&
+        isSignedIn() &&
+        isValidId(circleId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().joinCode == existing().joinCode &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action 1: Existing member updates circle info or their display name
+          (request.auth.uid in existing().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'traditionNote', 'inviteEnabled', 'memberNames', 'updatedAt'])) ||
+          // Action 2: Owner manages circle members
+          (request.auth.uid == existing().ownerId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'traditionNote', 'inviteEnabled', 'memberUids', 'memberNames', 'updatedAt'])) ||
+          // Action 3: Non-owner member leaves the circle
+          (request.auth.uid in existing().memberUids &&
+            request.auth.uid != existing().ownerId &&
+            !(request.auth.uid in incoming().memberUids) &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt'])) ||
+          // Action 4: Invited signed-in user joins atomically using exact joinCode proof
+          (!(request.auth.uid in existing().memberUids) &&
+            existing().inviteEnabled == true &&
+            incoming().lastJoinCodeAttempt == existing().joinCode &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'lastJoinCodeAttempt', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(circleId) && existing().ownerId == request.auth.uid;
+
+      match /events/{eventId} {
+        allow get: if isSignedIn() && isValidId(circleId) && isValidId(eventId) && request.auth.uid in existing().memberUids && isCircleMember(circleId);
+        allow list: if isSignedIn() && isValidId(circleId) && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(circleId) &&
+          isValidId(eventId) &&
+          incoming().createdByUid == request.auth.uid &&
+          request.auth.uid in incoming().memberUids &&
+          incoming().keys().hasAll(['circleId', 'createdByUid', 'title', 'dateIso', 'category', 'isCompleted', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['circleId', 'createdByUid', 'createdByName', 'title', 'notes', 'dateIso', 'timeLabel', 'category', 'assignedToName', 'isCompleted', 'completedByName', 'reminderEnabled', 'reminderLeadDays', 'memberUids', 'createdAt', 'updatedAt']) &&
+          isValidFamilySharedEvent(incoming(), circleId) &&
+          isCircleMember(circleId);
+
+        allow update: if isValidFamilySharedEvent(incoming(), circleId) &&
+          isSignedIn() &&
+          isValidId(circleId) &&
+          isValidId(eventId) &&
+          incoming().circleId == existing().circleId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          isCircleMember(circleId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'notes', 'dateIso', 'timeLabel', 'category',
+            'assignedToName', 'isCompleted', 'completedByName',
+            'reminderEnabled', 'reminderLeadDays', 'memberUids', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() &&
+          isValidId(circleId) &&
+          isValidId(eventId) &&
+          isCircleMember(circleId) &&
+          (existing().createdByUid == request.auth.uid ||
+            get(/databases/$(database)/documents/familyCircles/$(circleId)).data.ownerId == request.auth.uid);
       }
     }
   }

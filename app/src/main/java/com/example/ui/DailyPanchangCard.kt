@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Today
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -76,15 +79,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.data.holidays.PanchangTimingKind
 import com.example.data.holidays.TraditionalPanchangLocalization
 import com.example.data.panchang.AppAutoSyncState
+import com.example.data.panchang.ChoghadiyaSlot
 import com.example.data.panchang.PanchangLocationCatalog
 import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanchangSuiteEngine
@@ -98,6 +104,7 @@ import com.example.localization.LocalDynamicAppStrings
 import com.example.notifications.DailyPanchangNotificationScheduler
 import com.example.viewmodel.AiDailyPanchangUiState
 import com.example.viewmodel.CalendarDate
+import com.example.widget.PanchangAppWidgetProvider
 
 @Composable
 fun DailyPanchangCard(
@@ -130,8 +137,12 @@ fun DailyPanchangCard(
     onJumpToToday: () -> Unit = {},
     onSelectLanguage: (String) -> Unit = {},
     onOpenAllLanguages: () -> Unit = {},
+    todayFestivals: List<HolidayRecord> = emptyList(),
+    activeChoghadiya: ChoghadiyaSlot? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val ultraHd4k = com.example.ui.theme.LocalUltraHd4kConfig.current
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
     val traditionalLabels = remember(language.code) {
@@ -885,6 +896,94 @@ fun DailyPanchangCard(
                 )
             }
 
+            // One-Tap High-DPI Daily Panchang Poster for WhatsApp & Social Sharing
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val res = DailyPanchangPosterExporter.exportAndSharePoster(
+                            context = context,
+                            year = activeDateParts.year,
+                            monthOneBased = activeDateParts.month,
+                            day = activeDateParts.day,
+                            panchang = activePanchang,
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            almanacName = activeAlmanac.nativeName,
+                            todayFestivals = todayFestivals,
+                            activeChoghadiya = activeChoghadiya,
+                            ultraHd4k = ultraHd4k.enabled,
+                            preferWhatsApp = true
+                        )
+                        val toastMsg = res.getOrElse { it.localizedMessage ?: "Unable to prepare WhatsApp poster." }
+                        Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("daily_panchang_share_whatsapp_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Share Daily Panchang Poster on WhatsApp",
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "WhatsApp Poster",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val res = DailyPanchangPosterExporter.exportAndSharePoster(
+                            context = context,
+                            year = activeDateParts.year,
+                            monthOneBased = activeDateParts.month,
+                            day = activeDateParts.day,
+                            panchang = activePanchang,
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            almanacName = activeAlmanac.nativeName,
+                            todayFestivals = todayFestivals,
+                            activeChoghadiya = activeChoghadiya,
+                            ultraHd4k = ultraHd4k.enabled,
+                            preferWhatsApp = false
+                        )
+                        val toastMsg = res.getOrElse { it.localizedMessage ?: "Unable to prepare Panchang poster." }
+                        Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("daily_panchang_share_poster_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Share Daily Panchang Image Card",
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (ultraHd4k.enabled) "Share 4K Poster" else "Share Poster",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             // AI-Fetched Panchang (Tithi, Nakshatra, Yoga, Karana) for Active Selected Date
             AiTodayPanchangSection(
                 state = aiDailyPanchangState,
@@ -994,6 +1093,76 @@ fun DailyPanchangCard(
                             checked = dailyPanchangNotificationsEnabled,
                             onCheckedChange = onToggleDailyPanchangNotifications,
                             modifier = Modifier.testTag("daily_panchang_card_notify_switch")
+                        )
+                    }
+                }
+            }
+
+            // Quick 1-Tap Home Screen Panchang Widget Pin Strip
+            val widgetContext = LocalContext.current
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("daily_panchang_widget_strip")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Widgets,
+                            contentDescription = "Home Screen Panchang Widget",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column {
+                            Text(
+                                text = "Home Screen Panchang Widget",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Pin today's Tithi, Nakshatra & Abhijit Muhurat to your home screen",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            PanchangAppWidgetProvider.refreshAllWidgets(widgetContext)
+                            val pinned = PanchangAppWidgetProvider.requestPinWidget(widgetContext)
+                            if (!pinned) {
+                                Toast.makeText(
+                                    widgetContext,
+                                    "Long-press home screen -> Widgets -> Bharat Calendar to add Daily Panchang",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("daily_panchang_pin_widget_button")
+                    ) {
+                        Text(
+                            text = "Add Widget",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }

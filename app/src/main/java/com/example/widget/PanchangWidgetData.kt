@@ -1,16 +1,21 @@
 package com.example.widget
 
 import android.content.Context
+import com.example.data.holidays.AuspiciousDatesDatabase
 import com.example.data.holidays.HolidayDatabase
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangEngine
+import com.example.data.holidays.PanchangTimingKind
+import com.example.data.holidays.TraditionalPanchangLocalization
 import com.example.data.local.GuestCalendarStore
+import com.example.localization.I18nFormatter
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalizationFramework
 import java.util.Calendar
 
 /**
- * Immutable snapshot of today's key Panchang details rendered on the home screen widget.
+ * Immutable snapshot of today's key Panchang details rendered on the home screen widget
+ * and in-app widget preview.
  */
 data class PanchangWidgetSnapshot(
     val dateIso: String,
@@ -24,7 +29,11 @@ data class PanchangWidgetSnapshot(
     val nakshatraValue: String,
     val sunTimesLine: String,
     val yogaKaranaLine: String,
-    val todayFestivalLine: String?
+    val todayFestivalLine: String?,
+    val abhijitMuhuratLine: String = "",
+    val rahuKaalLine: String = "",
+    val upcomingBannerLine: String? = null,
+    val isFestivalToday: Boolean = false
 )
 
 object PanchangWidgetData {
@@ -100,6 +109,68 @@ object PanchangWidgetData {
             null
         }
 
+        val todayAuspicious = AuspiciousDatesDatabase.auspiciousDatesForDay(
+            year = year,
+            monthOneBased = monthOneBased,
+            day = day,
+            languageCode = language.code
+        )
+
+        val upcomingBanner = when {
+            festivalLine != null -> "🪔 $festivalLine"
+            todayAuspicious.isNotEmpty() -> {
+                val top = todayAuspicious.first()
+                "✨ ${top.localizedName}"
+            }
+            else -> {
+                val cal = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, year)
+                    set(Calendar.MONTH, monthOneBased - 1)
+                    set(Calendar.DAY_OF_MONTH, day)
+                    set(Calendar.HOUR_OF_DAY, 6)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                val nextFest = HolidayDatabase.upcomingHolidaysWithinDays(
+                    fromCalendar = cal,
+                    withinDays = 7,
+                    state = state
+                ).firstOrNull { it.daysUntil > 0 }
+                if (nextFest != null) {
+                    val countdown = I18nFormatter.formatRelativeDays(
+                        daysUntil = nextFest.daysUntil,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals
+                    )
+                    "🔔 ${nextFest.holiday.localizedTitle(language.code)} · $countdown"
+                } else {
+                    null
+                }
+            }
+        }
+
+        val abhijitLabel = TraditionalPanchangLocalization.timingTitle(
+            code = language.code,
+            kind = PanchangTimingKind.ABHIJIT_MUHURAT
+        )
+        val rahuLabel = TraditionalPanchangLocalization.timingTitle(
+            code = language.code,
+            kind = PanchangTimingKind.RAHU_KAAL
+        )
+        val formattedSunTimes = language.formatDigitsInText(
+            "${panchang.sunriseTime} – ${panchang.sunsetTime}",
+            useNativeNumerals
+        )
+        val formattedAbhijit = language.formatDigitsInText(
+            "✨ $abhijitLabel: ${panchang.abhijitMuhurat}",
+            useNativeNumerals
+        )
+        val formattedRahu = language.formatDigitsInText(
+            "⚠ $rahuLabel: ${panchang.rahuKaal}",
+            useNativeNumerals
+        )
+
         return PanchangWidgetSnapshot(
             dateIso = panchang.dateIso,
             title = strings.panchangTitle,
@@ -110,9 +181,13 @@ object PanchangWidgetData {
             pakshaValue = panchang.pakshaName,
             nakshatraLabel = strings.nakshatraLabel,
             nakshatraValue = panchang.nakshatraName,
-            sunTimesLine = "${panchang.sunriseTime} – ${panchang.sunsetTime}",
+            sunTimesLine = formattedSunTimes,
             yogaKaranaLine = "${strings.yogaLabel}: ${panchang.yogaName} · ${strings.karanaLabel}: ${panchang.karanaName}",
-            todayFestivalLine = festivalLine
+            todayFestivalLine = festivalLine,
+            abhijitMuhuratLine = formattedAbhijit,
+            rahuKaalLine = formattedRahu,
+            upcomingBannerLine = upcomingBanner,
+            isFestivalToday = festivalLine != null
         )
     }
 }

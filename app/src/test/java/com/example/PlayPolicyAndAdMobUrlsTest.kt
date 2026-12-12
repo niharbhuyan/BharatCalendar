@@ -188,35 +188,35 @@ class PlayPolicyAndAdMobUrlsTest {
     @Test
     fun gitHubPagesRootAndSubpathUrlsResolveAdMobRootCorrectly() {
         val rootGhCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
-            "https://niharsales.github.io"
+            "https://niharbhuyan.github.io"
         )
         assertTrue(rootGhCheck.isCompatible)
 
-        val rootGhUrls = PlayPolicyComplianceConfig.generateUrls("https://niharsales.github.io/")
-        assertEquals("https://niharsales.github.io/", rootGhUrls.developerWebsiteUrl)
-        assertEquals("https://niharsales.github.io/privacy-policy.html", rootGhUrls.privacyPolicyUrl)
-        assertEquals("https://niharsales.github.io/app-ads.txt", rootGhUrls.adMobAppAdsTxtUrl)
+        val rootGhUrls = PlayPolicyComplianceConfig.generateUrls("https://niharbhuyan.github.io/")
+        assertEquals("https://niharbhuyan.github.io/", rootGhUrls.developerWebsiteUrl)
+        assertEquals("https://niharbhuyan.github.io/privacy-policy.html", rootGhUrls.privacyPolicyUrl)
+        assertEquals("https://niharbhuyan.github.io/app-ads.txt", rootGhUrls.adMobAppAdsTxtUrl)
 
         val subpathGhCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
-            "https://niharsales.github.io/bharat-calendar"
+            "https://niharbhuyan.github.io/BharatCalendar"
         )
         assertFalse(subpathGhCheck.isCompatible)
         assertTrue(subpathGhCheck.warningMessage?.contains("app-ads.txt") == true)
 
         val subpathGhUrls = PlayPolicyComplianceConfig.generateUrls(
-            "https://niharsales.github.io/bharat-calendar"
+            "https://niharbhuyan.github.io/BharatCalendar"
         )
         assertEquals(
-            "https://niharsales.github.io/app-ads.txt",
+            "https://niharbhuyan.github.io/app-ads.txt",
             subpathGhUrls.adMobAppAdsTxtUrl
         )
         assertEquals(
-            "https://niharsales.github.io/bharat-calendar/privacy-policy.html",
+            "https://niharbhuyan.github.io/BharatCalendar/privacy-policy.html",
             subpathGhUrls.privacyPolicyUrl
         )
 
         val githubRepoCheck = PlayPolicyComplianceConfig.checkDeveloperWebsiteForAdMob(
-            "https://github.com/niharsales/bharat-calendar"
+            "https://github.com/niharbhuyan/BharatCalendar"
         )
         assertFalse(githubRepoCheck.isCompatible)
         assertTrue(githubRepoCheck.warningMessage?.contains("github.io") == true)

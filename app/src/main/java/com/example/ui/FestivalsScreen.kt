@@ -80,11 +80,19 @@ import com.example.data.holidays.HolidayLocalizationCatalog
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.HolidayVisibilityPreferences
+import com.example.data.holidays.IndianCalendarSystem
+import com.example.data.holidays.IndianCalendarSystemMapper
 import com.example.data.holidays.IndianCommunity
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
+import com.example.data.holidays.PilgrimageYatraCatalog
+import com.example.data.holidays.PilgrimageYatraGuide
+import com.example.data.holidays.ResolvedYatraGuide
 import com.example.data.holidays.StateHolidayFetchState
 import com.example.data.holidays.VisibilityPreset
+import com.example.data.holidays.YatraRegion
+import com.example.data.holidays.calendarSystem
+import com.example.data.holidays.mappedIndianLanguages
 import com.example.data.odia.OdiaAutoUpdateState
 import com.example.data.odia.OdiaFestivalCategory
 import com.example.data.odia.OdiaFestivalRecord
@@ -191,7 +199,19 @@ fun FestivalsScreen(
     communityFetchState: CommunityCalendarFetchState = CommunityCalendarFetchState(),
     onSelectCommunity: (IndianCommunity) -> Unit = {},
     onFetchCommunityNow: () -> Unit = {},
-    onSaveCommunityAuspiciousReminder: (CommunityAuspiciousDate) -> Unit = {}
+    onSaveCommunityAuspiciousReminder: (CommunityAuspiciousDate) -> Unit = {},
+    yatraGuides: List<ResolvedYatraGuide> = PilgrimageYatraCatalog.resolveAllForDate(
+        todayYear = displayedYear,
+        todayMonth = 1,
+        todayDay = 1
+    ),
+    selectedYatraRegion: YatraRegion = YatraRegion.ALL,
+    yatraSearchQuery: String = "",
+    checkedYatraPackingIds: Set<String> = emptySet(),
+    onSelectYatraRegion: (YatraRegion) -> Unit = {},
+    onYatraSearchQueryChange: (String) -> Unit = {},
+    onToggleYatraPackingItem: (String, Int) -> Unit = { _, _ -> },
+    onSaveYatraReminder: (PilgrimageYatraGuide) -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -200,10 +220,22 @@ fun FestivalsScreen(
     val uriHandler = LocalUriHandler.current
     var showStateSheet by remember { mutableStateOf(false) }
     var showVisibilitySheet by remember { mutableStateOf(false) }
+    var selectedCalendarSystem by remember { mutableStateOf<IndianCalendarSystem?>(null) }
     var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
     var activeCulturalHoliday by remember { mutableStateOf<HolidayRecord?>(null) }
     var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
     var activeShareCardFestival by remember { mutableStateOf<GreetingCardFestival?>(null) }
+
+    val availableCalendarSystems = remember(holidays) {
+        holidays.map { it.calendarSystem() }.distinct().sortedBy { it.ordinal }
+    }
+    val displayedHolidays = remember(holidays, selectedCalendarSystem) {
+        if (selectedCalendarSystem == null) {
+            holidays
+        } else {
+            holidays.filter { it.calendarSystem() == selectedCalendarSystem }
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -311,6 +343,18 @@ fun FestivalsScreen(
                         onJumpToDate = onJumpToDate
                     )
 
+                    PilgrimageYatraGuidesCard(
+                        guides = yatraGuides,
+                        selectedRegion = selectedYatraRegion,
+                        searchQuery = yatraSearchQuery,
+                        checkedPackingIds = checkedYatraPackingIds,
+                        onSelectRegion = onSelectYatraRegion,
+                        onSearchQueryChange = onYatraSearchQueryChange,
+                        onTogglePackingItem = onToggleYatraPackingItem,
+                        onJumpToDateIso = onJumpToDateIso,
+                        onSaveYatraReminder = onSaveYatraReminder
+                    )
+
                     RegionalPanjikaHubCard(
                         language = language,
                         useNativeNumerals = useNativeNumerals,
@@ -393,7 +437,7 @@ fun FestivalsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${holidays.size} holidays in ${language.formatNumber(displayedYear, useNativeNumerals)}",
+                                    text = "${displayedHolidays.size} holidays in ${language.formatNumber(displayedYear, useNativeNumerals)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -494,11 +538,51 @@ fun FestivalsScreen(
                         )
                     }
                 }
+
+                // Calendar System Filter Strip (Vikram Samvat, Saka, Hijri, Nanakshahi, Tamil Solar, Kollavarsham, etc.)
+                if (availableCalendarSystems.size > 1) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedCalendarSystem == null,
+                            onClick = { selectedCalendarSystem = null },
+                            label = {
+                                Text(
+                                    "${dynamicStrings.allSignificanceLabel} · ${
+                                        language.formatNumber(holidays.size, useNativeNumerals)
+                                    }"
+                                )
+                            },
+                            modifier = Modifier.testTag("calendar_system_chip_all")
+                        )
+                        availableCalendarSystems.forEach { calSystem ->
+                            val count = holidays.count { it.calendarSystem() == calSystem }
+                            FilterChip(
+                                selected = selectedCalendarSystem == calSystem,
+                                onClick = {
+                                    selectedCalendarSystem = if (selectedCalendarSystem == calSystem) null else calSystem
+                                },
+                                label = {
+                                    Text(
+                                        "${calSystem.localizedBadge(language.code)} (${
+                                            language.formatNumber(count, useNativeNumerals)
+                                        })"
+                                    )
+                                },
+                                modifier = Modifier.testTag("calendar_system_chip_${calSystem.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
             }
         }
 
         val holidayListItems: LazyListScope.() -> Unit = {
-        if (holidays.isEmpty()) {
+        if (displayedHolidays.isEmpty()) {
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -514,7 +598,7 @@ fun FestivalsScreen(
                 }
             }
         } else {
-            items(holidays, key = { it.id }) { holiday ->
+            items(displayedHolidays, key = { it.id }) { holiday ->
                 val accent = when (holiday.significance) {
                     CulturalSignificance.NATIONAL -> NationalHolidayGold
                     CulturalSignificance.HARVEST_SEASONAL -> HarvestGreen
@@ -611,11 +695,24 @@ fun FestivalsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                val holidayCalendarSystem = remember(holiday.id) { holiday.calendarSystem() }
+                                val mappedLangSummary = remember(holiday.id) {
+                                    val langs = holiday.mappedIndianLanguages()
+                                    val shown = langs.take(4).joinToString(" · ") { it.nativeName }
+                                    if (langs.size > 4) "$shown +${langs.size - 4}" else shown
+                                }
                                 Text(
-                                    text = "${HolidayLocalizationCatalog.localizedSignificanceLabel(holiday.significance, language.code)} · ${holiday.tradition}" +
+                                    text = "${HolidayLocalizationCatalog.localizedSignificanceLabel(holiday.significance, language.code)} · ${holidayCalendarSystem.localizedBadge(language.code)}" +
                                         if (holiday.gazetted) " · Gazetted" else "",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = accent
+                                )
+                                Text(
+                                    text = mappedLangSummary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -634,7 +731,7 @@ fun FestivalsScreen(
                                 if (holiday.states.size > 4) " +${holiday.states.size - 4} more" else ""
                         }
                         Text(
-                            text = "Observed in: $statesText",
+                            text = "Observed in: $statesText · ${holiday.tradition}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary
                         )

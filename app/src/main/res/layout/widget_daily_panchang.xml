@@ -190,24 +190,70 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Auspicious & Inauspicious Key Timings Strip: Abhijit Muhurat & Rahu Kaal -->
+    <LinearLayout
+        android:id="@+id/widget_timings_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_abhijit_muhurat"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_muhurat_bg"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp"
+            android:text="Abhijit: 11:45 AM – 12:33 PM"
+            android:textColor="@color/widget_muhurat_text"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_rahu_kaal"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_rahu_bg"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp"
+            android:text="Rahu Kaal: 01:30 PM – 03:00 PM"
+            android:textColor="@color/widget_rahu_text"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- Secondary Row: Yoga & Karana -->
     <TextView
         android:id="@+id/widget_yoga_karana"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Yoga: Shobhana · Karana: Taitila"
         android:textColor="@color/widget_text_secondary"
         android:textSize="11sp" />
 
-    <!-- Optional Today Festival Banner -->
+    <!-- Optional Today Festival or Upcoming Auspicious Highlight Banner -->
     <TextView
         android:id="@+id/widget_festival_banner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="5dp"
         android:background="@drawable/widget_festival_bg"
         android:ellipsize="end"
         android:maxLines="1"

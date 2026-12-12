@@ -40,11 +40,23 @@ data class FestivalNotificationContent(
     val regionLabel: String
 )
 
+data class AuspiciousMuhuratNotificationContent(
+    val title: String,
+    val summaryLine: String,
+    val bigTextBody: String,
+    val dateIso: String,
+    val reminderId: String,
+    val timeWindow: String
+)
+
 object FestivalNotificationHelper {
     const val CHANNEL_ID = "bharat_regional_festivals_channel"
     const val EVENT_CHANNEL_ID = "bharat_personal_event_reminders_channel"
     const val DAILY_PANCHANG_CHANNEL_ID = "bharat_daily_panchang_channel"
+    const val AUSPICIOUS_MUHURAT_CHANNEL_ID = "bharat_auspicious_muhurat_channel"
     const val EXTRA_FESTIVAL_DATE_ISO = "extra_festival_date_iso"
+    const val EXTRA_OPEN_TAB = "extra_open_tab"
+    const val TAB_PANJIKA = "panjika"
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -70,9 +82,17 @@ object FestivalNotificationHelper {
             ).apply {
                 description = "Daily cultural timings notification featuring Tithi, Nakshatra, Yoga, Karana, Abhijit Muhurat, and Rahu Kaal."
             }
+            val muhuratChannel = NotificationChannel(
+                AUSPICIOUS_MUHURAT_CHANNEL_ID,
+                "Auspicious Muhurat Reminders",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Local reminders for upcoming auspicious Muhurats, Ekadashi, Purnima, Siddha Yogas, and ceremony timings."
+            }
             manager?.createNotificationChannel(festivalChannel)
             manager?.createNotificationChannel(eventChannel)
             manager?.createNotificationChannel(dailyPanchangChannel)
+            manager?.createNotificationChannel(muhuratChannel)
         }
     }
 
@@ -293,6 +313,89 @@ object FestivalNotificationHelper {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        return try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    fun formatAuspiciousMuhuratNotificationContent(
+        reminder: UpcomingMuhuratReminder,
+        languageCode: String,
+        useNativeNumerals: Boolean
+    ): AuspiciousMuhuratNotificationContent {
+        val language = IndianLanguageRegistry.byCode(languageCode)
+        val strings = LocalizationFramework.stringsFor(language.code)
+        val countdown = I18nFormatter.formatRelativeDays(
+            daysUntil = reminder.daysUntil,
+            language = language,
+            useNativeNumerals = useNativeNumerals
+        )
+        val title = "✨ $countdown · ${reminder.title}"
+        val summaryLine = buildString {
+            append(strings.muhuratLabel)
+            append(": ")
+            append(reminder.timeWindow)
+            if (reminder.tithiAndNakshatra.isNotBlank()) {
+                append(" · ")
+                append(reminder.tithiAndNakshatra)
+            }
+        }
+        val bigTextBody = buildString {
+            appendLine("🕰️ ${strings.muhuratLabel}: ${reminder.timeWindow}")
+            if (reminder.tithiAndNakshatra.isNotBlank()) {
+                appendLine("🌙 ${reminder.tithiAndNakshatra}")
+            }
+            if (reminder.subtitle.isNotBlank()) {
+                appendLine("📍 ${reminder.subtitle} (${reminder.dateIso})")
+            }
+            append("🪔 ${reminder.guidance}")
+        }.trim()
+
+        return AuspiciousMuhuratNotificationContent(
+            title = title,
+            summaryLine = summaryLine,
+            bigTextBody = bigTextBody,
+            dateIso = reminder.dateIso,
+            reminderId = reminder.id,
+            timeWindow = reminder.timeWindow
+        )
+    }
+
+    fun postAuspiciousMuhuratNotification(
+        context: Context,
+        content: AuspiciousMuhuratNotificationContent
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        createNotificationChannel(context)
+
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_FESTIVAL_DATE_ISO, content.dateIso)
+            putExtra(EXTRA_OPEN_TAB, TAB_PANJIKA)
+        }
+        val notificationId = 700_000 + (abs(content.reminderId.hashCode()) % 180_000)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val brandLargeIcon = decodeBrandLargeIcon(context)
+        val notification = NotificationCompat.Builder(context, AUSPICIOUS_MUHURAT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_bharat)
+            .apply { if (brandLargeIcon != null) setLargeIcon(brandLargeIcon) }
+            .setContentTitle(content.title)
+            .setContentText(content.summaryLine)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(content.bigTextBody))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()

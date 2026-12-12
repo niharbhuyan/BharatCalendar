@@ -15,6 +15,9 @@ import com.example.data.ai.BharatAiService
 import com.example.data.firebase.CalendarEvent
 import com.example.data.firebase.CalendarRepository
 import com.example.data.firebase.EventCategory
+import com.example.data.firebase.FamilyCircle
+import com.example.data.firebase.FamilyEventCategory
+import com.example.data.firebase.FamilySharedEvent
 import com.example.data.firebase.UserSettings
 import com.example.data.holidays.CommunityAuspiciousDate
 import com.example.data.holidays.CommunityAuspiciousDatesCatalog
@@ -34,10 +37,18 @@ import com.example.data.holidays.LocationDetectionResult
 import com.example.data.holidays.LocationStateDetector
 import com.example.data.holidays.PanchangEngine
 import com.example.data.holidays.PanchangInfo
+import com.example.data.holidays.PilgrimageYatraCatalog
+import com.example.data.holidays.PilgrimageYatraGuide
+import com.example.data.holidays.ResolvedYatraGuide
 import com.example.data.holidays.StateHolidayFetchState
 import com.example.data.holidays.StateHolidayRepository
 import com.example.data.holidays.VisibilityPreset
+import com.example.data.holidays.YatraRegion
+import com.example.data.local.FamilyCircleLocalStore
 import com.example.data.local.GuestCalendarStore
+import com.example.data.local.VratTrackerPrefsState
+import com.example.data.local.VratTrackerStore
+import com.example.data.local.YatraChecklistStore
 import com.example.data.odia.OdiaAutoUpdateState
 import com.example.data.odia.OdiaCalendarCatalog
 import com.example.data.odia.OdiaCalendarStore
@@ -49,8 +60,10 @@ import com.example.data.odia.OdiaYearMetadata
 import com.example.data.panchang.AppAutoSyncState
 import com.example.data.panchang.AppAutoSyncStore
 import com.example.data.panchang.ChoghadiyaSlot
+import com.example.data.panchang.ConvertedEraDate
 import com.example.data.panchang.DailyDishaShoolInfo
 import com.example.data.panchang.DailySankalpResult
+import com.example.data.panchang.EraCalendarKind
 import com.example.data.panchang.GrahanGocharEngine
 import com.example.data.panchang.GrahanLiveStatus
 import com.example.data.panchang.HoroscopeAutoState
@@ -67,6 +80,8 @@ import com.example.data.panchang.LunarAnniversaryType
 import com.example.data.panchang.MuhuratCalculationResult
 import com.example.data.panchang.MuhuratCeremony
 import com.example.data.panchang.MuhuratTimePreference
+import com.example.data.panchang.MultiEraConversionSnapshot
+import com.example.data.panchang.MultiEraDateConverterEngine
 import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.PanjikaComparisonEngine
@@ -82,20 +97,30 @@ import com.example.data.panchang.SankalpProfile
 import com.example.data.panchang.ShubhMuhuratWindow
 import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
 import com.example.data.panchang.TempleNitiScheduleEngine
+import com.example.data.panchang.TrackedVratWindow
 import com.example.data.panchang.UniversalCalendarSyncService
 import com.example.data.panchang.VastuDishaShoolEngine
 import com.example.data.panchang.VedicHoroscopeEngine
 import com.example.data.panchang.VedicHoroscopeReport
 import com.example.data.panchang.VedicRashi
 import com.example.data.panchang.VratObservanceEntry
+import com.example.data.panchang.VratParanaTrackerEngine
+import com.example.data.panchang.WatchComplicationSnapshot
+import com.example.data.panchang.WatchPanchangCompanionEngine
 import com.example.localization.I18nLocaleManager
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.notifications.AppDailyAutoSyncScheduler
+import com.example.notifications.AuspiciousMuhuratReminderEngine
 import com.example.notifications.DailyPanchangNotificationScheduler
 import com.example.notifications.FestivalAlertScheduler
 import com.example.notifications.FestivalNotificationHelper
+import com.example.notifications.MuhuratAlertScheduler
 import com.example.notifications.OdiaCalendarSyncScheduler
+import com.example.notifications.UpcomingMuhuratReminder
+import com.example.notifications.WatchBridgeNotificationHelper
+import com.example.notifications.WatchBridgePrefsState
+import com.example.notifications.WatchSyncStore
 import com.example.ui.OdiaWallExportScope
 import com.example.ui.OdiaWallSheetExporter
 import com.example.ui.WallCalendar4kExporter
@@ -104,6 +129,7 @@ import com.example.widget.PanchangAppWidgetProvider
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -113,6 +139,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -299,6 +327,34 @@ class CalendarViewModel(
     val isSendingDailyPanchangNotification: StateFlow<Boolean> =
         _isSendingDailyPanchangNotification.asStateFlow()
 
+    private val _muhuratNotificationsEnabled = MutableStateFlow(
+        guestStore.getMuhuratNotificationsEnabled()
+    )
+    val muhuratNotificationsEnabled: StateFlow<Boolean> =
+        _muhuratNotificationsEnabled.asStateFlow()
+
+    private val _muhuratNotificationLeadDays = MutableStateFlow(
+        guestStore.getMuhuratNotificationLeadDays()
+    )
+    val muhuratNotificationLeadDays: StateFlow<Int> =
+        _muhuratNotificationLeadDays.asStateFlow()
+
+    private val _muhuratIncludeDailyWindows = MutableStateFlow(
+        guestStore.getMuhuratIncludeDailyWindows()
+    )
+    val muhuratIncludeDailyWindows: StateFlow<Boolean> =
+        _muhuratIncludeDailyWindows.asStateFlow()
+
+    private val _muhuratAlertCeremonies = MutableStateFlow(
+        guestStore.getMuhuratAlertCeremonies()
+    )
+    val muhuratAlertCeremonies: StateFlow<Set<MuhuratCeremony>> =
+        _muhuratAlertCeremonies.asStateFlow()
+
+    private val _isCheckingMuhuratAlerts = MutableStateFlow(false)
+    val isCheckingMuhuratAlerts: StateFlow<Boolean> =
+        _isCheckingMuhuratAlerts.asStateFlow()
+
     private val _lastCloudSyncEpochMs = MutableStateFlow(0L)
     val lastCloudSyncEpochMs: StateFlow<Long> = _lastCloudSyncEpochMs.asStateFlow()
 
@@ -352,6 +408,36 @@ class CalendarViewModel(
             ).firstOrNull {
                 it.holiday.canonicalPreferenceKey() !in prefs.hiddenHolidayKeys
             }
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                null
+            )
+
+    val nextUpcomingMuhuratReminder: StateFlow<UpcomingMuhuratReminder?> =
+        combine(
+            _selectedLanguageCode,
+            _selectedState,
+            _useNativeNumerals,
+            _muhuratIncludeDailyWindows,
+            _muhuratAlertCeremonies
+        ) { langCode, state, useNative, includeDaily, ceremonies ->
+            val anchor = _locationAnchor.value
+            AuspiciousMuhuratReminderEngine.findUpcomingAuspiciousMuhurats(
+                fromCalendar = Calendar.getInstance(),
+                withinDays = 30,
+                languageCode = langCode,
+                state = state,
+                useNativeNumerals = useNative,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude,
+                locality = anchor.locality,
+                includeDailyWindows = includeDaily,
+                selectedCeremonies = ceremonies,
+                maxResults = 1
+            ).firstOrNull()
         }
             .flowOn(Dispatchers.Default)
             .stateIn(
@@ -1026,6 +1112,214 @@ class CalendarViewModel(
                 )
             )
 
+    // --- 7 New Integrated Bharat Calendar Features (Auto-Updated & Cloud/Local Synced) ---
+    private val vratTrackerStore = VratTrackerStore(appContext)
+    private val yatraChecklistStore = YatraChecklistStore(appContext)
+    private val familyCircleLocalStore = FamilyCircleLocalStore(appContext)
+    private val watchSyncStore = WatchSyncStore(appContext)
+
+    // 1. Multi-Era Bidirectional Date Converter
+    private val _eraConverterSelectedEra = MutableStateFlow(EraCalendarKind.VIKRAM_SAMVAT)
+    val eraConverterSelectedEra: StateFlow<EraCalendarKind> = _eraConverterSelectedEra.asStateFlow()
+
+    private val _eraManualOverrideSnapshot = MutableStateFlow<MultiEraConversionSnapshot?>(null)
+
+    val eraConverterSnapshot: StateFlow<MultiEraConversionSnapshot> =
+        combine(
+            _selectedDate,
+            selectedLanguage,
+            _selectedState,
+            _locationAnchor,
+            _eraManualOverrideSnapshot
+        ) { date, lang, state, anchor, overrideSnap ->
+            overrideSnap ?: MultiEraDateConverterEngine.convertFromGregorian(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                MultiEraDateConverterEngine.convertFromGregorian(
+                    year = today.year,
+                    monthOneBased = today.month,
+                    day = today.day,
+                    language = initialLanguage,
+                    state = initialState
+                )
+            )
+
+    // 2. Vrat & Parana Countdown Tracker
+    val vratTrackerPrefs: StateFlow<VratTrackerPrefsState> = vratTrackerStore.stateFlow
+
+    val vratScheduleWindows: StateFlow<List<TrackedVratWindow>> =
+        combine(
+            _systemDateTick,
+            selectedLanguage,
+            _selectedState,
+            _locationAnchor
+        ) { refDate, lang, state, anchor ->
+            VratParanaTrackerEngine.buildUpcomingSchedule(
+                fromYear = refDate.year,
+                fromMonth = refDate.month,
+                fromDay = refDate.day,
+                daysToScan = 75,
+                nowMillis = System.currentTimeMillis(),
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                emptyList()
+            )
+
+    // 3. Pilgrimage & Yatra Calendar Guides
+    private val _yatraRegionFilter = MutableStateFlow(YatraRegion.ALL)
+    val yatraRegionFilter: StateFlow<YatraRegion> = _yatraRegionFilter.asStateFlow()
+
+    private val _yatraSearchQuery = MutableStateFlow("")
+    val yatraSearchQuery: StateFlow<String> = _yatraSearchQuery.asStateFlow()
+
+    val yatraCheckedPackingIds: StateFlow<Set<String>> = yatraChecklistStore.checkedItemIds
+
+    val yatraGuides: StateFlow<List<ResolvedYatraGuide>> =
+        combine(
+            _systemDateTick,
+            _yatraRegionFilter,
+            _yatraSearchQuery
+        ) { refDate, region, query ->
+            PilgrimageYatraCatalog.resolveAllForDate(
+                todayYear = refDate.year,
+                todayMonth = refDate.month,
+                todayDay = refDate.day,
+                regionFilter = region,
+                query = query
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                PilgrimageYatraCatalog.resolveAllForDate(
+                    todayYear = today.year,
+                    todayMonth = today.month,
+                    todayDay = today.day
+                )
+            )
+
+    // 4. Family Circle & Shared Puja Planner
+    private val _selectedFamilyCircleId = MutableStateFlow<String?>(null)
+    private val _isFamilyCircleBusy = MutableStateFlow(false)
+    val isFamilyCircleBusy: StateFlow<Boolean> = _isFamilyCircleBusy.asStateFlow()
+
+    val familyCircles: StateFlow<List<FamilyCircle>> =
+        if (currentUserId != null && repository != null) {
+            repository.observeFamilyCircles(currentUserId)
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    Log.w(TAG, "Error observing family circles", firestoreError ?: error)
+                    emit(emptyList())
+                }
+                .stateIn(
+                    scope = viewModelScope,
+                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                    initialValue = emptyList()
+                )
+        } else {
+            familyCircleLocalStore.circlesFlow
+        }
+
+    val selectedFamilyCircle: StateFlow<FamilyCircle?> =
+        combine(familyCircles, _selectedFamilyCircleId) { circles, chosenId ->
+            circles.firstOrNull { it.id == chosenId } ?: circles.firstOrNull()
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = null
+        )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val familyCircleEvents: StateFlow<List<FamilySharedEvent>> =
+        selectedFamilyCircle
+            .flatMapLatest { circle ->
+                when {
+                    circle == null -> flowOf(emptyList())
+                    currentUserId != null && repository != null ->
+                        repository.observeFamilyCircleEvents(circle.id, currentUserId)
+                            .catch { error ->
+                                val firestoreError = generateSequence(error) { it.cause }
+                                    .filterIsInstance<FirebaseFirestoreException>()
+                                    .firstOrNull()
+                                if (firestoreError == null && error is CancellationException) throw error
+                                Log.w(TAG, "Error observing family circle events", firestoreError ?: error)
+                                emit(emptyList())
+                            }
+                    else -> familyCircleLocalStore.eventsFlow.map { all ->
+                        all.filter { it.circleId == circle.id }
+                    }
+                }
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                initialValue = emptyList()
+            )
+
+    // 5. Smartwatch / Wear OS Companion & Live Watch Complication Bridge
+    val watchBridgePrefs: StateFlow<WatchBridgePrefsState> = watchSyncStore.stateFlow
+
+    val watchComplicationSnapshot: StateFlow<WatchComplicationSnapshot> =
+        combine(
+            _systemDateTick,
+            _currentMinuteTick,
+            selectedLanguage,
+            _selectedState,
+            _locationAnchor
+        ) { refDate, minuteTick, lang, state, anchor ->
+            val hour = (minuteTick / 60).coerceIn(0, 23)
+            val minute = (minuteTick % 60).coerceIn(0, 59)
+            WatchPanchangCompanionEngine.buildLiveSnapshot(
+                year = refDate.year,
+                monthOneBased = refDate.month,
+                day = refDate.day,
+                nowHour24 = hour,
+                nowMinute = minute,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude,
+                nowEpochMs = System.currentTimeMillis()
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                WatchPanchangCompanionEngine.buildLiveSnapshot(
+                    year = today.year,
+                    monthOneBased = today.month,
+                    day = today.day,
+                    nowHour24 = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+                    nowMinute = Calendar.getInstance().get(Calendar.MINUTE),
+                    language = initialLanguage,
+                    state = initialState
+                )
+            )
+
     private var aiPanchangJob: Job? = null
     private var startupAutoSyncJob: Job? = null
     private var lastAiPanchangKey: String? = null
@@ -1062,6 +1356,7 @@ class CalendarViewModel(
     init {
         val autoSyncCfg = appAutoSyncStore.currentState()
         val alertsEnabled = _notificationsEnabled.value && autoSyncCfg.autoSyncEnabled
+        val muhuratAlertsEnabled = _muhuratNotificationsEnabled.value && autoSyncCfg.autoSyncEnabled
         val dailyEnabled = _dailyPanchangNotificationsEnabled.value
         val dailyHour = _dailyPanchangNotificationHour.value
         val odiaEnabled = odiaStore.currentState().autoUpdateEnabled && autoSyncCfg.autoUpdateEnabled
@@ -1070,6 +1365,7 @@ class CalendarViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             FestivalNotificationHelper.createNotificationChannel(appContext)
             FestivalAlertScheduler.syncPeriodicSchedule(appContext, alertsEnabled)
+            MuhuratAlertScheduler.syncPeriodicSchedule(appContext, muhuratAlertsEnabled)
             DailyPanchangNotificationScheduler.syncDailySchedule(
                 context = appContext,
                 enabled = dailyEnabled,
@@ -1143,6 +1439,7 @@ class CalendarViewModel(
     }
 
     fun selectDate(date: CalendarDate) {
+        _eraManualOverrideSnapshot.value = null
         _selectedDate.value = date
         _displayedYear.value = date.year
         _displayedMonth.value = date.month
@@ -1160,6 +1457,7 @@ class CalendarViewModel(
     }
 
     fun jumpToToday() {
+        _eraManualOverrideSnapshot.value = null
         val now = CalendarDate.today()
         _selectedDate.value = now
         _displayedYear.value = now.year
@@ -1217,6 +1515,7 @@ class CalendarViewModel(
         I18nLocaleManager.syncAndroidAppLocale(appContext, normalized)
         persistSettings()
         PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+        syncWatchBridgeIfStaleOrForced(force = false)
         val resolvedLang = IndianLanguageRegistry.byCode(normalized)
         val profile = com.example.data.holidays.LanguageHolidayMapper.profileFor(normalized)
         _actionMessage.value = "${resolvedLang.nativeName} (${resolvedLang.englishName}) · ${profile.traditionalCalendarSystem}"
@@ -1300,6 +1599,7 @@ class CalendarViewModel(
             detail = "Region: ${state.displayName} (%.2f°N, %.2f°E)".format(state.centerLat, state.centerLon)
         )
         persistSettings()
+        syncWatchBridgeIfStaleOrForced(force = false)
         FestivalAlertScheduler.syncPeriodicSchedule(
             appContext,
             _notificationsEnabled.value && appAutoSyncStore.currentState().autoSyncEnabled
@@ -1466,6 +1766,57 @@ class CalendarViewModel(
                 }
             } finally {
                 _isSendingDailyPanchangNotification.value = false
+            }
+        }
+    }
+
+    fun updateMuhuratNotificationSettings(
+        enabled: Boolean = _muhuratNotificationsEnabled.value,
+        leadDays: Int = _muhuratNotificationLeadDays.value,
+        includeDailyWindows: Boolean = _muhuratIncludeDailyWindows.value
+    ) {
+        val safeLead = leadDays.coerceIn(0, 14)
+        _muhuratNotificationsEnabled.value = enabled
+        _muhuratNotificationLeadDays.value = safeLead
+        _muhuratIncludeDailyWindows.value = includeDailyWindows
+        guestStore.saveMuhuratNotificationPreferences(
+            enabled = enabled,
+            leadDays = safeLead,
+            includeDailyWindows = includeDailyWindows,
+            ceremonies = _muhuratAlertCeremonies.value
+        )
+        MuhuratAlertScheduler.syncPeriodicSchedule(appContext, enabled)
+    }
+
+    fun toggleMuhuratAlertCeremony(ceremony: MuhuratCeremony) {
+        val updated = _muhuratAlertCeremonies.value.toMutableSet().apply {
+            if (!add(ceremony)) remove(ceremony)
+        }
+        _muhuratAlertCeremonies.value = updated
+        guestStore.saveMuhuratNotificationPreferences(
+            enabled = _muhuratNotificationsEnabled.value,
+            leadDays = _muhuratNotificationLeadDays.value,
+            includeDailyWindows = _muhuratIncludeDailyWindows.value,
+            ceremonies = updated
+        )
+        MuhuratAlertScheduler.syncPeriodicSchedule(appContext, _muhuratNotificationsEnabled.value)
+    }
+
+    fun triggerImmediateMuhuratAlertCheck() {
+        val workId = MuhuratAlertScheduler.triggerImmediateCheck(appContext)
+        viewModelScope.launch {
+            _isCheckingMuhuratAlerts.value = true
+            try {
+                MuhuratAlertScheduler.observeImmediateWorkInfo(appContext, workId).collect { info ->
+                    val summary = MuhuratAlertScheduler.workSummaryFrom(info)
+                    if (summary != null) {
+                        _actionMessage.value = summary
+                        _isCheckingMuhuratAlerts.value = false
+                        return@collect
+                    }
+                }
+            } finally {
+                _isCheckingMuhuratAlerts.value = false
             }
         }
     }
@@ -2213,6 +2564,7 @@ class CalendarViewModel(
                     targetHourOfDay = dailyHour
                 )
             }
+            syncWatchBridgeIfStaleOrForced(force = false)
             if (currentUserId != null && repository != null) {
                 migrateGuestEventsIfAny(repository)
             }
@@ -2489,7 +2841,373 @@ class CalendarViewModel(
         fetchTodayAiPanchang(force = true)
         syncHoroscopeNow(force = true)
         fetchStateHolidaysNow(state = _selectedState.value, year = _displayedYear.value, force = true)
+        syncWatchBridgeIfStaleOrForced(force = true)
         PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+    }
+
+    // --- Actions for New Bharat Calendar Features ---
+
+    fun selectConverterSourceEra(era: EraCalendarKind) {
+        _eraConverterSelectedEra.value = era
+    }
+
+    fun convertEraDateToGregorian(era: EraCalendarKind, eraYear: Int, monthOneBased: Int, day: Int) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val anchor = _locationAnchor.value
+            val snapshot = MultiEraDateConverterEngine.convertToGregorian(
+                era = era,
+                eraYear = eraYear,
+                monthOneBased = monthOneBased,
+                day = day,
+                language = selectedLanguage.value,
+                state = _selectedState.value,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude
+            )
+            _eraManualOverrideSnapshot.value = snapshot
+            if (snapshot.gregorianYear in 2025..2027) {
+                _selectedDate.value = CalendarDate(snapshot.gregorianYear, snapshot.gregorianMonth, snapshot.gregorianDay)
+                _displayedYear.value = snapshot.gregorianYear
+                _displayedMonth.value = snapshot.gregorianMonth
+            }
+            _actionMessage.value = "${era.shortBadge}: ${snapshot.gregorianIso} (${snapshot.weekdayName})"
+        }
+    }
+
+    fun saveEraReminder(entry: ConvertedEraDate, titleNote: String) {
+        val snap = eraConverterSnapshot.value
+        val targetDateIso = if (snap.gregorianYear in 2025..2027) {
+            snap.gregorianIso
+        } else {
+            _selectedDate.value.toIso()
+        }
+        addOrUpdateEvent(
+            existingEventId = null,
+            title = titleNote.trim().ifBlank { "${entry.era.englishTitle}: ${entry.formattedDate}" }.take(120),
+            notes = "${entry.era.englishTitle} (${entry.formattedDate}) · ${entry.eraDetails} · Gregorian ${snap.gregorianIso}",
+            dateIso = targetDateIso,
+            timeLabel = snap.panchang.abhijitMuhurat,
+            category = EventCategory.FESTIVAL,
+            reminderEnabled = true,
+            reminderLeadDays = 1
+        )
+        _actionMessage.value = "Saved ${entry.era.shortBadge} observance on $targetDateIso"
+    }
+
+    fun toggleVratCompleted(trackerKey: String) {
+        vratTrackerStore.toggleVratCompleted(trackerKey)
+    }
+
+    fun toggleVratRitualStep(vratTrackerKey: String, stepIndex: Int) {
+        vratTrackerStore.toggleRitualStep(vratTrackerKey, stepIndex)
+    }
+
+    fun toggleVratAutoSyncReminders(enabled: Boolean) {
+        vratTrackerStore.setAutoSyncReminders(enabled)
+        if (enabled) {
+            viewModelScope.launch(Dispatchers.IO) {
+                MuhuratAlertScheduler.syncPeriodicSchedule(appContext, true)
+            }
+            _actionMessage.value = "Vrat & Parana auto-sync reminders enabled"
+        } else {
+            _actionMessage.value = "Vrat auto-sync reminders paused"
+        }
+    }
+
+    fun scheduleVratParanaReminder(vrat: TrackedVratWindow) {
+        addOrUpdateEvent(
+            existingEventId = null,
+            title = "${vrat.title} · Parana",
+            notes = "${vrat.paranaWindowLabel} · ${vrat.category.sattvicAaharaHint}",
+            dateIso = vrat.dateIso,
+            timeLabel = vrat.moonriseOrSunsetLabel,
+            category = EventCategory.VRAT,
+            reminderEnabled = true,
+            reminderLeadDays = 1
+        )
+        _actionMessage.value = "Added Vrat & Parana reminder for ${vrat.title} (${vrat.dateIso})"
+    }
+
+    fun selectYatraRegion(region: YatraRegion) {
+        _yatraRegionFilter.value = region
+    }
+
+    fun setYatraSearchQuery(query: String) {
+        _yatraSearchQuery.value = query
+    }
+
+    fun toggleYatraPackingItem(yatraId: String, itemIndex: Int) {
+        yatraChecklistStore.togglePackingItem(yatraId, itemIndex)
+    }
+
+    fun saveYatraReminder(guide: PilgrimageYatraGuide) {
+        val nextHighlight = guide.keyDates.firstOrNull()
+        val dateIso = nextHighlight?.dateIso ?: guide.startDateIso
+        addOrUpdateEvent(
+            existingEventId = null,
+            title = guide.title,
+            notes = "${guide.shrineLocation} · ${nextHighlight?.title ?: guide.calendarTradition} · ${guide.summary}",
+            dateIso = dateIso,
+            timeLabel = "Brahma Muhurta Snan",
+            category = EventCategory.FESTIVAL,
+            reminderEnabled = true,
+            reminderLeadDays = 5
+        )
+        _actionMessage.value = "Saved Yatra milestone (${guide.title}) with 5-day reminder!"
+    }
+
+    fun selectFamilyCircle(circleId: String) {
+        _selectedFamilyCircleId.value = circleId
+    }
+
+    fun createFamilyCircle(name: String, traditionNote: String?) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) {
+            _actionMessage.value = "Please enter a Family Circle name."
+            return
+        }
+        viewModelScope.launch {
+            _isFamilyCircleBusy.value = true
+            try {
+                if (currentUserId != null && repository != null) {
+                    repository.createFamilyCircle(cleanName, traditionNote, userDisplayName).fold(
+                        onSuccess = { circle ->
+                            _selectedFamilyCircleId.value = circle.id
+                            _actionMessage.value = "Family Circle \"${circle.name}\" created (Code: ${circle.joinCode})"
+                        },
+                        onFailure = { err ->
+                            _actionMessage.value = err.localizedMessage ?: "Failed to create Family Circle."
+                        }
+                    )
+                } else {
+                    val created = familyCircleLocalStore.createCircle(
+                        name = cleanName,
+                        traditionNote = traditionNote,
+                        hostName = userDisplayName ?: "Host (Local)"
+                    )
+                    _selectedFamilyCircleId.value = created.id
+                    _actionMessage.value = "Local Family Circle \"${created.name}\" created"
+                }
+            } finally {
+                _isFamilyCircleBusy.value = false
+            }
+        }
+    }
+
+    fun joinFamilyCircleByCode(code: String) {
+        if (currentUserId == null || repository == null) {
+            _actionMessage.value = "Sign in with Google to join a shared Family Circle by invite code."
+            return
+        }
+        viewModelScope.launch {
+            _isFamilyCircleBusy.value = true
+            try {
+                repository.joinFamilyCircleByCode(code, userDisplayName).fold(
+                    onSuccess = { circleId ->
+                        _selectedFamilyCircleId.value = circleId
+                        _actionMessage.value = "Joined Family Circle successfully!"
+                    },
+                    onFailure = { err ->
+                        _actionMessage.value = err.localizedMessage ?: "Invite code not found or disabled."
+                    }
+                )
+            } finally {
+                _isFamilyCircleBusy.value = false
+            }
+        }
+    }
+
+    fun addFamilySharedEvent(
+        title: String,
+        dateIso: String,
+        timeLabel: String?,
+        category: FamilyEventCategory,
+        assignedToName: String?,
+        notes: String?
+    ) {
+        val circle = selectedFamilyCircle.value ?: run {
+            _actionMessage.value = "Create or select a Family Circle first."
+            return
+        }
+        viewModelScope.launch {
+            _isFamilyCircleBusy.value = true
+            try {
+                if (currentUserId != null && repository != null) {
+                    repository.addFamilySharedEvent(
+                        circle = circle,
+                        title = title,
+                        notes = notes,
+                        dateIso = dateIso,
+                        timeLabel = timeLabel,
+                        category = category,
+                        assignedToName = assignedToName,
+                        creatorDisplayName = userDisplayName
+                    ).fold(
+                        onSuccess = { _actionMessage.value = "Added \"${title.trim()}\" to ${circle.name}" },
+                        onFailure = { err -> _actionMessage.value = err.localizedMessage ?: "Unable to add family ritual." }
+                    )
+                } else {
+                    familyCircleLocalStore.addSharedEvent(
+                        circleId = circle.id,
+                        title = title,
+                        notes = notes,
+                        dateIso = dateIso,
+                        timeLabel = timeLabel,
+                        category = category,
+                        assignedToName = assignedToName
+                    )
+                    _actionMessage.value = "Added \"${title.trim()}\" to local Family Planner"
+                }
+            } finally {
+                _isFamilyCircleBusy.value = false
+            }
+        }
+    }
+
+    fun toggleFamilySharedEventCompleted(event: FamilySharedEvent) {
+        val circle = selectedFamilyCircle.value ?: return
+        viewModelScope.launch {
+            if (currentUserId != null && repository != null) {
+                repository.toggleFamilySharedEventCompleted(circle, event, userDisplayName).onFailure { err ->
+                    _actionMessage.value = err.localizedMessage ?: "Failed to update family task."
+                }
+            } else {
+                familyCircleLocalStore.toggleEventCompleted(event.id)
+            }
+        }
+    }
+
+    fun deleteFamilySharedEvent(event: FamilySharedEvent) {
+        val circle = selectedFamilyCircle.value ?: return
+        viewModelScope.launch {
+            if (currentUserId != null && repository != null) {
+                repository.deleteFamilySharedEvent(circle.id, event.id).fold(
+                    onSuccess = { _actionMessage.value = "Removed \"${event.title}\"" },
+                    onFailure = { err -> _actionMessage.value = err.localizedMessage ?: "Failed to delete shared item." }
+                )
+            } else {
+                familyCircleLocalStore.deleteSharedEvent(event.id)
+                _actionMessage.value = "Removed \"${event.title}\""
+            }
+        }
+    }
+
+    fun leaveOrDeleteFamilyCircle(circle: FamilyCircle) {
+        viewModelScope.launch {
+            _isFamilyCircleBusy.value = true
+            try {
+                if (currentUserId != null && repository != null) {
+                    repository.leaveOrDeleteFamilyCircle(circle).fold(
+                        onSuccess = {
+                            if (_selectedFamilyCircleId.value == circle.id) {
+                                _selectedFamilyCircleId.value = null
+                            }
+                            _actionMessage.value = if (circle.ownerId == currentUserId) {
+                                "Deleted Family Circle \"${circle.name}\""
+                            } else {
+                                "Left Family Circle \"${circle.name}\""
+                            }
+                        },
+                        onFailure = { err ->
+                            _actionMessage.value = err.localizedMessage ?: "Action failed."
+                        }
+                    )
+                } else {
+                    familyCircleLocalStore.deleteCircle(circle.id)
+                    if (_selectedFamilyCircleId.value == circle.id) {
+                        _selectedFamilyCircleId.value = null
+                    }
+                    _actionMessage.value = "Deleted local Family Circle \"${circle.name}\""
+                }
+            } finally {
+                _isFamilyCircleBusy.value = false
+            }
+        }
+    }
+
+    fun syncFamilyEventToPersonalReminder(event: FamilySharedEvent) {
+        val mappedCat = when (event.parsedCategory()) {
+            FamilyEventCategory.EKADASHI_VRAT -> EventCategory.VRAT
+            FamilyEventCategory.FESTIVAL -> EventCategory.FESTIVAL
+            FamilyEventCategory.PUJA, FamilyEventCategory.SHRADDHA_TITHI -> EventCategory.VRAT
+            else -> EventCategory.FAMILY
+        }
+        val assignedSuffix = event.assignedToName?.takeIf { it.isNotBlank() }?.let { " · Assigned: $it" }.orEmpty()
+        addOrUpdateEvent(
+            existingEventId = null,
+            title = event.title,
+            notes = "${event.notes.orEmpty()}$assignedSuffix".trim().ifBlank { null },
+            dateIso = event.dateIso,
+            timeLabel = event.timeLabel,
+            category = mappedCat,
+            reminderEnabled = true,
+            reminderLeadDays = event.reminderLeadDays.coerceIn(0, 14)
+        )
+        _actionMessage.value = "Synced \"${event.title}\" to personal alerts!"
+    }
+
+    fun toggleWatchAutoSync(enabled: Boolean) {
+        watchSyncStore.setAutoSyncEnabled(enabled)
+        if (enabled) {
+            pushWatchBridgeSyncNow(showToastMessage = false)
+            _actionMessage.value = "Smartwatch Panchang auto-sync enabled"
+        } else {
+            _actionMessage.value = "Smartwatch Panchang auto-sync paused"
+        }
+    }
+
+    fun toggleWatchChoghadiyaAlerts(enabled: Boolean) {
+        watchSyncStore.setIncludeChoghadiyaAlerts(enabled)
+        if (watchSyncStore.currentState().autoSyncEnabled) {
+            pushWatchBridgeSyncNow(showToastMessage = false)
+        }
+    }
+
+    fun pushWatchBridgeSyncNow(showToastMessage: Boolean = true) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = Calendar.getInstance()
+            val anchor = _locationAnchor.value
+            val snap = WatchPanchangCompanionEngine.buildLiveSnapshot(
+                year = now.get(Calendar.YEAR),
+                monthOneBased = now.get(Calendar.MONTH) + 1,
+                day = now.get(Calendar.DAY_OF_MONTH),
+                nowHour24 = now.get(Calendar.HOUR_OF_DAY),
+                nowMinute = now.get(Calendar.MINUTE),
+                language = selectedLanguage.value,
+                state = _selectedState.value,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude,
+                nowEpochMs = System.currentTimeMillis()
+            )
+            val posted = WatchBridgeNotificationHelper.pushWatchComplicationNotification(appContext, snap)
+            watchSyncStore.recordSynced(snap, pushedToWearableNotification = posted)
+            if (showToastMessage) {
+                _actionMessage.value = if (posted) {
+                    "Watch complication & Tile pushed: ${snap.tithiBadge}"
+                } else {
+                    "Watch Tile updated locally (enable notifications to push to wearable)"
+                }
+            }
+        }
+    }
+
+    private fun syncWatchBridgeIfStaleOrForced(force: Boolean) {
+        val prefs = watchSyncStore.currentState()
+        if (!prefs.autoSyncEnabled && !force) return
+        val todayIso = CalendarDate.today().toIso()
+        if (!force && prefs.lastSyncedDateIso == todayIso && prefs.lastWatchSyncEpochMs > 0L) {
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val anchor = _locationAnchor.value
+            WatchBridgeNotificationHelper.syncForTodayInBackground(
+                context = appContext,
+                languageCode = _selectedLanguageCode.value,
+                stateCode = _selectedState.value.code,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude
+            )
+        }
     }
 
     /**

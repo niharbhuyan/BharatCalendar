@@ -32,7 +32,7 @@ object PlayPolicyComplianceConfig {
     const val DEFAULT_HOSTING_BASE_URL = "https://gen-lang-client-0354340513.web.app"
     const val LIVE_PRIVACY_POLICY_URL = "https://sites.google.com/view/bharat-calendar-privacy"
 
-    const val DEFAULT_GITHUB_PAGES_URL = "https://niharsales.github.io"
+    const val DEFAULT_GITHUB_PAGES_URL = "https://niharbhuyan.github.io"
 
     fun normalizeBaseUrl(rawUrl: String): String {
         val trimmed = rawUrl.trim()

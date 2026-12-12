@@ -23,6 +23,7 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private var pendingFestivalDateIso by mutableStateOf<String?>(null)
+    private var pendingDeepLinkTab by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
 
         // STEP 2: Capture notification deep-link if present
         pendingFestivalDateIso = intent?.getStringExtra(FestivalNotificationHelper.EXTRA_FESTIVAL_DATE_ISO)
+        pendingDeepLinkTab = intent?.getStringExtra(FestivalNotificationHelper.EXTRA_OPEN_TAB)
 
         // STEP 3: Enable edge-to-edge display and render Bharat Calendar immediately
         enableEdgeToEdge()
@@ -50,7 +52,11 @@ class MainActivity : ComponentActivity() {
                 ) {
                     BharatCalendarApp(
                         deepLinkDateIso = pendingFestivalDateIso,
-                        onDeepLinkHandled = { pendingFestivalDateIso = null }
+                        deepLinkTab = pendingDeepLinkTab,
+                        onDeepLinkHandled = {
+                            pendingFestivalDateIso = null
+                            pendingDeepLinkTab = null
+                        }
                     )
                 }
             }
@@ -78,6 +84,7 @@ class MainActivity : ComponentActivity() {
         }
         intent.getStringExtra(FestivalNotificationHelper.EXTRA_FESTIVAL_DATE_ISO)?.let { dateIso ->
             pendingFestivalDateIso = dateIso
+            pendingDeepLinkTab = intent.getStringExtra(FestivalNotificationHelper.EXTRA_OPEN_TAB)
         }
     }
 }

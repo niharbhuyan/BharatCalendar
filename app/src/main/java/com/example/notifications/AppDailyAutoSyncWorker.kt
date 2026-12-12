@@ -125,6 +125,20 @@ class AppDailyAutoSyncWorker(
                 }
         }
 
+        val anchor = guestStore.getSavedLocationAnchor()
+        WatchBridgeNotificationHelper.syncForTodayInBackground(
+            context = applicationContext,
+            languageCode = language.code,
+            stateCode = state.code,
+            latitude = anchor?.latitude,
+            longitude = anchor?.longitude
+        )
+
+        val vratPrefs = com.example.data.local.VratTrackerStore(applicationContext).currentState()
+        if (vratPrefs.autoSyncRemindersEnabled) {
+            MuhuratAlertScheduler.syncPeriodicSchedule(applicationContext, true)
+        }
+
         PanchangAppWidgetProvider.refreshAllWidgets(applicationContext)
         return Result.success()
     }

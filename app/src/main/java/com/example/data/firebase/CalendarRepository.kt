@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import java.security.SecureRandom
 
 class CalendarRepository(
     private val db: FirebaseFirestore,
@@ -279,6 +280,269 @@ class CalendarRepository(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, docPath)
             Result.failure(e)
+        }
+    }
+
+    // --- Family Circle & Shared Puja Planner (Zero-Trust Scoped Cloud Sync) ---
+
+    fun observeFamilyCircles(userId: String): Flow<List<FamilyCircle>> = flow {
+        val uid = requireUserId()
+        check(uid == userId) { "Signed-in user mismatch." }
+        val path = "familyCircles"
+        emitAll(
+            db.collection(path)
+                .whereArrayContains("memberUids", uid)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        FamilyCircle::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedBy { it.name.lowercase() }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val exceptionToLog = firestoreError ?: (error as? Exception)
+                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+                    }
+                    throw error
+                }
+        )
+    }
+
+    fun observeFamilyCircleEvents(circleId: String, userId: String): Flow<List<FamilySharedEvent>> = flow {
+        val uid = requireUserId()
+        check(uid == userId) { "Signed-in user mismatch." }
+        val path = "familyCircles/$circleId/events"
+        emitAll(
+            db.collection("familyCircles").document(circleId).collection("events")
+                .whereArrayContains("memberUids", uid)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        FamilySharedEvent::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedWith(compareBy({ it.dateIso }, { it.isCompleted }, { it.title }))
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val exceptionToLog = firestoreError ?: (error as? Exception)
+                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+                    }
+                    throw error
+                }
+        )
+    }
+
+    suspend fun createFamilyCircle(
+        name: String,
+        traditionNote: String?,
+        memberDisplayName: String?
+    ): Result<FamilyCircle> {
+        val code = generateJoinCode()
+        val circleId = "fc_${code.lowercase()}"
+        val docPath = "familyCircles/$circleId"
+        return try {
+            val uid = requireUserId()
+            val cleanName = name.trim().take(80)
+            require(cleanName.isNotEmpty()) { "Family Circle name is required." }
+            val cleanTradition = traditionNote?.trim()?.take(200)?.takeIf { it.isNotEmpty() }
+            val displayLabel = memberDisplayName?.trim()?.take(60)?.ifBlank { "Family Host" } ?: "Family Host"
+
+            val payload = mapOf(
+                "ownerId" to uid,
+                "name" to cleanName,
+                "joinCode" to code,
+                "inviteEnabled" to true,
+                "traditionNote" to cleanTradition,
+                "memberUids" to listOf(uid),
+                "memberNames" to mapOf(uid to displayLabel),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            ).filterValues { it != null }
+
+            db.collection("familyCircles").document(circleId).set(payload).await()
+            Result.success(
+                FamilyCircle(
+                    id = circleId,
+                    ownerId = uid,
+                    name = cleanName,
+                    joinCode = code,
+                    inviteEnabled = true,
+                    traditionNote = cleanTradition,
+                    memberUids = listOf(uid),
+                    memberNames = mapOf(uid to displayLabel)
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun joinFamilyCircleByCode(
+        rawJoinCode: String,
+        memberDisplayName: String?
+    ): Result<String> {
+        val code = rawJoinCode.trim().uppercase().filter { it.isLetterOrDigit() }.take(10)
+        require(code.length in 6..10) { "Enter a valid 6–10 character Family Invite Code." }
+        val circleId = "fc_${code.lowercase()}"
+        val docPath = "familyCircles/$circleId"
+        return try {
+            val uid = requireUserId()
+            val displayLabel = memberDisplayName?.trim()?.take(60)?.ifBlank { "Family Member" } ?: "Family Member"
+            val updates = mapOf(
+                "memberUids" to FieldValue.arrayUnion(uid),
+                "memberNames.$uid" to displayLabel,
+                "lastJoinCodeAttempt" to code,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("familyCircles").document(circleId).update(updates).await()
+            Result.success(circleId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addFamilySharedEvent(
+        circle: FamilyCircle,
+        title: String,
+        notes: String?,
+        dateIso: String,
+        timeLabel: String?,
+        category: FamilyEventCategory,
+        assignedToName: String?,
+        creatorDisplayName: String?,
+        reminderEnabled: Boolean = true,
+        reminderLeadDays: Int = 2
+    ): Result<Unit> {
+        val circleId = circle.id
+        var docPath = "familyCircles/$circleId/events"
+        return try {
+            val uid = requireUserId()
+            require(circleId.isNotBlank()) { "Family Circle ID must not be blank." }
+            val cleanTitle = title.trim().take(120)
+            require(cleanTitle.isNotEmpty()) { "Puja / Event title is required." }
+            require(DATE_ISO_REGEX.matches(dateIso)) { "Date must use YYYY-MM-DD format." }
+            val memberList = (circle.memberUids + uid).distinct().take(20)
+
+            val docRef = db.collection("familyCircles").document(circleId).collection("events").document()
+            docPath = docRef.path
+
+            val payload = mapOf(
+                "circleId" to circleId,
+                "createdByUid" to uid,
+                "createdByName" to creatorDisplayName?.trim()?.take(80)?.takeIf { it.isNotEmpty() },
+                "title" to cleanTitle,
+                "notes" to notes?.trim()?.take(600)?.takeIf { it.isNotEmpty() },
+                "dateIso" to dateIso,
+                "timeLabel" to timeLabel?.trim()?.take(40)?.takeIf { it.isNotEmpty() },
+                "category" to category.name,
+                "assignedToName" to assignedToName?.trim()?.take(80)?.takeIf { it.isNotEmpty() },
+                "isCompleted" to false,
+                "reminderEnabled" to reminderEnabled,
+                "reminderLeadDays" to reminderLeadDays.coerceIn(0, 14),
+                "memberUids" to memberList,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            ).filterValues { it != null }
+
+            docRef.set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleFamilySharedEventCompleted(
+        circle: FamilyCircle,
+        event: FamilySharedEvent,
+        completedByName: String?
+    ): Result<Unit> {
+        val docPath = "familyCircles/${circle.id}/events/${event.id}"
+        return try {
+            requireUserId()
+            val nextCompleted = !event.isCompleted
+            val updates = mutableMapOf<String, Any?>(
+                "isCompleted" to nextCompleted,
+                "completedByName" to if (nextCompleted) {
+                    completedByName?.trim()?.take(80)?.ifBlank { "Family Member" } ?: "Family Member"
+                } else {
+                    null
+                },
+                "memberUids" to circle.memberUids.take(20),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.document(docPath).update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteFamilySharedEvent(circleId: String, eventId: String): Result<Unit> {
+        val docPath = "familyCircles/$circleId/events/$eventId"
+        return try {
+            requireUserId()
+            db.document(docPath).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun leaveOrDeleteFamilyCircle(circle: FamilyCircle): Result<Unit> {
+        val docPath = "familyCircles/${circle.id}"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.document(docPath)
+            if (circle.ownerId == uid) {
+                docRef.delete().await()
+            } else {
+                val updates = mapOf(
+                    "memberUids" to FieldValue.arrayRemove(uid),
+                    "memberNames.$uid" to FieldValue.delete(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                docRef.update(updates).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    private fun generateJoinCode(): String {
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val random = SecureRandom()
+        return buildString {
+            repeat(7) {
+                append(alphabet[random.nextInt(alphabet.length)])
+            }
         }
     }
 

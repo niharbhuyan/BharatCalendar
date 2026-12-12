@@ -68,6 +68,8 @@ import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.IndianRegionZone
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.RegionalCulturalGuide
+import com.example.data.holidays.calendarSystem
+import com.example.data.holidays.mappedIndianLanguages
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalRegionalCalendarLabels
 import com.example.viewmodel.CalendarDate
@@ -876,6 +878,53 @@ fun FestivalCulturalDetailSheet(
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                        }
+                    }
+                }
+            }
+
+            // Calendar System & Mapped Indian Languages
+            val holidayCalSystem = remember(holiday.id) { holiday.calendarSystem() }
+            val holidayMappedLanguages = remember(holiday.id) { holiday.mappedIndianLanguages() }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("cultural_sheet_calendar_system_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "${holidayCalSystem.localizedName(language.code)} · ${holidayCalSystem.primaryEraName}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = holidayCalSystem.calculationBasis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        holidayMappedLanguages.take(8).forEach { mappedLang ->
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surface
+                            ) {
+                                Text(
+                                    text = "${mappedLang.nativeName} (${mappedLang.englishName})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }

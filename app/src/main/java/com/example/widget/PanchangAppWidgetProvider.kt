@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
@@ -14,8 +15,9 @@ import com.example.R
 import com.example.notifications.FestivalNotificationHelper
 
 /**
- * Home screen AppWidget showing today's key Panchang details (Tithi, Nakshatra, Paksha,
- * Masa, Yoga, Karana, sunrise/sunset, and any active regional festival) without opening the app.
+ * Home screen AppWidget showing today's key Panchang details (Tithi, Paksha, Nakshatra,
+ * Masa, Yoga, Karana, sunrise/sunset, Abhijit Muhurat, Rahu Kaal, and any active regional
+ * festival or upcoming auspicious highlight) without opening the app.
  */
 class PanchangAppWidgetProvider : AppWidgetProvider() {
 
@@ -25,6 +27,19 @@ class PanchangAppWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         updateWidgetIds(context, appWidgetManager, appWidgetIds)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val snapshot = PanchangWidgetData.buildSnapshotFromStore(context)
+        val minHeightDp = resolveMinHeightDp(newOptions)
+        val views = buildRemoteViews(context, snapshot, appWidgetId, minHeightDp)
+        appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
     override fun onEnabled(context: Context) {
@@ -47,6 +62,9 @@ class PanchangAppWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH_PANCHANG_WIDGET = "com.example.widget.ACTION_REFRESH_PANCHANG_WIDGET"
+        private const val COMPACT_HEIGHT_DP = 120
+        private const val EXPANDED_HEIGHT_DP = 155
+        private const val DEFAULT_HEIGHT_DP = 160
 
         fun refreshAllWidgets(context: Context) {
             val appContext = context.applicationContext
@@ -75,6 +93,11 @@ class PanchangAppWidgetProvider : AppWidgetProvider() {
             return appWidgetManager.requestPinAppWidget(provider, null, successCallback)
         }
 
+        private fun resolveMinHeightDp(options: Bundle?): Int {
+            val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+            return if (height > 0) height else DEFAULT_HEIGHT_DP
+        }
+
         private fun updateWidgetIds(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -82,17 +105,45 @@ class PanchangAppWidgetProvider : AppWidgetProvider() {
         ) {
             val snapshot = PanchangWidgetData.buildSnapshotFromStore(context)
             appWidgetIds.forEach { widgetId ->
-                val views = buildRemoteViews(context, snapshot, widgetId)
+                val minHeightDp = resolveMinHeightDp(appWidgetManager.getAppWidgetOptions(widgetId))
+                val views = buildRemoteViews(context, snapshot, widgetId, minHeightDp)
                 appWidgetManager.updateAppWidget(widgetId, views)
             }
         }
 
-        private fun buildRemoteViews(
+        internal data class WidgetLayoutVisibility(
+            val showTimingsRow: Boolean,
+            val showYogaKarana: Boolean,
+            val bannerText: String?
+        )
+
+        internal fun resolveLayoutVisibility(
+            snapshot: PanchangWidgetSnapshot,
+            minHeightDp: Int
+        ): WidgetLayoutVisibility {
+            val hasTimings = snapshot.abhijitMuhuratLine.isNotBlank() || snapshot.rahuKaalLine.isNotBlank()
+            val isCompact = minHeightDp < COMPACT_HEIGHT_DP
+            val bannerText = when {
+                !snapshot.todayFestivalLine.isNullOrBlank() -> snapshot.upcomingBannerLine ?: snapshot.todayFestivalLine
+                minHeightDp >= EXPANDED_HEIGHT_DP -> snapshot.upcomingBannerLine
+                else -> null
+            }
+            return WidgetLayoutVisibility(
+                showTimingsRow = hasTimings,
+                showYogaKarana = !isCompact,
+                bannerText = bannerText
+            )
+        }
+
+        internal fun buildRemoteViews(
             context: Context,
             snapshot: PanchangWidgetSnapshot,
-            widgetId: Int
+            widgetId: Int,
+            minHeightDp: Int = DEFAULT_HEIGHT_DP
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_daily_panchang)
+            val layoutState = resolveLayoutVisibility(snapshot, minHeightDp)
+
             views.setTextViewText(R.id.widget_title, snapshot.title)
             views.setTextViewText(R.id.widget_masa_pill, snapshot.masaLabel)
             views.setTextViewText(R.id.widget_date_location, snapshot.dateAndLocationLine)
@@ -104,9 +155,23 @@ class PanchangAppWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_sun_times, snapshot.sunTimesLine)
             views.setTextViewText(R.id.widget_yoga_karana, snapshot.yogaKaranaLine)
 
-            if (!snapshot.todayFestivalLine.isNullOrBlank()) {
+            if (layoutState.showTimingsRow) {
+                views.setTextViewText(R.id.widget_abhijit_muhurat, snapshot.abhijitMuhuratLine)
+                views.setTextViewText(R.id.widget_rahu_kaal, snapshot.rahuKaalLine)
+                views.setViewVisibility(R.id.widget_timings_row, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_timings_row, View.GONE)
+            }
+
+            // Responsive vertical density so compact 4x2 placements never clip text
+            views.setViewVisibility(
+                R.id.widget_yoga_karana,
+                if (layoutState.showYogaKarana) View.VISIBLE else View.GONE
+            )
+
+            if (!layoutState.bannerText.isNullOrBlank()) {
                 views.setViewVisibility(R.id.widget_festival_banner, View.VISIBLE)
-                views.setTextViewText(R.id.widget_festival_banner, snapshot.todayFestivalLine)
+                views.setTextViewText(R.id.widget_festival_banner, layoutState.bannerText)
             } else {
                 views.setViewVisibility(R.id.widget_festival_banner, View.GONE)
             }

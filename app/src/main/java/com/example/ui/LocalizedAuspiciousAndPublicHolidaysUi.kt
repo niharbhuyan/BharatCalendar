@@ -54,6 +54,8 @@ import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.LanguageHolidayMapper
 import com.example.data.holidays.RegionalCulturalGuide
+import com.example.data.holidays.calendarSystem
+import com.example.data.holidays.mappedIndianLanguages
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
 import com.example.localization.LocalRegionalCalendarLabels
@@ -560,10 +562,21 @@ private fun PublicHolidayCompactRow(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    val calSystem = remember(holiday.id) { holiday.calendarSystem() }
+                    val langTags = remember(holiday.id) {
+                        holiday.mappedIndianLanguages().take(3).joinToString(" · ") { it.nativeName }
+                    }
                     Text(
                         text = "${holiday.localizedFormattedDate(language, useNativeNumerals)} · $stateSummary",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "${calSystem.localizedBadge(language.code)} · ${holiday.religion.localizedLabel(language.code)} · $langTags",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (holiday.gazetted) {

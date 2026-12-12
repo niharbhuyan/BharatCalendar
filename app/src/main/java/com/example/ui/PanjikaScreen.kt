@@ -48,9 +48,14 @@ import androidx.compose.ui.unit.dp
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.data.panchang.AppAutoSyncState
+import com.example.data.panchang.ConvertedEraDate
+import com.example.data.panchang.DailyDishaShoolInfo
+import com.example.data.panchang.EraCalendarKind
 import com.example.data.panchang.MuhuratCalculationResult
 import com.example.data.panchang.MuhuratCeremony
 import com.example.data.panchang.MuhuratTimePreference
+import com.example.data.panchang.MultiEraConversionSnapshot
+import com.example.data.panchang.MultiEraDateConverterEngine
 import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanjikaComparisonMode
 import com.example.data.panchang.PanjikaComparisonReport
@@ -58,11 +63,15 @@ import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
+import com.example.data.panchang.VastuDishaShoolEngine
 import com.example.data.panchang.VedicRashi
+import com.example.data.panchang.WatchComplicationSnapshot
+import com.example.data.panchang.WatchPanchangCompanionEngine
 import com.example.localization.DynamicAppStrings
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalDynamicAppStrings
+import com.example.notifications.WatchBridgePrefsState
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.CalendarDate
 import com.example.viewmodel.MuhuratCalculatorConfig
@@ -124,7 +133,36 @@ fun PanjikaScreen(
     onStepDateDays: (Int) -> Unit = {},
     onJumpToToday: () -> Unit = {},
     onSelectLanguage: (String) -> Unit = {},
-    onOpenAllLanguages: () -> Unit = {}
+    onOpenAllLanguages: () -> Unit = {},
+    eraConverterSnapshot: MultiEraConversionSnapshot = MultiEraDateConverterEngine.convertFromGregorian(
+        year = selectedDate.year,
+        monthOneBased = selectedDate.month,
+        day = selectedDate.day,
+        language = language,
+        state = selectedState
+    ),
+    selectedConverterEra: EraCalendarKind = EraCalendarKind.VIKRAM_SAMVAT,
+    onSelectConverterEra: (EraCalendarKind) -> Unit = {},
+    onConvertFromEra: (EraCalendarKind, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    onSaveEraReminder: (ConvertedEraDate, String) -> Unit = { _, _ -> },
+    todayDishaShool: DailyDishaShoolInfo = VastuDishaShoolEngine.computeDishaShoolForDate(
+        selectedDate.year,
+        selectedDate.month,
+        selectedDate.day
+    ),
+    watchSnapshot: WatchComplicationSnapshot = WatchPanchangCompanionEngine.buildLiveSnapshot(
+        year = currentDatePanchang.dateIso.substring(0, 4).toIntOrNull() ?: selectedDate.year,
+        monthOneBased = currentDatePanchang.dateIso.substring(5, 7).toIntOrNull() ?: selectedDate.month,
+        day = currentDatePanchang.dateIso.substring(8, 10).toIntOrNull() ?: selectedDate.day,
+        nowHour24 = 9,
+        nowMinute = 0,
+        language = language,
+        state = selectedState
+    ),
+    watchPrefs: WatchBridgePrefsState = WatchBridgePrefsState(),
+    onToggleWatchAutoSync: (Boolean) -> Unit = {},
+    onToggleWatchChoghadiyaAlerts: (Boolean) -> Unit = {},
+    onPushWatchSyncNow: () -> Unit = {}
 ) {
     val ultraHd = LocalUltraHd4kConfig.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -282,6 +320,42 @@ fun PanjikaScreen(
                         )
                     }
                 }
+            }
+
+            item(key = "multi_era_converter_card") {
+                MultiEraConverterCard(
+                    snapshot = eraConverterSnapshot,
+                    selectedEra = selectedConverterEra,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals,
+                    onSelectEra = onSelectConverterEra,
+                    onConvertFromEra = onConvertFromEra,
+                    onJumpToGregorianDate = { gDate -> onJumpToDateIso(gDate.toIso()) },
+                    onSaveEraReminder = onSaveEraReminder
+                )
+            }
+
+            item(key = "solar_vastu_compass_card") {
+                SolarVastuCompassCard(
+                    year = selectedDate.year,
+                    monthOneBased = selectedDate.month,
+                    day = selectedDate.day,
+                    latitude = panchang.latitude,
+                    locationLabel = panchang.locationLabel,
+                    sunriseTime = panchang.sunriseTime,
+                    sunsetTime = panchang.sunsetTime,
+                    todayDishaShool = todayDishaShool
+                )
+            }
+
+            item(key = "watch_companion_bridge_card") {
+                WatchCompanionBridgeCard(
+                    snapshot = watchSnapshot,
+                    prefs = watchPrefs,
+                    onToggleAutoSync = onToggleWatchAutoSync,
+                    onToggleChoghadiyaAlerts = onToggleWatchChoghadiyaAlerts,
+                    onPushWatchTestSync = onPushWatchSyncNow
+                )
             }
 
             item(key = "odia_panjika_shortcut") {

@@ -451,7 +451,7 @@ object AuspiciousDatesDatabase {
             "bn" -> bengaliSankrantiNames[idx]
             "or" -> odiaSankrantiNames[idx]
             "as" -> assameseSankrantiNames[idx]
-            "hi", "mr", "ne", "mai", "kok", "doi", "sa" -> {
+            "hi", "mr", "ne", "mai", "kok", "doi", "brx", "sa" -> {
                 val rashis = listOf("मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या", "तुला", "वृश्चिक", "धनु", "मकर", "कुंभ", "मीन")
                 "${rashis[idx]} ${AuspiciousDateCategory.SANKRANTI.localizedLabel(languageCode)}"
             }
@@ -467,12 +467,24 @@ object AuspiciousDatesDatabase {
                 val rashis = listOf("મેષ", "વૃષભ", "મિથુન", "કર્ક", "સિંહ", "કન્યા", "તુલા", "વૃશ્ચિક", "ધનુ", "મકર", "કુંભ", "મીન")
                 "${rashis[idx]} સંક્રાંતિ"
             }
+            "ur", "ks", "sd" -> {
+                val rashis = listOf("میش", "ورشبھ", "متھن", "کرک", "سنگھ", "کنیا", "تلا", "ورشچک", "دھنو", "مکر", "کمبھ", "مین")
+                "${rashis[idx]} سنکرانتی"
+            }
+            "sat" -> {
+                val rashis = listOf("ᱢᱮᱥ", "ᱵᱨᱤᱥᱚᱵᱷ", "ᱢᱤᱛᱷᱩᱱ", "ᱠᱚᱨᱠᱚᱴ", "ᱥᱤᱝᱦᱚ", "ᱠᱚᱱᱭᱟ", "ᱛᱩᱞᱟ", "ᱵᱨᱤᱥᱪᱤᱠ", "ᱫᱷᱚᱱᱩ", "ᱢᱚᱠᱚᱨ", "ᱠᱩᱢᱵᱷᱚ", "ᱢᱤᱱ")
+                "${rashis[idx]} ᱥᱚᱝᱠᱨᱟᱱᱛᱤ"
+            }
+            "mni" -> {
+                val rashis = listOf("ꯃꯦꯁ", "ꯕ꯭ꯔꯤꯁꯚ", "ꯃꯤꯊꯨꯟ", "ꯀꯔꯀ", "ꯁꯤꯡꯍ", "ꯀꯟꯌꯥ", "ꯇꯨꯂꯥ", "ꯕ꯭ꯔꯤꯁꯆꯤꯛ", "ꯙꯅꯨ", "ꯃꯀꯔ", "ꯀꯨꯝꯚ", "ꯃꯤꯟ")
+                "${rashis[idx]} ꯁꯪꯀ꯭ꯔꯥꯟꯇꯤ"
+            }
             else -> rashiSankrantiNamesEn[idx]
         }
     }
 
     private fun localizedPushyaYogaName(isGuru: Boolean, languageCode: String): String = when (languageCode) {
-        "hi", "mr", "ne", "mai", "kok", "doi", "sa" -> if (isGuru) "गुरु पुष्य अमृत योग" else "रवि पुष्य सिद्ध योग"
+        "hi", "mr", "ne", "mai", "kok", "doi", "brx", "sa" -> if (isGuru) "गुरु पुष्य अमृत योग" else "रवि पुष्य सिद्ध योग"
         "bn" -> if (isGuru) "গুরু পুষ্যা অমৃত যোগ" else "রবি পুষ্যা সিদ্ধ যোগ"
         "te" -> if (isGuru) "గురు పుష్య అమృత యోగం" else "రవి పుష్య సిద్ధ యోగం"
         "ta" -> if (isGuru) "குரு புஷ்ய அமிர்த யோகம்" else "ரவி புஷ்ய சித்த யோகம்"
@@ -482,7 +494,9 @@ object AuspiciousDatesDatabase {
         "ml" -> if (isGuru) "ഗുരു പുഷ്യ അമൃത യോഗം" else "രവി പുഷ്യ സിദ്ധ യോഗം"
         "pa" -> if (isGuru) "ਗੁਰੂ ਪੁਸ਼ਯ ਅੰਮ੍ਰਿਤ ਯੋਗ" else "ਰਵੀ ਪੁਸ਼ਯ ਸਿੱਧ ਯੋਗ"
         "as" -> if (isGuru) "গুৰু পুষ্যা অমৃত যোগ" else "ৰবি পুষ্যা সিদ্ধ যোগ"
-        "ur", "ks" -> if (isGuru) "گرو پشیہ امرت یوگ" else "روی پشیہ سدھ یوگ"
+        "ur", "ks", "sd" -> if (isGuru) "گرو پشیہ امرت یوگ" else "روی پشیہ سدھ یوگ"
+        "sat" -> if (isGuru) "ᱜᱩᱨᱩ ᱯᱩᱥᱭᱚ ᱚᱢᱨᱤᱛ ᱡᱳᱜᱽ" else "ᱨᱚᱵᱤ ᱯᱩᱥᱭᱚ ᱥᱤᱫᱷᱚ ᱡᱳᱜᱽ"
+        "mni" -> if (isGuru) "ꯒꯨꯔꯨ ꯄꯨꯁ꯭ꯌ ꯑꯃ꯭ꯔꯤꯠ ꯌꯣꯒ" else "ꯔꯕꯤ ꯄꯨꯁ꯭ꯌ ꯁꯤꯙ ꯌꯣꯒ"
         else -> if (isGuru) "Guru Pushya Amrit Yoga" else "Ravi Pushya Siddha Yoga"
     }
 

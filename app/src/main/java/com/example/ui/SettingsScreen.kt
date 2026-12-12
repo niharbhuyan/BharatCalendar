@@ -77,10 +77,15 @@ import com.example.localization.I18nCoreLanguage
 import com.example.localization.I18nFormatter
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
+import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
 import com.example.localization.LocalCalendarStrings
 import com.example.localization.LocalDynamicAppStrings
 import com.example.localization.LocalI18nState
+import com.example.notifications.AuspiciousMuhuratReminderEngine
 import com.example.notifications.DailyPanchangNotificationScheduler
+import com.example.notifications.UpcomingMuhuratReminder
+import com.example.notifications.WatchBridgePrefsState
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.LocationUiState
 import com.example.widget.PanchangAppWidgetProvider
@@ -137,6 +142,17 @@ fun SettingsScreen(
     onToggleDailyPanchangNotifications: (Boolean) -> Unit = {},
     onSelectDailyPanchangNotificationHour: (Int) -> Unit = {},
     onTriggerDailyPanchangNotificationNow: () -> Unit = {},
+    muhuratNotificationsEnabled: Boolean = true,
+    muhuratNotificationLeadDays: Int = 3,
+    muhuratIncludeDailyWindows: Boolean = true,
+    muhuratAlertCeremonies: Set<MuhuratCeremony> = AuspiciousMuhuratReminderEngine.DEFAULT_ALERT_CEREMONIES,
+    isCheckingMuhuratAlerts: Boolean = false,
+    nextUpcomingMuhuratReminder: UpcomingMuhuratReminder? = null,
+    onToggleMuhuratNotifications: (Boolean) -> Unit = {},
+    onSelectMuhuratLeadDays: (Int) -> Unit = {},
+    onToggleMuhuratDailyWindows: (Boolean) -> Unit = {},
+    onToggleMuhuratAlertCeremony: (MuhuratCeremony) -> Unit = {},
+    onCheckMuhuratAlertsNow: () -> Unit = {},
     displayedYear: Int = Calendar.getInstance().get(Calendar.YEAR),
     allStateHolidays: List<HolidayRecord> = emptyList(),
     hiddenHolidaysCount: Int = 0,
@@ -151,7 +167,10 @@ fun SettingsScreen(
     onTogglePinHoliday: (HolidayRecord) -> Unit = {},
     onApplyVisibilityPreset: (VisibilityPreset) -> Unit = {},
     onRestoreAllHiddenHolidays: () -> Unit = {},
-    onResetHolidayVisibilityPreferences: () -> Unit = {}
+    onResetHolidayVisibilityPreferences: () -> Unit = {},
+    watchBridgePrefs: WatchBridgePrefsState = WatchBridgePrefsState(),
+    onToggleWatchAutoSync: (Boolean) -> Unit = {},
+    onPushWatchSyncNow: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -895,6 +914,159 @@ fun SettingsScreen(
                         }
                         Text("Send Today's Panchang Notification Now")
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                    // Auspicious Muhurat Local Reminders Section
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Auspicious Muhurat Reminders",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Local reminders for Abhijit Muhurat, Amrit Kaal, Ekadashi, Purnima, Siddha Yogas & ceremony Muhurats",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = muhuratNotificationsEnabled,
+                            onCheckedChange = onToggleMuhuratNotifications,
+                            modifier = Modifier.testTag("muhurat_notifications_switch")
+                        )
+                    }
+
+                    Text(
+                        text = "Muhurat Reminder Lead Window",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            0 to "Same Day",
+                            1 to "1 Day Before",
+                            3 to "3 Days Before",
+                            7 to "7 Days Before"
+                        ).forEach { (days, label) ->
+                            FilterChip(
+                                selected = muhuratNotificationLeadDays == days,
+                                onClick = { onSelectMuhuratLeadDays(days) },
+                                label = { Text(label) },
+                                modifier = Modifier.testTag("muhurat_lead_days_chip_$days")
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Include daily Abhijit Muhurat & Amrit Kaal",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Location-anchored intraday Shubh windows for ${selectedState.displayName}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = muhuratIncludeDailyWindows,
+                            onCheckedChange = onToggleMuhuratDailyWindows,
+                            modifier = Modifier.testTag("muhurat_daily_windows_switch")
+                        )
+                    }
+
+                    Text(
+                        text = "Ceremony Muhurats to Track",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ShubhMuhurtaCalculatorEngine.PRIMARY_CEREMONIES.forEach { ceremony ->
+                            val selected = muhuratAlertCeremonies.contains(ceremony)
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onToggleMuhuratAlertCeremony(ceremony) },
+                                label = { Text(ceremony.title) },
+                                modifier = Modifier.testTag("muhurat_ceremony_chip_${ceremony.id}")
+                            )
+                        }
+                    }
+
+                    if (nextUpcomingMuhuratReminder != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("next_muhurat_preview_card")
+                        ) {
+                            val countdown = I18nFormatter.formatRelativeDays(
+                                daysUntil = nextUpcomingMuhuratReminder.daysUntil,
+                                language = activeLanguage,
+                                useNativeNumerals = useNativeNumerals
+                            )
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "Next Auspicious Muhurat · ${nextUpcomingMuhuratReminder.type.label}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                                Text(
+                                    text = "${nextUpcomingMuhuratReminder.title} · $countdown",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                                Text(
+                                    text = "${nextUpcomingMuhuratReminder.timeWindow} · ${nextUpcomingMuhuratReminder.tithiAndNakshatra}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onCheckMuhuratAlertsNow,
+                        enabled = !isCheckingMuhuratAlerts,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("check_muhurat_alerts_button")
+                    ) {
+                        if (isCheckingMuhuratAlerts) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                        } else {
+                            Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text("Send Auspicious Muhurat Reminder Now")
+                    }
                 }
             }
     }
@@ -986,6 +1158,39 @@ fun SettingsScreen(
                             onCheckedChange = onToggleAppAutoSync,
                             modifier = Modifier.testTag("app_auto_sync_switch")
                         )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Smartwatch / Wear OS Panchang bridge", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = watchBridgePrefs.lastSyncedSummary,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = watchBridgePrefs.autoSyncEnabled,
+                            onCheckedChange = onToggleWatchAutoSync,
+                            modifier = Modifier.testTag("settings_watch_auto_sync_switch")
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onPushWatchSyncNow,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_push_watch_sync_button")
+                    ) {
+                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Push Today's Panchang to Smartwatch")
                     }
 
                     val syncTimeText = if (appAutoSyncState.lastDailySyncEpochMs > 0L) {
@@ -1080,13 +1285,15 @@ fun SettingsScreen(
 
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_widget_preview_box")
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = "${todayPreview.masaLabel} · ${todayPreview.dateAndLocationLine}",
@@ -1103,6 +1310,62 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (todayPreview.abhijitMuhuratLine.isNotBlank() || todayPreview.rahuKaalLine.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = todayPreview.abhijitMuhuratLine,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = todayPreview.rahuKaalLine,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = todayPreview.yogaKaranaLine,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val highlightBanner = todayPreview.upcomingBannerLine ?: todayPreview.todayFestivalLine
+                            if (!highlightBanner.isNullOrBlank()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = highlightBanner,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1117,6 +1380,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .testTag("refresh_widget_button")
                         ) {
                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1136,6 +1400,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .testTag("pin_widget_button")
                         ) {
                             Text("Add to Home")

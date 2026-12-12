@@ -11,6 +11,7 @@ import com.example.data.holidays.HolidayVisibilityStore
 import com.example.data.holidays.IndianState
 import com.example.data.local.GuestCalendarStore
 import com.example.localization.IndianLanguageRegistry
+import com.example.widget.PanchangAppWidgetProvider
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import java.util.Calendar
@@ -177,6 +178,8 @@ class FestivalAlertWorker(
             else ->
                 "No new event reminders or festivals due in window"
         }
+
+        PanchangAppWidgetProvider.refreshAllWidgets(applicationContext)
 
         return Result.success(
             workDataOf(

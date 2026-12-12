@@ -111,6 +111,149 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "FamilyCircle": {
+      "title": "FamilyCircle",
+      "description": "Shared family calendar circle for coordinating pujas, Griha Pravesh Muhurats, weddings, Ekadashi fasts, and Shraddha Tithis.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the circle host/creator."
+        },
+        "name": {
+          "type": "string",
+          "description": "Family circle display name (1 to 80 characters)."
+        },
+        "joinCode": {
+          "type": "string",
+          "description": "Uppercase alphanumeric invite code (6 to 10 characters) matching circleId suffix."
+        },
+        "inviteEnabled": {
+          "type": "boolean",
+          "description": "Whether new family members can join using the invite code."
+        },
+        "traditionNote": {
+          "type": "string",
+          "description": "Optional family lineage/Panjika note (up to 200 characters)."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (1 to 20) of authenticated member UIDs in this family circle."
+        },
+        "memberNames": {
+          "type": "object",
+          "description": "Map of member UID to member display name (up to 20 entries)."
+        },
+        "lastJoinCodeAttempt": {
+          "type": "string",
+          "description": "Submitted invite code used to validate invite-based joins atomically."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "joinCode",
+        "inviteEnabled",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FamilySharedEvent": {
+      "title": "FamilySharedEvent",
+      "description": "Shared family Puja, Muhurat, Vrat, wedding, or Shraddha event synced across all members of a FamilyCircle.",
+      "type": "object",
+      "properties": {
+        "circleId": {
+          "type": "string",
+          "description": "Parent FamilyCircle document ID."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "Authenticated UID of the family member who added the event."
+        },
+        "createdByName": {
+          "type": "string",
+          "description": "Display name of the creator."
+        },
+        "title": {
+          "type": "string",
+          "description": "Shared puja/event title (1 to 120 characters)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Samagri or ceremony instructions (up to 600 characters)."
+        },
+        "dateIso": {
+          "type": "string",
+          "description": "Event date in ISO-8601 YYYY-MM-DD format."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Muhurat or puja window label."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PUJA", "VIVAH_MUHURAT", "GRIHA_PRAVESH", "EKADASHI_VRAT", "SHRADDHA_TITHI", "FESTIVAL"],
+          "description": "Family ritual category."
+        },
+        "assignedToName": {
+          "type": "string",
+          "description": "Family member responsible for preparations or Sankalp."
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Whether this family puja/task is marked completed."
+        },
+        "completedByName": {
+          "type": "string",
+          "description": "Name of family member who checked off completion."
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether reminders are enabled for this shared family event."
+        },
+        "reminderLeadDays": {
+          "type": "integer",
+          "description": "Reminder lead days (0 to 14)."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized bounded list (1 to 20) of authorized circle member UIDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "circleId",
+        "createdByUid",
+        "title",
+        "dateIso",
+        "category",
+        "isCompleted",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -125,6 +268,18 @@
         "$ref": "#/entities/CalendarEvent"
       },
       "description": "User-owned personal calendar events and reminders."
+    },
+    "/familyCircles/{circleId}": {
+      "schema": {
+        "$ref": "#/entities/FamilyCircle"
+      },
+      "description": "Shared family calendar circles isolated by bounded memberUids."
+    },
+    "/familyCircles/{circleId}/events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/FamilySharedEvent"
+      },
+      "description": "Shared family puja schedules, weddings, Griha Pravesh Muhurats, and Shraddha Tithi tasks."
     }
   }
 }

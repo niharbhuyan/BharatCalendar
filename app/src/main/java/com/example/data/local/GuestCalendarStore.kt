@@ -7,6 +7,7 @@ import com.example.data.holidays.HolidayReligion
 import com.example.data.panchang.JapamalaState
 import com.example.data.panchang.LunarAnniversaryRecord
 import com.example.data.panchang.LunarAnniversaryType
+import com.example.data.panchang.MuhuratCeremony
 import com.example.data.panchang.SankalpProfile
 import com.example.localization.I18nLocaleManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -277,6 +278,52 @@ class GuestCalendarStore(context: Context) {
         if (newKeys.isEmpty()) return
         val merged = (getNotifiedEventKeys() + newKeys).toList().takeLast(300).toSet()
         prefs.edit().putStringSet(KEY_NOTIFIED_EVENT_KEYS, merged).apply()
+    }
+
+    // --- Auspicious Muhurat Local Notification Preferences ---
+
+    fun getMuhuratNotificationsEnabled(): Boolean =
+        prefs.getBoolean(KEY_MUHURAT_NOTIFICATIONS_ENABLED, true)
+
+    fun getMuhuratNotificationLeadDays(): Int =
+        prefs.getInt(KEY_MUHURAT_NOTIFICATION_LEAD_DAYS, 3).coerceIn(0, 14)
+
+    fun getMuhuratIncludeDailyWindows(): Boolean =
+        prefs.getBoolean(KEY_MUHURAT_INCLUDE_DAILY_WINDOWS, true)
+
+    fun getMuhuratAlertCeremonies(): Set<MuhuratCeremony> {
+        val raw = prefs.getStringSet(KEY_MUHURAT_ALERT_CEREMONIES, null)
+            ?: return setOf(
+                MuhuratCeremony.VIVAH,
+                MuhuratCeremony.GRIHA_PRAVESH,
+                MuhuratCeremony.BUSINESS_LAUNCH
+            )
+        return raw.mapNotNull { name ->
+            runCatching { MuhuratCeremony.valueOf(name) }.getOrNull()
+        }.toSet()
+    }
+
+    fun saveMuhuratNotificationPreferences(
+        enabled: Boolean,
+        leadDays: Int,
+        includeDailyWindows: Boolean,
+        ceremonies: Set<MuhuratCeremony>
+    ) {
+        prefs.edit()
+            .putBoolean(KEY_MUHURAT_NOTIFICATIONS_ENABLED, enabled)
+            .putInt(KEY_MUHURAT_NOTIFICATION_LEAD_DAYS, leadDays.coerceIn(0, 14))
+            .putBoolean(KEY_MUHURAT_INCLUDE_DAILY_WINDOWS, includeDailyWindows)
+            .putStringSet(KEY_MUHURAT_ALERT_CEREMONIES, ceremonies.map { it.name }.toSet())
+            .apply()
+    }
+
+    fun getNotifiedMuhuratKeys(): Set<String> =
+        prefs.getStringSet(KEY_NOTIFIED_MUHURAT_KEYS, emptySet())?.toSet() ?: emptySet()
+
+    fun markMuhuratsNotified(newKeys: Set<String>) {
+        if (newKeys.isEmpty()) return
+        val merged = (getNotifiedMuhuratKeys() + newKeys).toList().takeLast(250).toSet()
+        prefs.edit().putStringSet(KEY_NOTIFIED_MUHURAT_KEYS, merged).apply()
     }
 
     fun cacheSyncedEventsForReminders(events: List<CalendarEvent>) {
@@ -650,6 +697,11 @@ class GuestCalendarStore(context: Context) {
         private const val KEY_DAILY_PANCHANG_NOTIFICATIONS_ENABLED = "daily_panchang_notifications_enabled"
         private const val KEY_DAILY_PANCHANG_NOTIFICATION_HOUR = "daily_panchang_notification_hour"
         private const val KEY_LAST_NOTIFIED_PANCHANG_DATE_ISO = "last_notified_panchang_date_iso"
+        private const val KEY_MUHURAT_NOTIFICATIONS_ENABLED = "muhurat_notifications_enabled"
+        private const val KEY_MUHURAT_NOTIFICATION_LEAD_DAYS = "muhurat_notification_lead_days"
+        private const val KEY_MUHURAT_INCLUDE_DAILY_WINDOWS = "muhurat_include_daily_windows"
+        private const val KEY_MUHURAT_ALERT_CEREMONIES = "muhurat_alert_ceremonies"
+        private const val KEY_NOTIFIED_MUHURAT_KEYS = "notified_muhurat_keys"
         private const val KEY_LUNAR_ANNIVERSARIES_JSON = "lunar_anniversaries_json"
         private const val KEY_SANKALP_NAME = "sankalp_devotee_name"
         private const val KEY_SANKALP_GOTRA = "sankalp_gotra"

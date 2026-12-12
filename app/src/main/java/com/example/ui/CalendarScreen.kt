@@ -92,10 +92,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.firebase.CalendarEvent
+import com.example.data.firebase.FamilyCircle
+import com.example.data.firebase.FamilyEventCategory
+import com.example.data.firebase.FamilySharedEvent
+import com.example.data.local.VratTrackerPrefsState
 import androidx.compose.material.icons.rounded.Checklist
 import com.example.voice.ParsedVoiceEventCommand
 import com.example.data.holidays.AuspiciousDatesDatabase
 import com.example.data.holidays.CommunityAuspiciousDate
+import com.example.data.holidays.HolidayLocalizationCatalog
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.HolidayVisibilityPreferences
@@ -104,6 +109,8 @@ import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
 import com.example.data.holidays.StateHolidayFetchState
 import com.example.data.holidays.VisibilityPreset
+import com.example.data.holidays.calendarSystem
+import com.example.data.holidays.mappedIndianLanguages
 import com.example.data.panchang.AppAutoSyncState
 import com.example.data.panchang.ChoghadiyaSlot
 import com.example.data.panchang.DailyDishaShoolInfo
@@ -131,11 +138,13 @@ import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.data.panchang.ResolvedLunarAnniversary
 import com.example.data.panchang.SankalpProfile
 import com.example.data.panchang.ShubhMuhuratWindow
+import com.example.data.panchang.TrackedVratWindow
 import com.example.data.panchang.VastuDishaShoolEngine
 import com.example.data.panchang.VedicHoroscopeEngine
 import com.example.data.panchang.VedicHoroscopeReport
 import com.example.data.panchang.VedicRashi
 import com.example.data.panchang.VratObservanceEntry
+import com.example.data.panchang.VratParanaTrackerEngine
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
 import com.example.localization.LocalDynamicAppStrings
@@ -296,7 +305,25 @@ fun CalendarScreen(
     onToggleMuhuratPersonalMatch: (Boolean) -> Unit = {},
     selectedCommunity: IndianCommunity = IndianCommunity.ALL_COMMUNITIES,
     communityAuspiciousDates: List<CommunityAuspiciousDate> = emptyList(),
-    onSaveCommunityAuspiciousReminder: (CommunityAuspiciousDate) -> Unit = {}
+    onSaveCommunityAuspiciousReminder: (CommunityAuspiciousDate) -> Unit = {},
+    vratWindows: List<TrackedVratWindow> = emptyList(),
+    vratTrackerPrefs: VratTrackerPrefsState = VratTrackerPrefsState(),
+    onToggleVratCompleted: (String) -> Unit = {},
+    onToggleVratRitualStep: (String, Int) -> Unit = { _, _ -> },
+    onToggleVratAutoSync: (Boolean) -> Unit = {},
+    onScheduleVratParanaReminder: (TrackedVratWindow) -> Unit = {},
+    familyCircles: List<FamilyCircle> = emptyList(),
+    selectedFamilyCircle: FamilyCircle? = null,
+    familyCircleEvents: List<FamilySharedEvent> = emptyList(),
+    isFamilyCircleBusy: Boolean = false,
+    onSelectFamilyCircle: (String) -> Unit = {},
+    onCreateFamilyCircle: (String, String?) -> Unit = { _, _ -> },
+    onJoinFamilyCircleByCode: (String) -> Unit = {},
+    onAddFamilySharedEvent: (String, String, String?, FamilyEventCategory, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
+    onToggleFamilyEventCompleted: (FamilySharedEvent) -> Unit = {},
+    onDeleteFamilySharedEvent: (FamilySharedEvent) -> Unit = {},
+    onLeaveOrDeleteFamilyCircle: (FamilyCircle) -> Unit = {},
+    onSyncFamilyEventToReminders: (FamilySharedEvent) -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -761,7 +788,9 @@ fun CalendarScreen(
                     },
                     onJumpToToday = onJumpToToday,
                     onSelectLanguage = onSelectLanguage,
-                    onOpenAllLanguages = onOpenOtherLanguages
+                    onOpenAllLanguages = onOpenOtherLanguages,
+                    todayFestivals = dayHolidays,
+                    activeChoghadiya = choghadiyaTimeline.firstOrNull { it.isCurrentActive }
                 )
             }
 
@@ -871,6 +900,42 @@ fun CalendarScreen(
                 )
             }
 
+            // Vrat (Fasting) & Parana Live Countdown Tracker
+            item(key = "vrat_parana_tracker_card") {
+                VratParanaTrackerCard(
+                    vratWindows = vratWindows,
+                    trackerState = vratTrackerPrefs,
+                    language = language,
+                    useNativeNumerals = useNativeNumerals,
+                    onToggleVratCompleted = onToggleVratCompleted,
+                    onToggleRitualStep = onToggleVratRitualStep,
+                    onToggleAutoSyncReminders = onToggleVratAutoSync,
+                    onScheduleParanaNotification = onScheduleVratParanaReminder,
+                    onJumpToDate = onSelectDate
+                )
+            }
+
+            // Family Circle & Shared Puja Planner (Cloud-synced when signed in, offline Guest store otherwise)
+            item(key = "family_circle_puja_card") {
+                FamilyCirclePujaCard(
+                    circles = familyCircles,
+                    selectedCircle = selectedFamilyCircle,
+                    circleEvents = familyCircleEvents,
+                    isSignedIn = isSignedIn,
+                    isBusy = isFamilyCircleBusy,
+                    selectedDate = selectedDate,
+                    onSelectCircle = onSelectFamilyCircle,
+                    onCreateCircle = onCreateFamilyCircle,
+                    onJoinCircleByCode = onJoinFamilyCircleByCode,
+                    onAddSharedEvent = onAddFamilySharedEvent,
+                    onToggleEventCompleted = onToggleFamilyEventCompleted,
+                    onDeleteSharedEvent = onDeleteFamilySharedEvent,
+                    onLeaveOrDeleteCircle = onLeaveOrDeleteFamilyCircle,
+                    onSyncToPersonalReminders = onSyncFamilyEventToReminders,
+                    onSignInWithGoogle = onGoogleSignIn
+                )
+            }
+
             // Traditional Auspicious Dates for Selected Day (Ekadashi, Purnima, Amavasya, Sankranti, Muhurat)
             if (dayAuspiciousDates.isNotEmpty()) {
                 item(key = "day_auspicious_dates_${selectedDate.toIso()}_${language.code}") {
@@ -939,7 +1004,7 @@ fun CalendarScreen(
                                         color = MaterialTheme.colorScheme.secondaryContainer
                                     ) {
                                         Text(
-                                            text = holiday.religion.shortLabel,
+                                            text = holiday.religion.localizedLabel(language.code),
                                             style = MaterialTheme.typography.labelSmall,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
@@ -949,7 +1014,10 @@ fun CalendarScreen(
                                         color = MaterialTheme.colorScheme.surface
                                     ) {
                                         Text(
-                                            text = holiday.significance.displayName,
+                                            text = HolidayLocalizationCatalog.localizedSignificanceLabel(
+                                                significance = holiday.significance,
+                                                languageCode = language.code
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
@@ -963,6 +1031,18 @@ fun CalendarScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            val dayCalSystem = remember(holiday.id) { holiday.calendarSystem() }
+                            val dayLangs = remember(holiday.id) {
+                                holiday.mappedIndianLanguages().take(4).joinToString(" · ") { it.nativeName }
+                            }
+                            Text(
+                                text = "${dayCalSystem.localizedBadge(language.code)} · $dayLangs",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 text = holiday.description,
                                 style = MaterialTheme.typography.bodySmall,
