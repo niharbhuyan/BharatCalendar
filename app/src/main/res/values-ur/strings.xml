@@ -41,4 +41,8 @@
         <item quantity="one">%d تہوار</item>
         <item quantity="other">%d تہوار</item>
     </plurals>
+
+    <string name="ad_badge_label">اشتہار</string>
+    <string name="ad_sponsored_label">سپانسر شدہ</string>
+    <string name="widget_refresh_cd">روزانہ پنچانگ وجیٹ ریفریش کریں</string>
 </resources>

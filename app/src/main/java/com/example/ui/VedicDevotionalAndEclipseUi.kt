@@ -68,6 +68,9 @@ import com.example.data.panchang.PanjikaComparisonReport
 import com.example.data.panchang.PlanetaryTransitEvent
 import com.example.data.panchang.SankalpAndJapamalaEngine
 import com.example.data.panchang.SankalpProfile
+import com.example.localization.IndianLanguage
+import com.example.localization.IndianLanguageRegistry
+import com.example.viewmodel.CalendarDate
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -403,7 +406,9 @@ fun SankalpAndJapamalaSection(
 @Composable
 fun GrahanGocharSection(
     grahanStatuses: List<GrahanLiveStatus>,
-    transits: List<PlanetaryTransitEvent>
+    transits: List<PlanetaryTransitEvent>,
+    selectedDate: CalendarDate = CalendarDate.today(),
+    language: IndianLanguage = IndianLanguageRegistry.byCode("en")
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -497,6 +502,14 @@ fun GrahanGocharSection(
                 }
             }
         }
+
+        Spacer(Modifier.height(4.dp))
+        VedicPlanetaryDiagramsCard(
+            year = selectedDate.year,
+            monthOneBased = selectedDate.month,
+            day = selectedDate.day,
+            language = language
+        )
 
         Spacer(Modifier.height(4.dp))
         Text(

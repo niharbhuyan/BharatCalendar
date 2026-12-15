@@ -449,7 +449,8 @@ object FestivalShareExporter {
         senderName: String,
         includePanchangOnCard: Boolean,
         ultraHd4k: Boolean = false,
-        logoBitmap: Bitmap? = null
+        logoBitmap: Bitmap? = null,
+        context: Context? = null
     ): Bitmap {
         val width = if (ultraHd4k) 2160 else 1200
         val height = if (ultraHd4k) 2700 else 1500
@@ -511,7 +512,12 @@ object FestivalShareExporter {
         val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = palette.accentGoldHex
             textSize = minDim * 0.027f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = GreetingCardBitmapRenderer.resolveScriptTypeface(
+                context = context,
+                languageCode = payload.languageCode,
+                isDisplayTitle = false,
+                style = Typeface.BOLD
+            )
         }
         val headerLine = "${payload.formattedDateLine}  •  ${payload.almanacName}"
         val headerLayout = buildStaticLayout(headerLine, headerPaint, contentWidth, Layout.Alignment.ALIGN_CENTER, payload.isRtl)
@@ -564,7 +570,12 @@ object FestivalShareExporter {
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = palette.accentGoldHex
             textSize = minDim * 0.064f
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            typeface = GreetingCardBitmapRenderer.resolveScriptTypeface(
+                context = context,
+                languageCode = payload.languageCode,
+                isDisplayTitle = true,
+                style = Typeface.BOLD
+            )
             setShadowLayer(minDim * 0.01f, 0f, minDim * 0.004f, Color.argb(190, 12, 4, 4))
         }
         val titleLayout = buildStaticLayout(payload.localizedTitle, titlePaint, contentWidth, alignment, payload.isRtl)
@@ -587,7 +598,12 @@ object FestivalShareExporter {
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = Color.argb(230, 255, 243, 214)
             textSize = minDim * 0.028f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = GreetingCardBitmapRenderer.resolveScriptTypeface(
+                context = context,
+                languageCode = payload.languageCode,
+                isDisplayTitle = false,
+                style = Typeface.BOLD
+            )
         }
         val subtitleLayout = buildStaticLayout(subtitleText, subtitlePaint, contentWidth, alignment, payload.isRtl)
         canvas.save()
@@ -601,7 +617,12 @@ object FestivalShareExporter {
         val wishPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = Color.WHITE
             textSize = minDim * 0.039f
-            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            typeface = GreetingCardBitmapRenderer.resolveScriptTypeface(
+                context = context,
+                languageCode = payload.languageCode,
+                isDisplayTitle = false,
+                style = Typeface.NORMAL
+            )
             setShadowLayer(minDim * 0.006f, 0f, minDim * 0.002f, Color.argb(180, 10, 4, 4))
         }
         val wishLayout = buildStaticLayout(wishText, wishPaint, contentWidth, alignment, payload.isRtl)
@@ -615,7 +636,12 @@ object FestivalShareExporter {
             val sigPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = palette.accentGoldHex
                 textSize = minDim * 0.031f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+                typeface = GreetingCardBitmapRenderer.resolveScriptTypeface(
+                    context = context,
+                    languageCode = payload.languageCode,
+                    isDisplayTitle = false,
+                    style = Typeface.BOLD_ITALIC
+                )
             }
             val sigLayout = buildStaticLayout("— ${senderName.trim()}", sigPaint, contentWidth, alignment, payload.isRtl)
             canvas.save()
@@ -635,7 +661,12 @@ object FestivalShareExporter {
             val panchangPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = Color.argb(245, 255, 248, 225)
                 textSize = minDim * 0.025f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                typeface = GreetingCardBitmapRenderer.resolveScriptTypeface(
+                    context = context,
+                    languageCode = payload.languageCode,
+                    isDisplayTitle = false,
+                    style = Typeface.NORMAL
+                )
             }
             val panchangBoxInnerW = (contentWidth * 0.92f).toInt()
             val panchangLayout = buildStaticLayout(
@@ -903,7 +934,8 @@ fun FestivalShareBottomSheet(
             senderName = senderName,
             includePanchangOnCard = includePanchangOnCard,
             ultraHd4k = false, // fast preview; export uses ultraHd4kEnabled
-            logoBitmap = brandLogoBitmap
+            logoBitmap = brandLogoBitmap,
+            context = context
         )
     }
 
@@ -1129,7 +1161,8 @@ fun FestivalShareBottomSheet(
                                 senderName = senderName,
                                 includePanchangOnCard = includePanchangOnCard,
                                 ultraHd4k = true,
-                                logoBitmap = brandLogoBitmap
+                                logoBitmap = brandLogoBitmap,
+                                context = context
                             )
                         } else {
                             previewBitmap

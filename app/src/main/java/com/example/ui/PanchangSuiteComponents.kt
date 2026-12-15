@@ -383,7 +383,9 @@ fun PanchangSuiteCard(
                 }
                 PanchangSuiteTab.GRAHAN_GOCHAR -> GrahanGocharSection(
                     grahanStatuses = grahanStatuses,
-                    transits = planetaryTransits
+                    transits = planetaryTransits,
+                    selectedDate = selectedDate,
+                    language = language
                 )
                 PanchangSuiteTab.COMPARE_PANJIKA -> {
                     if (panjikaComparisonReport != null) {

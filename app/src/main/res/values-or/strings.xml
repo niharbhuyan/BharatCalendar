@@ -41,4 +41,8 @@
         <item quantity="one">%dଟି ପର୍ବ</item>
         <item quantity="other">%dଟି ପର୍ବ</item>
     </plurals>
+
+    <string name="ad_badge_label">ବିଜ୍ଞାପନ</string>
+    <string name="ad_sponsored_label">ପ୍ରାୟୋଜିତ</string>
+    <string name="widget_refresh_cd">ଦୈନିକ ପାଞ୍ଜି ୱିଜେଟ୍ ରିଫ୍ରେଶ୍ କରନ୍ତୁ</string>
 </resources>

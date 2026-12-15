@@ -41,4 +41,8 @@
         <item quantity="one">%d விழா</item>
         <item quantity="other">%d விழாக்கள்</item>
     </plurals>
+
+    <string name="ad_badge_label">விளம்பரம்</string>
+    <string name="ad_sponsored_label">விளம்பரதாரர்</string>
+    <string name="widget_refresh_cd">தினசரி பஞ்சாங்கம் விட்ஜெட்டைப் புதுப்பிக்கவும்</string>
 </resources>

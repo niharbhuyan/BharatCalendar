@@ -58,10 +58,12 @@ object ThemePreferenceStore {
             if (loaded) return
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val palette = runCatching {
-                AppPaletteStyle.valueOf(prefs.getString(KEY_PALETTE, AppPaletteStyle.ROYAL_INDIGO_GOLD.name)!!)
+                val raw = prefs.getString(KEY_PALETTE, null) ?: AppPaletteStyle.ROYAL_INDIGO_GOLD.name
+                AppPaletteStyle.valueOf(raw)
             }.getOrDefault(AppPaletteStyle.ROYAL_INDIGO_GOLD)
             val darkMode = runCatching {
-                AppDarkModeMode.valueOf(prefs.getString(KEY_DARK_MODE, AppDarkModeMode.SYSTEM.name)!!)
+                val raw = prefs.getString(KEY_DARK_MODE, null) ?: AppDarkModeMode.SYSTEM.name
+                AppDarkModeMode.valueOf(raw)
             }.getOrDefault(AppDarkModeMode.SYSTEM)
             val haptics = prefs.getBoolean(KEY_HAPTICS, true)
             _state.value = AppThemePreferences(palette = palette, darkMode = darkMode, hapticsEnabled = haptics)

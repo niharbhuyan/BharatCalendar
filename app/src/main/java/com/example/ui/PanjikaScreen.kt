@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,6 +67,9 @@ import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
 import com.example.data.panchang.VastuDishaShoolEngine
 import com.example.data.panchang.VedicRashi
 import com.example.data.panchang.WatchComplicationSnapshot
+import com.example.data.panchang.KundliMilanMatchResult
+import com.example.data.panchang.CompatibilityRelationType
+import com.example.data.panchang.KundliPartnerProfile
 import com.example.data.panchang.WatchPanchangCompanionEngine
 import com.example.localization.DynamicAppStrings
 import com.example.localization.IndianLanguage
@@ -74,6 +78,7 @@ import com.example.localization.LocalDynamicAppStrings
 import com.example.notifications.WatchBridgePrefsState
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.CalendarDate
+import com.example.viewmodel.KundliAiUiState
 import com.example.viewmodel.MuhuratCalculatorConfig
 
 private enum class PanjikaScreenTraditionFilter {
@@ -162,7 +167,20 @@ fun PanjikaScreen(
     watchPrefs: WatchBridgePrefsState = WatchBridgePrefsState(),
     onToggleWatchAutoSync: (Boolean) -> Unit = {},
     onToggleWatchChoghadiyaAlerts: (Boolean) -> Unit = {},
-    onPushWatchSyncNow: () -> Unit = {}
+    onPushWatchSyncNow: () -> Unit = {},
+    kundliPartner1: KundliPartnerProfile = KundliPartnerProfile(name = "Partner 1"),
+    kundliPartner2: KundliPartnerProfile = KundliPartnerProfile(name = "Partner 2", selectedRashi = VedicRashi.SIMHA, selectedNakshatraIndex = 10),
+    kundliRelationType: CompatibilityRelationType = CompatibilityRelationType.MARRIAGE,
+    kundliFocusQuestion: String = "",
+    kundliAiState: KundliAiUiState = KundliAiUiState.Idle,
+    onUpdateKundliPartner1: (KundliPartnerProfile) -> Unit = {},
+    onUpdateKundliPartner2: (KundliPartnerProfile) -> Unit = {},
+    onSwapKundliPartners: () -> Unit = {},
+    onSelectKundliRelationType: (CompatibilityRelationType) -> Unit = {},
+    onKundliFocusQuestionChange: (String) -> Unit = {},
+    onUseMyChartForKundliPartner1: () -> Unit = {},
+    onAnalyzeKundliWithGemini: (KundliMilanMatchResult) -> Unit = {},
+    onOpenChoghadiyaHora: () -> Unit = {}
 ) {
     val ultraHd = LocalUltraHd4kConfig.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -247,6 +265,58 @@ fun PanjikaScreen(
                 )
             }
 
+            item(key = "choghadiya_hora_quick_launch") {
+                Card(
+                    onClick = onOpenChoghadiyaHora,
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("panjika_open_choghadiya_hora_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = "Choghadiya & Hora Planner",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .padding(10.dp)
+                                    .size(22.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Choghadiya & Planetary Hora Planner",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "Open dedicated 24-hour auspiciousness chart, 16 Choghadiyas & 24 Chaldean Horas",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
             item(key = "shubh_muhurta_calculator") {
                 val effectiveMuhurats = remember(
                     calculatedMuhurats,
@@ -300,6 +370,28 @@ fun PanjikaScreen(
                     onJumpToDateIso = onJumpToDateIso,
                     onSaveMuhuratReminder = onSaveMuhuratReminder,
                     onAskAboutMuhurat = onAskAboutMuhurat
+                )
+            }
+
+            item(key = "ai_kundli_matching") {
+                AiKundliMatchingCard(
+                    partner1 = kundliPartner1,
+                    partner2 = kundliPartner2,
+                    relationType = kundliRelationType,
+                    focusQuestion = kundliFocusQuestion,
+                    aiUiState = kundliAiState,
+                    language = language,
+                    selectedState = selectedState,
+                    userRashi = userRashi,
+                    userNakshatraIndex = userNakshatraIndex,
+                    onUpdatePartner1 = onUpdateKundliPartner1,
+                    onUpdatePartner2 = onUpdateKundliPartner2,
+                    onSwapPartners = onSwapKundliPartners,
+                    onSelectRelationType = onSelectKundliRelationType,
+                    onFocusQuestionChange = onKundliFocusQuestionChange,
+                    onUseMyChartForPartner1 = onUseMyChartForKundliPartner1,
+                    onAnalyzeWithGemini = onAnalyzeKundliWithGemini,
+                    onAskFollowUpInPandit = onAskAboutMuhurat
                 )
             }
 

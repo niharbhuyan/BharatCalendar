@@ -26,6 +26,12 @@ object FestivalAlertScheduler {
             return
         }
 
+        val initialDelayMs = DailyPanchangNotificationScheduler.computeInitialDelayMillis(
+            now = java.util.Calendar.getInstance(),
+            targetHourOfDay = 7,
+            targetMinute = 30
+        )
+
         val constraints = Constraints.Builder()
             .setRequiresBatteryNotLow(false)
             .build()
@@ -34,6 +40,7 @@ object FestivalAlertScheduler {
             24,
             TimeUnit.HOURS
         )
+            .setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS)
             .setConstraints(constraints)
             .addTag(UNIQUE_PERIODIC_WORK_NAME)
             .build()

@@ -41,4 +41,8 @@
         <item quantity="one">%d ಹಬ್ಬ</item>
         <item quantity="other">%d ಹಬ್ಬಗಳು</item>
     </plurals>
+
+    <string name="ad_badge_label">ಜಾಹೀರಾತು</string>
+    <string name="ad_sponsored_label">ಪ್ರಾಯೋಜಿತ</string>
+    <string name="widget_refresh_cd">ದೈನಂದಿನ ಪಂಚಾಂಗ ವಿಜೆಟ್ ರಿಫ್ರೆಶ್ ಮಾಡಿ</string>
 </resources>

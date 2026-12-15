@@ -41,4 +41,8 @@
         <item quantity="one">%dটি উৎসব</item>
         <item quantity="other">%dটি উৎসব</item>
     </plurals>
+
+    <string name="ad_badge_label">বিজ্ঞাপন</string>
+    <string name="ad_sponsored_label">প্রায়োজিত</string>
+    <string name="widget_refresh_cd">দৈনিক পঞ্জিকা উইজেট রিফ্রেশ করুন</string>
 </resources>

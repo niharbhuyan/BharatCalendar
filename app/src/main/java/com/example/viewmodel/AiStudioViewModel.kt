@@ -20,9 +20,17 @@ import com.example.data.ai.GroundingSource
 import com.example.data.ai.HighThinkingQaTurn
 import com.example.data.ai.ImageAspectRatioOption
 import com.example.data.ai.ImageQualityTier
+import com.example.data.ai.AiKundliCompatibilityReport
 import com.example.data.ai.ImageResolutionOption
+import com.example.data.ai.KundliMatchingAiService
 import com.example.data.holidays.IndianState
+import com.example.data.panchang.KundliMilanMatchResult
+import com.example.data.panchang.CompatibilityRelationType
+import com.example.data.panchang.KundliInputMode
+import com.example.data.panchang.KundliPartnerProfile
+import com.example.data.panchang.VedicRashi
 import com.example.localization.IndianLanguage
+import com.example.ui.InstantCardTemplate
 import com.google.firebase.ai.type.QuotaExceededException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -151,8 +159,16 @@ sealed interface GreetingWishUiState {
     data class Error(val message: String) : GreetingWishUiState
 }
 
+sealed interface KundliAiUiState {
+    data object Idle : KundliAiUiState
+    data object Loading : KundliAiUiState
+    data class Success(val report: AiKundliCompatibilityReport) : KundliAiUiState
+    data class Error(val message: String) : KundliAiUiState
+}
+
 class AiStudioViewModel(
-    private val aiService: BharatAiService = BharatAiService()
+    private val aiService: BharatAiService = BharatAiService(),
+    private val kundliAiService: KundliMatchingAiService = KundliMatchingAiService()
 ) : ViewModel() {
 
     private val _queryMode = MutableStateFlow(AiQueryMode.CULTURAL_WISDOM)
@@ -211,6 +227,12 @@ class AiStudioViewModel(
     private val _cardOverlayTheme = MutableStateFlow(CardOverlayTheme.FESTIVE_BANNER)
     val cardOverlayTheme: StateFlow<CardOverlayTheme> = _cardOverlayTheme.asStateFlow()
 
+    private val _instantTemplate = MutableStateFlow(InstantCardTemplate.SINDOOR_CRIMSON_LOTUS)
+    val instantTemplate: StateFlow<InstantCardTemplate> = _instantTemplate.asStateFlow()
+
+    private val _includePanchangStamp = MutableStateFlow(true)
+    val includePanchangStamp: StateFlow<Boolean> = _includePanchangStamp.asStateFlow()
+
     private val _wishTone = MutableStateFlow(GreetingWishTone.TRADITIONAL_BLESSING)
     val wishTone: StateFlow<GreetingWishTone> = _wishTone.asStateFlow()
 
@@ -241,12 +263,59 @@ class AiStudioViewModel(
     private val _imageState = MutableStateFlow<ImageStudioUiState>(ImageStudioUiState.Idle)
     val imageState: StateFlow<ImageStudioUiState> = _imageState.asStateFlow()
 
+    // AI Kundli Matching & Horoscope Compatibility state
+    private val _kundliPartner1 = MutableStateFlow(
+        KundliPartnerProfile(
+            name = "Aarav",
+            inputMode = KundliInputMode.BIRTH_DETAILS,
+            birthYear = 1996,
+            birthMonth = 5,
+            birthDay = 14,
+            birthHour24 = 9,
+            birthMinute = 30,
+            birthPlace = "New Delhi",
+            birthState = IndianState.DELHI,
+            selectedRashi = VedicRashi.MESHA,
+            selectedNakshatraIndex = 0,
+            nakshatraPada = 1
+        )
+    )
+    val kundliPartner1: StateFlow<KundliPartnerProfile> = _kundliPartner1.asStateFlow()
+
+    private val _kundliPartner2 = MutableStateFlow(
+        KundliPartnerProfile(
+            name = "Ananya",
+            inputMode = KundliInputMode.BIRTH_DETAILS,
+            birthYear = 1997,
+            birthMonth = 11,
+            birthDay = 22,
+            birthHour24 = 14,
+            birthMinute = 15,
+            birthPlace = "Mumbai",
+            birthState = IndianState.MAHARASHTRA,
+            selectedRashi = VedicRashi.SIMHA,
+            selectedNakshatraIndex = 10,
+            nakshatraPada = 2
+        )
+    )
+    val kundliPartner2: StateFlow<KundliPartnerProfile> = _kundliPartner2.asStateFlow()
+
+    private val _kundliRelationType = MutableStateFlow(CompatibilityRelationType.MARRIAGE)
+    val kundliRelationType: StateFlow<CompatibilityRelationType> = _kundliRelationType.asStateFlow()
+
+    private val _kundliFocusQuestion = MutableStateFlow("")
+    val kundliFocusQuestion: StateFlow<String> = _kundliFocusQuestion.asStateFlow()
+
+    private val _kundliAiState = MutableStateFlow<KundliAiUiState>(KundliAiUiState.Idle)
+    val kundliAiState: StateFlow<KundliAiUiState> = _kundliAiState.asStateFlow()
+
     private var activeTextJob: Job? = null
     private var activeGroundedFestivalJob: Job? = null
     private var activeGroundedLookupJob: Job? = null
     private var activeHighThinkingQaJob: Job? = null
     private var activeImageJob: Job? = null
     private var activeWishJob: Job? = null
+    private var activeKundliAiJob: Job? = null
     private var lastAutoLanguageCode: String? = null
     private var hasUserEditedGreetingText: Boolean = false
     private var hasUserPickedResolution: Boolean = false
@@ -774,6 +843,19 @@ class AiStudioViewModel(
         _cardOverlayTheme.value = theme
     }
 
+    fun setInstantTemplate(template: InstantCardTemplate) {
+        _instantTemplate.value = template
+    }
+
+    fun setIncludePanchangStamp(enabled: Boolean) {
+        _includePanchangStamp.value = enabled
+    }
+
+    fun resetToInstantTemplate() {
+        activeImageJob?.cancel()
+        _imageState.value = ImageStudioUiState.Idle
+    }
+
     fun resetRegionalWishTemplate(language: IndianLanguage) {
         val festival = _selectedCardFestival.value ?: return
         val localizedTitle = festival.displayTitle(language.code)
@@ -1078,6 +1160,97 @@ class AiStudioViewModel(
             } catch (e: Exception) {
                 Log.e(TAG, "Image generation failed", e)
                 _imageState.value = ImageStudioUiState.Error(e.localizedMessage ?: "Artwork generation failed.")
+            }
+        }
+    }
+
+    fun updateKundliPartner1(profile: KundliPartnerProfile) {
+        _kundliPartner1.value = profile
+        if (_kundliAiState.value !is KundliAiUiState.Idle) {
+            _kundliAiState.value = KundliAiUiState.Idle
+        }
+    }
+
+    fun updateKundliPartner2(profile: KundliPartnerProfile) {
+        _kundliPartner2.value = profile
+        if (_kundliAiState.value !is KundliAiUiState.Idle) {
+            _kundliAiState.value = KundliAiUiState.Idle
+        }
+    }
+
+    fun swapKundliPartners() {
+        val first = _kundliPartner1.value
+        val second = _kundliPartner2.value
+        _kundliPartner1.value = second
+        _kundliPartner2.value = first
+        if (_kundliAiState.value !is KundliAiUiState.Idle) {
+            _kundliAiState.value = KundliAiUiState.Idle
+        }
+    }
+
+    fun selectKundliRelationType(type: CompatibilityRelationType) {
+        _kundliRelationType.value = type
+        if (_kundliAiState.value !is KundliAiUiState.Idle) {
+            _kundliAiState.value = KundliAiUiState.Idle
+        }
+    }
+
+    fun setKundliFocusQuestion(question: String) {
+        _kundliFocusQuestion.value = question
+    }
+
+    fun applyUserChartToKundliPartner1(
+        rashi: VedicRashi,
+        nakshatraIndex: Int,
+        displayName: String = "My Kundli"
+    ) {
+        _kundliPartner1.value = _kundliPartner1.value.copy(
+            name = displayName.ifBlank { "My Kundli" },
+            inputMode = KundliInputMode.RASHI_NAKSHATRA,
+            selectedRashi = rashi,
+            selectedNakshatraIndex = nakshatraIndex.coerceIn(0, 26),
+            nakshatraPada = 1
+        )
+        if (_kundliAiState.value !is KundliAiUiState.Idle) {
+            _kundliAiState.value = KundliAiUiState.Idle
+        }
+    }
+
+    fun analyzeKundliCompatibility(
+        matchResult: KundliMilanMatchResult,
+        language: IndianLanguage,
+        state: IndianState
+    ) {
+        activeKundliAiJob?.cancel()
+        val focusQuestion = _kundliFocusQuestion.value
+        activeKundliAiJob = viewModelScope.launch {
+            _kundliAiState.value = KundliAiUiState.Loading
+            try {
+                val report = kundliAiService.analyzeCompatibility(
+                    match = matchResult,
+                    language = language,
+                    state = state,
+                    customFocusQuestion = focusQuestion
+                )
+                _kundliAiState.value = KundliAiUiState.Success(report)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "AI Kundli matching timed out", e)
+                _kundliAiState.value = KundliAiUiState.Error(
+                    "Gemini Jyotish analysis timed out. Please check your connection and tap Retry."
+                )
+            } catch (e: QuotaExceededException) {
+                Log.e(TAG, "AI Kundli matching quota exceeded", e)
+                _kundliAiState.value = KundliAiUiState.Error(
+                    "AI service rate limit reached. Please wait a moment and try again."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI Kundli matching failed", e)
+                _kundliAiState.value = KundliAiUiState.Error(
+                    e.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Unable to generate Gemini Kundli compatibility reading right now."
+                )
             }
         }
     }

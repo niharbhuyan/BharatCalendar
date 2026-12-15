@@ -18,17 +18,227 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import com.example.R
 import com.example.data.ai.CardOverlayTheme
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
+
+enum class InstantCardTemplate(
+    val id: String,
+    val label: String,
+    val topColorHex: Int,
+    val midColorHex: Int,
+    val bottomColorHex: Int,
+    val accentHex: Int,
+    val glowHex: Int,
+    val isLightSurface: Boolean = false
+) {
+    SINDOOR_CRIMSON_LOTUS(
+        id = "sindoor_crimson",
+        label = "Crimson Lotus",
+        topColorHex = 0xFF5A0B1C.toInt(),
+        midColorHex = 0xFF8B1D2F.toInt(),
+        bottomColorHex = 0xFF2D0610.toInt(),
+        accentHex = 0xFFFFD54F.toInt(),
+        glowHex = 0x33FFE082
+    ),
+    ROYAL_INDIGO_SILK(
+        id = "royal_indigo",
+        label = "Royal Indigo",
+        topColorHex = 0xFF0E1B4D.toInt(),
+        midColorHex = 0xFF1E357A.toInt(),
+        bottomColorHex = 0xFF090F2E.toInt(),
+        accentHex = 0xFFFFCA28.toInt(),
+        glowHex = 0x30FFD54F
+    ),
+    DIWALI_BRASS_GLOW(
+        id = "diwali_brass",
+        label = "Tanjore Brass",
+        topColorHex = 0xFF4B2304.toInt(),
+        midColorHex = 0xFF7D3D0A.toInt(),
+        bottomColorHex = 0xFF281102.toInt(),
+        accentHex = 0xFFFFE082.toInt(),
+        glowHex = 0x38FFCA28
+    ),
+    TEMPLE_EMERALD_TORAN(
+        id = "temple_emerald",
+        label = "Sacred Emerald",
+        topColorHex = 0xFF093929.toInt(),
+        midColorHex = 0xFF135C43.toInt(),
+        bottomColorHex = 0xFF052016.toInt(),
+        accentHex = 0xFFFFE57F.toInt(),
+        glowHex = 0x30FFF59D
+    ),
+    IVORY_TEMPLE_PARCHMENT(
+        id = "ivory_parchment",
+        label = "Ivory Gold",
+        topColorHex = 0xFFFFF8EB.toInt(),
+        midColorHex = 0xFFFAF0D8.toInt(),
+        bottomColorHex = 0xFFF2E2BE.toInt(),
+        accentHex = 0xFFB87614.toInt(),
+        glowHex = 0x26D97706,
+        isLightSurface = true
+    )
+}
 
 /**
- * Renders personalized regional-language greeting text (Supporting all 22 Indian scripts & RTL)
- * cleanly onto the AI-generated festival artwork Bitmap, and exports/shares the resulting card.
+ * Renders personalized regional-language greeting text (Supporting all 23 Indian languages & RTL)
+ * cleanly onto either AI-generated festival artwork or instant crafted festive templates,
+ * using bundled Indic Noto Sans typefaces for crisp native-script PNG export & sharing.
  */
 object GreetingCardBitmapRenderer {
+
+    /**
+     * Maps an Indian language code to the bundled `res/font/` resource ID so exported greeting
+     * card PNGs render Devanagari, Tamil, Telugu, Bengali/Assamese, Gujarati, and Kannada crisply.
+     */
+    fun fontResIdForLanguage(
+        languageCode: String,
+        isDisplayTitle: Boolean = false
+    ): Int? {
+        val primary = languageCode.trim().lowercase().substringBefore('-').substringBefore('_')
+        return when (primary) {
+            "hi", "mr", "sa", "ne", "kok", "mai", "doi", "brx" -> R.font.noto_sans_devanagari
+            "ta" -> R.font.noto_sans_tamil
+            "te" -> R.font.noto_sans_telugu
+            "bn", "as", "mni" -> R.font.noto_sans_bengali
+            "gu" -> R.font.noto_sans_gujarati
+            "kn" -> R.font.noto_sans_kannada
+            "en" -> if (isDisplayTitle) R.font.playfair_display else R.font.plus_jakarta_sans
+            else -> null
+        }
+    }
+
+    fun resolveScriptTypeface(
+        context: Context?,
+        languageCode: String,
+        isDisplayTitle: Boolean,
+        style: Int = Typeface.NORMAL
+    ): Typeface {
+        val resId = fontResIdForLanguage(languageCode, isDisplayTitle)
+        val loaded = if (context != null && resId != null) {
+            runCatching { ResourcesCompat.getFont(context, resId) }.getOrNull()
+        } else {
+            null
+        }
+        val base = loaded ?: if (isDisplayTitle) Typeface.SERIF else Typeface.SANS_SERIF
+        return Typeface.create(base, style)
+    }
+
+    /**
+     * Generates an ornate, instant heritage Indian festive backdrop bitmap with radial lotus
+     * mandala art, warm glow, and filigree gold corners—ready for immediate customization & sharing.
+     */
+    fun renderInstantTemplateBackdrop(
+        width: Int = 1200,
+        height: Int = 1500,
+        template: InstantCardTemplate = InstantCardTemplate.SINDOOR_CRIMSON_LOTUS,
+        logoBitmap: Bitmap? = null
+    ): Bitmap {
+        val safeW = width.coerceIn(600, 3240)
+        val safeH = height.coerceIn(600, 4050)
+        val bitmap = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val minDim = min(safeW, safeH).toFloat()
+
+        val bgShader = LinearGradient(
+            0f, 0f, safeW.toFloat(), safeH.toFloat(),
+            intArrayOf(template.topColorHex, template.midColorHex, template.bottomColorHex),
+            floatArrayOf(0f, 0.48f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, safeW.toFloat(), safeH.toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = bgShader
+        })
+
+        // Celestial radial glow
+        val centerX = safeW * 0.5f
+        val centerY = safeH * 0.34f
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = template.glowHex
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(centerX, centerY, minDim * 0.42f, glowPaint)
+        canvas.drawCircle(centerX, centerY, minDim * 0.27f, glowPaint)
+
+        // Subtle lotus mandala petals & concentric sacred rings
+        val mandalaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = template.accentHex
+            alpha = if (template.isLightSurface) 44 else 52
+            style = Paint.Style.STROKE
+            strokeWidth = max(2f, minDim * 0.0028f)
+        }
+        val ringRadii = listOf(0.14f, 0.22f, 0.30f, 0.37f)
+        ringRadii.forEach { ratio ->
+            canvas.drawCircle(centerX, centerY, minDim * ratio, mandalaPaint)
+        }
+
+        val petalCount = 16
+        val innerR = minDim * 0.14f
+        val outerR = minDim * 0.31f
+        for (i in 0 until petalCount) {
+            val angle = (2.0 * Math.PI * i) / petalCount
+            val x1 = centerX + (innerR * cos(angle)).toFloat()
+            val y1 = centerY + (innerR * sin(angle)).toFloat()
+            val x2 = centerX + (outerR * cos(angle)).toFloat()
+            val y2 = centerY + (outerR * sin(angle)).toFloat()
+            canvas.drawLine(x1, y1, x2, y2, mandalaPaint)
+
+            val dotX = centerX + ((outerR + minDim * 0.025f) * cos(angle)).toFloat()
+            val dotY = centerY + ((outerR + minDim * 0.025f) * sin(angle)).toFloat()
+            canvas.drawCircle(
+                dotX,
+                dotY,
+                max(3f, minDim * 0.0055f),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = template.accentHex
+                    alpha = if (template.isLightSurface) 95 else 110
+                }
+            )
+        }
+
+        if (logoBitmap != null) {
+            val wmSize = minDim * 0.24f
+            val wmLeft = centerX - wmSize / 2f
+            val wmTop = centerY - wmSize / 2f
+            val wmPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                alpha = if (template.isLightSurface) 32 else 46
+            }
+            canvas.drawBitmap(logoBitmap, null, RectF(wmLeft, wmTop, wmLeft + wmSize, wmTop + wmSize), wmPaint)
+        }
+
+        // Double heritage gold border & corner medallions
+        val outerInset = minDim * 0.036f
+        val innerInset = minDim * 0.052f
+        canvas.drawRoundRect(
+            RectF(outerInset, outerInset, safeW - outerInset, safeH - outerInset),
+            minDim * 0.028f,
+            minDim * 0.028f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = max(3f, minDim * 0.0045f)
+                color = template.accentHex
+                alpha = 210
+            }
+        )
+        canvas.drawRoundRect(
+            RectF(innerInset, innerInset, safeW - innerInset, safeH - innerInset),
+            minDim * 0.020f,
+            minDim * 0.020f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = max(1.5f, minDim * 0.0022f)
+                color = template.accentHex
+                alpha = 135
+            }
+        )
+        return bitmap
+    }
 
     fun composePersonalizedCardBitmap(
         baseArtwork: Bitmap,
@@ -39,7 +249,10 @@ object GreetingCardBitmapRenderer {
         overlayTheme: CardOverlayTheme,
         isRtl: Boolean,
         enable4kUpscale: Boolean = true,
-        logoBitmap: Bitmap? = null
+        logoBitmap: Bitmap? = null,
+        languageCode: String = "en",
+        context: Context? = null,
+        panchangBadgeLine: String = ""
     ): Bitmap {
         val workingBitmap = ensure4kResolution(baseArtwork, enabled = enable4kUpscale)
         if (overlayTheme == CardOverlayTheme.ART_ONLY) {
@@ -48,7 +261,8 @@ object GreetingCardBitmapRenderer {
         val cleanTitle = festivalTitle.trim()
         val cleanMsg = greetingMessage.trim()
         val cleanSig = signatureLine.trim()
-        if (cleanTitle.isEmpty() && cleanMsg.isEmpty() && cleanSig.isEmpty()) {
+        val cleanPanchang = panchangBadgeLine.trim()
+        if (cleanTitle.isEmpty() && cleanMsg.isEmpty() && cleanSig.isEmpty() && cleanPanchang.isEmpty()) {
             return workingBitmap
         }
 
@@ -70,7 +284,7 @@ object GreetingCardBitmapRenderer {
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = if (overlayTheme == CardOverlayTheme.FROSTED_GLASS) Color.rgb(74, 24, 16) else Color.rgb(255, 224, 130)
             textSize = (minDim * 0.056f).coerceIn(28f, 260f)
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            typeface = resolveScriptTypeface(context, languageCode, isDisplayTitle = true, style = Typeface.BOLD)
             if (overlayTheme != CardOverlayTheme.FROSTED_GLASS) {
                 setShadowLayer(titleShadowBlur, 0f, titleShadowDy, Color.argb(185, 20, 8, 4))
             }
@@ -81,7 +295,7 @@ object GreetingCardBitmapRenderer {
         val msgPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = if (overlayTheme == CardOverlayTheme.FROSTED_GLASS) Color.rgb(42, 24, 20) else Color.WHITE
             textSize = (minDim * 0.036f).coerceIn(20f, 180f)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = resolveScriptTypeface(context, languageCode, isDisplayTitle = false, style = Typeface.NORMAL)
             if (overlayTheme != CardOverlayTheme.FROSTED_GLASS) {
                 setShadowLayer(msgShadowBlur, 0f, msgShadowDy, Color.argb(170, 15, 6, 3))
             }
@@ -90,19 +304,24 @@ object GreetingCardBitmapRenderer {
         val sigPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = if (overlayTheme == CardOverlayTheme.FROSTED_GLASS) Color.rgb(138, 44, 22) else Color.rgb(255, 236, 179)
             textSize = (minDim * 0.030f).coerceIn(18f, 140f)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+            typeface = resolveScriptTypeface(context, languageCode, isDisplayTitle = false, style = Typeface.BOLD_ITALIC)
         }
 
         val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = if (overlayTheme == CardOverlayTheme.FROSTED_GLASS) Color.rgb(120, 62, 34) else Color.argb(230, 255, 243, 212)
             textSize = (minDim * 0.025f).coerceIn(16f, 110f)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = resolveScriptTypeface(context, languageCode, isDisplayTitle = false, style = Typeface.BOLD)
         }
+
+        val subtitleWithPanchang = listOfNotNull(
+            dateSubtitle.takeIf { it.isNotBlank() },
+            cleanPanchang.takeIf { it.isNotBlank() }
+        ).joinToString("\n")
 
         val titleLayout = if (cleanTitle.isNotEmpty()) buildStaticLayout(cleanTitle, titlePaint, textWidth, alignment, isRtl) else null
         val msgLayout = if (cleanMsg.isNotEmpty()) buildStaticLayout(cleanMsg, msgPaint, textWidth, alignment, isRtl) else null
         val sigLayout = if (cleanSig.isNotEmpty()) buildStaticLayout(cleanSig, sigPaint, textWidth, alignment, isRtl) else null
-        val dateLayout = if (dateSubtitle.isNotBlank()) buildStaticLayout(dateSubtitle, datePaint, textWidth, alignment, isRtl) else null
+        val dateLayout = if (subtitleWithPanchang.isNotBlank()) buildStaticLayout(subtitleWithPanchang, datePaint, textWidth, alignment, isRtl) else null
 
         val gapSm = minDim * 0.014f
         val gapMd = minDim * 0.024f

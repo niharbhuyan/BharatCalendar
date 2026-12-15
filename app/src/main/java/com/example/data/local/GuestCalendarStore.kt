@@ -10,6 +10,7 @@ import com.example.data.panchang.LunarAnniversaryType
 import com.example.data.panchang.MuhuratCeremony
 import com.example.data.panchang.SankalpProfile
 import com.example.localization.I18nLocaleManager
+import com.example.notifications.AuspiciousPushWindow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -324,6 +325,49 @@ class GuestCalendarStore(context: Context) {
         if (newKeys.isEmpty()) return
         val merged = (getNotifiedMuhuratKeys() + newKeys).toList().takeLast(250).toSet()
         prefs.edit().putStringSet(KEY_NOTIFIED_MUHURAT_KEYS, merged).apply()
+    }
+
+    // --- Timed Intraday Auspicious Push & Firebase Cloud Messaging (FCM) Preferences ---
+
+    fun getEnabledAuspiciousPushWindows(): Set<AuspiciousPushWindow> {
+        val raw = prefs.getStringSet(KEY_AUSPICIOUS_PUSH_WINDOWS, null)
+            ?: return AuspiciousPushWindow.DEFAULT_ENABLED
+        return raw.mapNotNull { AuspiciousPushWindow.byId(it) }.toSet()
+    }
+
+    fun saveEnabledAuspiciousPushWindows(windows: Set<AuspiciousPushWindow>) {
+        prefs.edit()
+            .putStringSet(KEY_AUSPICIOUS_PUSH_WINDOWS, windows.map { it.id }.toSet())
+            .apply()
+    }
+
+    fun getAuspiciousPushLeadMinutes(): Int =
+        prefs.getInt(KEY_AUSPICIOUS_PUSH_LEAD_MINUTES, 15).coerceIn(0, 60)
+
+    fun saveAuspiciousPushLeadMinutes(minutes: Int) {
+        prefs.edit()
+            .putInt(KEY_AUSPICIOUS_PUSH_LEAD_MINUTES, minutes.coerceIn(0, 60))
+            .apply()
+    }
+
+    fun getFcmPushEnabled(): Boolean =
+        prefs.getBoolean(KEY_FCM_PUSH_ENABLED, true)
+
+    fun saveFcmPushEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FCM_PUSH_ENABLED, enabled).apply()
+    }
+
+    fun getFcmToken(): String? = prefs.getString(KEY_FCM_TOKEN, null)
+
+    fun saveFcmToken(token: String) {
+        prefs.edit().putString(KEY_FCM_TOKEN, token).apply()
+    }
+
+    fun getSubscribedFcmTopics(): Set<String> =
+        prefs.getStringSet(KEY_FCM_SUBSCRIBED_TOPICS, emptySet())?.toSet() ?: emptySet()
+
+    fun saveSubscribedFcmTopics(topics: Set<String>) {
+        prefs.edit().putStringSet(KEY_FCM_SUBSCRIBED_TOPICS, topics).apply()
     }
 
     fun cacheSyncedEventsForReminders(events: List<CalendarEvent>) {
@@ -702,6 +746,11 @@ class GuestCalendarStore(context: Context) {
         private const val KEY_MUHURAT_INCLUDE_DAILY_WINDOWS = "muhurat_include_daily_windows"
         private const val KEY_MUHURAT_ALERT_CEREMONIES = "muhurat_alert_ceremonies"
         private const val KEY_NOTIFIED_MUHURAT_KEYS = "notified_muhurat_keys"
+        private const val KEY_AUSPICIOUS_PUSH_WINDOWS = "auspicious_push_windows"
+        private const val KEY_AUSPICIOUS_PUSH_LEAD_MINUTES = "auspicious_push_lead_minutes"
+        private const val KEY_FCM_PUSH_ENABLED = "fcm_push_enabled"
+        private const val KEY_FCM_TOKEN = "fcm_registration_token"
+        private const val KEY_FCM_SUBSCRIBED_TOPICS = "fcm_subscribed_topics"
         private const val KEY_LUNAR_ANNIVERSARIES_JSON = "lunar_anniversaries_json"
         private const val KEY_SANKALP_NAME = "sankalp_devotee_name"
         private const val KEY_SANKALP_GOTRA = "sankalp_gotra"

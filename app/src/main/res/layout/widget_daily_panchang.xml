@@ -44,7 +44,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Daily Panchang"
+                    android:text="@string/panchang_title"
                     android:textColor="@color/widget_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -61,7 +61,7 @@
                     android:paddingTop="2dp"
                     android:paddingEnd="8dp"
                     android:paddingBottom="2dp"
-                    android:text="Margashirsha"
+                    android:text="@string/widget_preview_masa"
                     android:textColor="@color/widget_pill_text"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -74,7 +74,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Today · All India"
+                android:text="@string/widget_preview_date_location"
                 android:textColor="@color/widget_text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -84,7 +84,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Refresh Daily Panchang widget"
+            android:contentDescription="@string/widget_refresh_cd"
             android:padding="12dp"
             android:src="@drawable/ic_widget_refresh" />
     </LinearLayout>
@@ -115,9 +115,9 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Tithi"
+                android:text="@string/panchang_tithi"
                 android:textColor="@color/widget_secondary"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -127,7 +127,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Dwadashi"
+                android:text="@string/widget_preview_tithi_value"
                 android:textColor="@color/widget_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -138,7 +138,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Krishna Paksha"
+                android:text="@string/widget_preview_paksha_value"
                 android:textColor="@color/widget_text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -161,9 +161,9 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Nakshatra"
+                android:text="@string/panchang_nakshatra"
                 android:textColor="@color/widget_secondary"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -173,7 +173,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Swati"
+                android:text="@string/widget_preview_nakshatra_value"
                 android:textColor="@color/widget_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -184,7 +184,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="☀ 06:30 AM · 05:25 PM"
+                android:text="@string/widget_preview_sun_times"
                 android:textColor="@color/widget_text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -212,9 +212,9 @@
             android:paddingTop="4dp"
             android:paddingEnd="8dp"
             android:paddingBottom="4dp"
-            android:text="Abhijit: 11:45 AM – 12:33 PM"
+            android:text="@string/widget_preview_abhijit"
             android:textColor="@color/widget_muhurat_text"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -230,9 +230,9 @@
             android:paddingTop="4dp"
             android:paddingEnd="8dp"
             android:paddingBottom="4dp"
-            android:text="Rahu Kaal: 01:30 PM – 03:00 PM"
+            android:text="@string/widget_preview_rahu_kaal"
             android:textColor="@color/widget_rahu_text"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -244,7 +244,7 @@
         android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Yoga: Shobhana · Karana: Taitila"
+        android:text="@string/widget_preview_yoga_karana"
         android:textColor="@color/widget_text_secondary"
         android:textSize="11sp" />
 
@@ -261,7 +261,7 @@
         android:paddingTop="4dp"
         android:paddingEnd="10dp"
         android:paddingBottom="4dp"
-        android:text="Festival Today"
+        android:text="@string/widget_preview_festival_banner"
         android:textColor="@color/widget_festival_text"
         android:textSize="11sp"
         android:textStyle="bold"

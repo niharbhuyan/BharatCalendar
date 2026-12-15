@@ -211,7 +211,10 @@ fun FestivalsScreen(
     onSelectYatraRegion: (YatraRegion) -> Unit = {},
     onYatraSearchQueryChange: (String) -> Unit = {},
     onToggleYatraPackingItem: (String, Int) -> Unit = { _, _ -> },
-    onSaveYatraReminder: (PilgrimageYatraGuide) -> Unit = {}
+    onSaveYatraReminder: (PilgrimageYatraGuide) -> Unit = {},
+    onSelectLanguage: (String) -> Unit = {},
+    onToggleNativeNumerals: (Boolean) -> Unit = {},
+    onSaveDatabaseReminder: (title: String, notes: String, dateIso: String) -> Unit = { _, _, _ -> }
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -304,6 +307,22 @@ fun FestivalsScreen(
                         text = strings.navFestivals,
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
+                    )
+
+                    RegionalDatabaseExplorerCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        displayedYear = displayedYear,
+                        selectedState = selectedState,
+                        latitude = odiaEditionPanchang.latitude,
+                        longitude = odiaEditionPanchang.longitude,
+                        locationLabel = odiaEditionPanchang.locationLabel,
+                        onSelectLanguage = onSelectLanguage,
+                        onToggleNativeNumerals = onToggleNativeNumerals,
+                        onOpenStatePicker = { showStateSheet = true },
+                        onOpenAllLanguages = onOpenLanguageSwitcher,
+                        onJumpToDate = onJumpToDate,
+                        onSaveReminder = onSaveDatabaseReminder
                     )
 
                     LanguageMappedCalendarHubCard(

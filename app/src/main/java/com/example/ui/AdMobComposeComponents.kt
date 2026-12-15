@@ -286,7 +286,7 @@ private fun buildNativeAdView(
     }
 
     val adBadge = TextView(context).apply {
-        text = "Ad"
+        setText(com.example.R.string.ad_badge_label)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         setTypeface(null, Typeface.BOLD)
         setTextColor(badgeFgColor)
@@ -299,7 +299,7 @@ private fun buildNativeAdView(
     headerRow.addView(adBadge)
 
     val advertiserView = TextView(context).apply {
-        text = nativeAd.advertiser ?: "Sponsored"
+        text = nativeAd.advertiser ?: context.getString(com.example.R.string.ad_sponsored_label)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         setTextColor(onSurfaceVariantColor)
         setPadding(dp(8), 0, 0, 0)

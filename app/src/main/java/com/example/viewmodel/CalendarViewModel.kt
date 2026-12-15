@@ -49,6 +49,9 @@ import com.example.data.local.GuestCalendarStore
 import com.example.data.local.VratTrackerPrefsState
 import com.example.data.local.VratTrackerStore
 import com.example.data.local.YatraChecklistStore
+import com.example.data.local.room.CachedDailyPanchangEntity
+import com.example.data.local.room.OfflinePanchangFestivalRepository
+import com.example.data.local.room.OfflineRoomCacheStats
 import com.example.data.odia.OdiaAutoUpdateState
 import com.example.data.odia.OdiaCalendarCatalog
 import com.example.data.odia.OdiaCalendarStore
@@ -112,11 +115,16 @@ import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.notifications.AppDailyAutoSyncScheduler
 import com.example.notifications.AuspiciousMuhuratReminderEngine
+import com.example.notifications.AuspiciousPushWindow
+import com.example.notifications.AuspiciousTimingPushEngine
+import com.example.notifications.AuspiciousTimingPushScheduler
 import com.example.notifications.DailyPanchangNotificationScheduler
 import com.example.notifications.FestivalAlertScheduler
 import com.example.notifications.FestivalNotificationHelper
 import com.example.notifications.MuhuratAlertScheduler
 import com.example.notifications.OdiaCalendarSyncScheduler
+import com.example.notifications.PushTopicSubscriptionManager
+import com.example.notifications.ScheduledAuspiciousPush
 import com.example.notifications.UpcomingMuhuratReminder
 import com.example.notifications.WatchBridgeNotificationHelper
 import com.example.notifications.WatchBridgePrefsState
@@ -355,6 +363,38 @@ class CalendarViewModel(
     val isCheckingMuhuratAlerts: StateFlow<Boolean> =
         _isCheckingMuhuratAlerts.asStateFlow()
 
+    private val _enabledAuspiciousPushWindows = MutableStateFlow(
+        guestStore.getEnabledAuspiciousPushWindows()
+    )
+    val enabledAuspiciousPushWindows: StateFlow<Set<AuspiciousPushWindow>> =
+        _enabledAuspiciousPushWindows.asStateFlow()
+
+    private val _auspiciousPushLeadMinutes = MutableStateFlow(
+        guestStore.getAuspiciousPushLeadMinutes()
+    )
+    val auspiciousPushLeadMinutes: StateFlow<Int> =
+        _auspiciousPushLeadMinutes.asStateFlow()
+
+    private val _fcmPushEnabled = MutableStateFlow(
+        guestStore.getFcmPushEnabled()
+    )
+    val fcmPushEnabled: StateFlow<Boolean> =
+        _fcmPushEnabled.asStateFlow()
+
+    private val _subscribedFcmTopics = MutableStateFlow(
+        guestStore.getSubscribedFcmTopics()
+    )
+    val subscribedFcmTopics: StateFlow<Set<String>> =
+        _subscribedFcmTopics.asStateFlow()
+
+    private val _scheduledAuspiciousPushQueue = MutableStateFlow<List<ScheduledAuspiciousPush>>(emptyList())
+    val scheduledAuspiciousPushQueue: StateFlow<List<ScheduledAuspiciousPush>> =
+        _scheduledAuspiciousPushQueue.asStateFlow()
+
+    private val _isTestingAuspiciousPush = MutableStateFlow(false)
+    val isTestingAuspiciousPush: StateFlow<Boolean> =
+        _isTestingAuspiciousPush.asStateFlow()
+
     private val _lastCloudSyncEpochMs = MutableStateFlow(0L)
     val lastCloudSyncEpochMs: StateFlow<Long> = _lastCloudSyncEpochMs.asStateFlow()
 
@@ -545,17 +585,50 @@ class CalendarViewModel(
                 initialTodayPanchang
             )
 
+    private val offlineRoomRepository = OfflinePanchangFestivalRepository.getInstance(appContext)
+
+    val offlineRoomCacheStats: StateFlow<OfflineRoomCacheStats> =
+        offlineRoomRepository.observeCacheStats()
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                OfflineRoomCacheStats()
+            )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val roomCachedFestivalsForYear: StateFlow<List<HolidayRecord>> =
+        combine(_selectedState, _displayedYear) { state, year -> state to year }
+            .flatMapLatest { (state, year) ->
+                offlineRoomRepository.observeCachedFestivals(state, year)
+            }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                emptyList()
+            )
+
     val allStateHolidaysForYear: StateFlow<List<HolidayRecord>> =
         combine(
             _displayedYear,
             _selectedState,
             selectedLanguage,
             stateHolidayFetchState,
-            communityCalendarFetchState
-        ) { year, state, lang, fetchState, commState ->
+            communityCalendarFetchState,
+            roomCachedFestivalsForYear
+        ) { args ->
+            @Suppress("UNCHECKED_CAST")
+            val year = args[0] as Int
+            val state = args[1] as IndianState
+            val lang = args[2] as IndianLanguage
+            val fetchState = args[3] as StateHolidayFetchState
+            val commState = args[4] as CommunityCalendarFetchState
+            @Suppress("UNCHECKED_CAST")
+            val roomCached = args[5] as List<HolidayRecord>
+
+            val fetchedAndRoom = (fetchState.holidaysFor(state, year) + roomCached).distinctBy { it.id }
             val stateMerged = HolidayDatabase.mergeCuratedAndFetchedHolidays(
                 curated = HolidayDatabase.allHolidays,
-                fetched = fetchState.holidaysFor(state, year),
+                fetched = fetchedAndRoom,
                 state = state,
                 year = year
             )
@@ -1334,15 +1407,10 @@ class CalendarViewModel(
         return try {
             val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return true
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val active = cm.activeNetwork ?: return false
-                val caps = cm.getNetworkCapabilities(active) ?: return false
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            } else {
-                @Suppress("DEPRECATION")
-                cm.activeNetworkInfo?.isConnected == true
-            }
+            val active = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(active) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         } catch (_: Exception) {
             true
         }
@@ -1373,6 +1441,44 @@ class CalendarViewModel(
             )
             OdiaCalendarSyncScheduler.syncSchedule(appContext, odiaEnabled)
             AppDailyAutoSyncScheduler.syncDailySchedule(appContext, appAutoUpdate)
+            val queue = AuspiciousTimingPushScheduler.syncAllTimedPushes(appContext)
+            val topics = PushTopicSubscriptionManager.syncSubscriptions(appContext)
+            _scheduledAuspiciousPushQueue.value = queue
+            _subscribedFcmTopics.value = topics
+
+            // Seed local Room SQLite fallback cache with rolling Daily Panchang + current year festivals
+            runCatching {
+                val anchor = _locationAnchor.value
+                offlineRoomRepository.warmOfflineWindow(
+                    centerYear = today.year,
+                    centerMonth = today.month,
+                    centerDay = today.day,
+                    language = selectedLanguage.value,
+                    state = _selectedState.value,
+                    latitude = anchor.latitude,
+                    longitude = anchor.longitude,
+                    locationLabel = anchor.locality ?: _selectedState.value.displayName,
+                    isGpsLocation = anchor.isGpsLocation,
+                    daysBefore = 7,
+                    daysAfter = 23
+                )
+            }.onFailure { err ->
+                Log.w(TAG, "Background Room cache warm skipped", err)
+            }
+        }
+
+        // Persist every viewed Daily Panchang calculation into the local Room fallback cache
+        viewModelScope.launch(Dispatchers.IO) {
+            selectedDatePanchang.collect { info ->
+                runCatching {
+                    offlineRoomRepository.cacheCalculatedPanchang(
+                        panchang = info,
+                        languageCode = _selectedLanguageCode.value,
+                        state = _selectedState.value,
+                        sourceTag = CachedDailyPanchangEntity.SOURCE_OFFLINE_CALC
+                    )
+                }
+            }
         }
 
         if (currentUserId != null && repository != null) {
@@ -1514,6 +1620,8 @@ class CalendarViewModel(
         _hasSelectedLanguage.value = true
         I18nLocaleManager.syncAndroidAppLocale(appContext, normalized)
         persistSettings()
+        FestivalNotificationHelper.createNotificationChannel(appContext, normalized)
+        syncTimedAuspiciousPushesAndTopics()
         PanchangAppWidgetProvider.refreshAllWidgets(appContext)
         syncWatchBridgeIfStaleOrForced(force = false)
         val resolvedLang = IndianLanguageRegistry.byCode(normalized)
@@ -1540,6 +1648,8 @@ class CalendarViewModel(
             _actionMessage.value = "App language pinned to ${resolvedLang.nativeName} (${resolvedLang.englishName})"
         }
         persistSettings()
+        FestivalNotificationHelper.createNotificationChannel(appContext, _selectedLanguageCode.value)
+        syncTimedAuspiciousPushesAndTopics()
         PanchangAppWidgetProvider.refreshAllWidgets(appContext)
         if (appAutoSyncStore.currentState().autoUpdateEnabled) {
             syncDailyPanjikaNow(force = false)
@@ -1604,6 +1714,7 @@ class CalendarViewModel(
             appContext,
             _notificationsEnabled.value && appAutoSyncStore.currentState().autoSyncEnabled
         )
+        syncTimedAuspiciousPushesAndTopics()
         if (appAutoSyncStore.currentState().autoUpdateEnabled) {
             syncDailyPanjikaNow(force = false)
             fetchStateHolidaysNow(state = state, year = _displayedYear.value, force = false)
@@ -1699,6 +1810,7 @@ class CalendarViewModel(
             regionalOnly = _regionalOnlyAlerts.value
         )
         FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
+        syncTimedAuspiciousPushesAndTopics()
     }
 
     fun toggleNotificationReligion(religion: HolidayReligion) {
@@ -1749,6 +1861,7 @@ class CalendarViewModel(
             enabled = enabled,
             targetHourOfDay = safeHour
         )
+        syncTimedAuspiciousPushesAndTopics()
     }
 
     fun triggerImmediateDailyPanchangNotification() {
@@ -1786,6 +1899,7 @@ class CalendarViewModel(
             ceremonies = _muhuratAlertCeremonies.value
         )
         MuhuratAlertScheduler.syncPeriodicSchedule(appContext, enabled)
+        syncTimedAuspiciousPushesAndTopics()
     }
 
     fun toggleMuhuratAlertCeremony(ceremony: MuhuratCeremony) {
@@ -1800,6 +1914,194 @@ class CalendarViewModel(
             ceremonies = updated
         )
         MuhuratAlertScheduler.syncPeriodicSchedule(appContext, _muhuratNotificationsEnabled.value)
+    }
+
+    fun toggleAuspiciousPushWindow(window: AuspiciousPushWindow) {
+        val updated = _enabledAuspiciousPushWindows.value.toMutableSet().apply {
+            if (!add(window)) remove(window)
+        }
+        _enabledAuspiciousPushWindows.value = updated
+        guestStore.saveEnabledAuspiciousPushWindows(updated)
+        if (updated.isNotEmpty() && (!_muhuratNotificationsEnabled.value || !_muhuratIncludeDailyWindows.value)) {
+            _muhuratNotificationsEnabled.value = true
+            _muhuratIncludeDailyWindows.value = true
+            guestStore.saveMuhuratNotificationPreferences(
+                enabled = true,
+                leadDays = _muhuratNotificationLeadDays.value,
+                includeDailyWindows = true,
+                ceremonies = _muhuratAlertCeremonies.value
+            )
+        }
+        syncTimedAuspiciousPushesAndTopics()
+        _actionMessage.value = if (window in updated) {
+            "${window.englishTitle} push alerts enabled (${_auspiciousPushLeadMinutes.value} min before)"
+        } else {
+            "${window.englishTitle} push alerts paused"
+        }
+    }
+
+    fun selectAuspiciousPushLeadMinutes(leadMinutes: Int) {
+        val safe = leadMinutes.coerceIn(0, 60)
+        _auspiciousPushLeadMinutes.value = safe
+        guestStore.saveAuspiciousPushLeadMinutes(safe)
+        syncTimedAuspiciousPushesAndTopics()
+        _actionMessage.value = if (safe == 0) {
+            "Auspicious timing push alerts set for exact start time"
+        } else {
+            "Auspicious timing push alerts set for $safe min before start"
+        }
+    }
+
+    fun toggleFcmCloudPush(enabled: Boolean) {
+        _fcmPushEnabled.value = enabled
+        guestStore.saveFcmPushEnabled(enabled)
+        syncTimedAuspiciousPushesAndTopics()
+        _actionMessage.value = if (enabled) {
+            "FCM push channels active for festival reminders, daily Panchang updates & Abhijit Muhurat"
+        } else {
+            "FCM push topics paused (on-device scheduled alerts stay active)"
+        }
+    }
+
+    fun triggerImmediateAuspiciousTimingPush(
+        window: AuspiciousPushWindow = AuspiciousPushWindow.ABHIJIT_MUHURAT
+    ) {
+        val workId = AuspiciousTimingPushScheduler.triggerImmediateWindowPush(appContext, window)
+        viewModelScope.launch {
+            _isTestingAuspiciousPush.value = true
+            try {
+                AuspiciousTimingPushScheduler.observeImmediateWorkInfo(appContext, workId).collect { info ->
+                    val summary = AuspiciousTimingPushScheduler.workSummaryFrom(info)
+                    if (summary != null) {
+                        _actionMessage.value = summary
+                        _isTestingAuspiciousPush.value = false
+                        return@collect
+                    }
+                }
+            } finally {
+                _isTestingAuspiciousPush.value = false
+            }
+        }
+    }
+
+    fun triggerFcmFestivalReminderChannelPreview() {
+        viewModelScope.launch(Dispatchers.Default) {
+            val lang = selectedLanguage.value
+            val state = _selectedState.value
+            val upcoming = HolidayDatabase.upcomingHolidaysWithinDays(
+                fromCalendar = Calendar.getInstance(),
+                withinDays = 90,
+                state = state,
+                regionalOnly = _regionalOnlyAlerts.value,
+                enabledReligions = _notificationReligions.value
+            ).firstOrNull()
+            val (title, body, dateIso) = if (upcoming != null) {
+                val formatted = FestivalNotificationHelper.formatFestivalNotificationContent(
+                    holiday = upcoming.holiday,
+                    languageCode = lang.code,
+                    useNativeNumerals = _useNativeNumerals.value,
+                    state = state,
+                    daysUntil = upcoming.daysUntil
+                )
+                Triple("🪔 ${formatted.title}", formatted.bigTextBody, upcoming.holiday.dateIso())
+            } else {
+                Triple(
+                    "🪔 Festival Reminders Channel (${lang.nativeName})",
+                    "FCM Festival Reminders channel is ready for ${state.displayName} observances and national holidays.",
+                    CalendarDate.today().toIso()
+                )
+            }
+            val posted = FestivalNotificationHelper.postRemotePushNotification(
+                context = appContext,
+                title = title,
+                body = body,
+                channelId = FestivalNotificationHelper.CHANNEL_ID,
+                dateIso = dateIso,
+                openTab = FestivalNotificationHelper.TAB_FESTIVALS
+            )
+            _actionMessage.value = if (posted) {
+                "Test push sent to Festival Reminders FCM channel (${lang.nativeName})"
+            } else {
+                "Enable notification permission to preview Festival Reminders FCM channel"
+            }
+        }
+    }
+
+    fun triggerFcmDailyPanchangChannelPreview() {
+        viewModelScope.launch(Dispatchers.Default) {
+            val now = Calendar.getInstance()
+            val year = now.get(Calendar.YEAR)
+            val month = now.get(Calendar.MONTH) + 1
+            val day = now.get(Calendar.DAY_OF_MONTH)
+            val lang = selectedLanguage.value
+            val state = _selectedState.value
+            val anchor = _locationAnchor.value
+            val panchang = PanchangEngine.computeForDate(
+                year = year,
+                monthOneBased = month,
+                day = day,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude,
+                locationLabel = anchor.locality ?: state.displayName,
+                isGpsLocation = anchor.isGpsLocation
+            )
+            val almanac = RegionalPanjikaCatalog.resolveAlmanac(
+                lang.code,
+                guestStore.getSelectedPanjika(lang.code)
+            )
+            val todayHolidays = HolidayDatabase.holidaysForDate(year, month, day, state)
+            val formatted = FestivalNotificationHelper.formatDailyPanchangNotificationContent(
+                year = year,
+                monthOneBased = month,
+                day = day,
+                panchang = panchang,
+                languageCode = lang.code,
+                useNativeNumerals = _useNativeNumerals.value,
+                almanacName = almanac.nativeName,
+                todayFestivals = todayHolidays
+            )
+            val posted = FestivalNotificationHelper.postRemotePushNotification(
+                context = appContext,
+                title = formatted.title,
+                body = formatted.bigTextBody,
+                channelId = FestivalNotificationHelper.DAILY_PANCHANG_CHANNEL_ID,
+                dateIso = formatted.dateIso,
+                openTab = FestivalNotificationHelper.TAB_PANJIKA
+            )
+            _actionMessage.value = if (posted) {
+                "Test push sent to Daily Panchang FCM channel (${lang.nativeName})"
+            } else {
+                "Enable notification permission to preview Daily Panchang FCM channel"
+            }
+        }
+    }
+
+    fun syncTimedAuspiciousPushesAndTopics() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val queue = AuspiciousTimingPushScheduler.syncAllTimedPushes(appContext)
+            val fallbackPreview = if (queue.isNotEmpty()) {
+                queue
+            } else if (_enabledAuspiciousPushWindows.value.isNotEmpty()) {
+                val anchor = guestStore.getSavedLocationAnchor()
+                AuspiciousTimingPushEngine.buildUpcomingPushQueue(
+                    enabledWindows = _enabledAuspiciousPushWindows.value,
+                    leadMinutes = _auspiciousPushLeadMinutes.value,
+                    languageCode = _selectedLanguageCode.value,
+                    state = _selectedState.value,
+                    useNativeNumerals = _useNativeNumerals.value,
+                    latitude = anchor?.latitude,
+                    longitude = anchor?.longitude,
+                    locality = anchor?.locality
+                )
+            } else {
+                emptyList()
+            }
+            val topics = PushTopicSubscriptionManager.syncSubscriptions(appContext)
+            _scheduledAuspiciousPushQueue.value = fallbackPreview
+            _subscribedFcmTopics.value = topics
+        }
     }
 
     fun triggerImmediateMuhuratAlertCheck() {
@@ -2054,6 +2356,7 @@ class CalendarViewModel(
         force: Boolean
     ) {
         if (!force && (!isNetworkAvailable() || !isCooldownElapsed(lastStateHolidayFailureMs))) {
+            runCatching { offlineRoomRepository.getOrSeedFestivalsForStateAndYear(state, year) }
             return
         }
         val result = stateHolidayRepository.fetchOrRefresh(
@@ -2065,18 +2368,68 @@ class CalendarViewModel(
         result.fold(
             onSuccess = { list ->
                 lastStateHolidayFailureMs = 0L
+                runCatching {
+                    offlineRoomRepository.cacheFestivalsForBucket(state, year, list)
+                }
                 if (force) {
-                    _actionMessage.value = "Loaded ${list.size} ${state.displayName} regional & religious holidays ($year)"
+                    _actionMessage.value = "Loaded ${list.size} ${state.displayName} holidays ($year) & cached offline in Room"
                 }
             },
             onFailure = { err ->
                 lastStateHolidayFailureMs = System.currentTimeMillis()
+                val offlineRecords = runCatching {
+                    offlineRoomRepository.getOrSeedFestivalsForStateAndYear(state, year)
+                }.getOrDefault(emptyList())
                 if (force) {
-                    _actionMessage.value = err.localizedMessage?.takeIf { it.isNotBlank() }
-                        ?: "Showing curated holidays for ${state.displayName}"
+                    _actionMessage.value = if (offlineRecords.isNotEmpty()) {
+                        "Offline Room fallback active: ${offlineRecords.size} ${state.displayName} holidays ($year)"
+                    } else {
+                        err.localizedMessage?.takeIf { it.isNotBlank() }
+                            ?: "Showing curated holidays for ${state.displayName}"
+                    }
                 }
             }
         )
+    }
+
+    fun warmOfflineRoomDatabaseNow() {
+        viewModelScope.launch {
+            val lang = selectedLanguage.value
+            val state = _selectedState.value
+            val anchor = _locationAnchor.value
+            val date = _selectedDate.value
+            val res = runCatching {
+                offlineRoomRepository.warmOfflineWindow(
+                    centerYear = _displayedYear.value,
+                    centerMonth = date.month,
+                    centerDay = date.day,
+                    language = lang,
+                    state = state,
+                    latitude = anchor.latitude,
+                    longitude = anchor.longitude,
+                    locationLabel = anchor.locality ?: state.displayName,
+                    isGpsLocation = anchor.isGpsLocation,
+                    daysBefore = 15,
+                    daysAfter = 30
+                )
+            }
+            res.fold(
+                onSuccess = { summary ->
+                    _actionMessage.value =
+                        "Saved ${summary.cachedPanchangCount} Panchang days (${summary.languageNativeName}) & ${summary.cachedFestivalCount} festivals to Room offline DB"
+                },
+                onFailure = { err ->
+                    _actionMessage.value = err.localizedMessage ?: "Unable to pre-cache offline Room data"
+                }
+            )
+        }
+    }
+
+    fun clearOfflineRoomCacheNow() {
+        viewModelScope.launch {
+            runCatching { offlineRoomRepository.clearAllCache() }
+            _actionMessage.value = "Cleared local Room offline cache"
+        }
     }
 
     fun selectCommunity(community: IndianCommunity) {
@@ -2563,6 +2916,12 @@ class CalendarViewModel(
                     enabled = dailyEnabled,
                     targetHourOfDay = dailyHour
                 )
+                val queue = AuspiciousTimingPushScheduler.syncAllTimedPushes(appContext)
+                val topics = PushTopicSubscriptionManager.syncSubscriptions(appContext)
+                if (queue.isNotEmpty()) {
+                    _scheduledAuspiciousPushQueue.value = queue
+                }
+                _subscribedFcmTopics.value = topics
             }
             syncWatchBridgeIfStaleOrForced(force = false)
             if (currentUserId != null && repository != null) {
@@ -3242,7 +3601,25 @@ class CalendarViewModel(
         val requestKey = "${targetIso}_${lang.code}_${locationLabel}_${chosenAlmanac.id}"
 
         if (!force) {
-            if (!isNetworkAvailable()) return
+            if (!isNetworkAvailable()) {
+                viewModelScope.launch {
+                    val offlineFallback = offlineRoomRepository.getOrBuildOfflineAiPanchangFallback(
+                        year = targetDate.year,
+                        monthOneBased = targetDate.month,
+                        day = targetDate.day,
+                        language = lang,
+                        state = state,
+                        locationLabel = locationLabel,
+                        almanacName = "${chosenAlmanac.name} (${chosenAlmanac.nativeName})",
+                        latitude = anchor.latitude,
+                        longitude = anchor.longitude,
+                        isGpsLocation = anchor.isGpsLocation
+                    )
+                    lastAiPanchangKey = requestKey
+                    _aiDailyPanchangState.value = AiDailyPanchangUiState.Success(offlineFallback)
+                }
+                return
+            }
             if (_aiDailyPanchangState.value is AiDailyPanchangUiState.Loading) return
             if (lastAiPanchangKey == requestKey && _aiDailyPanchangState.value is AiDailyPanchangUiState.Success) {
                 return
@@ -3252,6 +3629,23 @@ class CalendarViewModel(
         aiPanchangJob?.cancel()
         aiPanchangJob = viewModelScope.launch {
             _aiDailyPanchangState.value = AiDailyPanchangUiState.Loading
+            if (!isNetworkAvailable()) {
+                val offlineFallback = offlineRoomRepository.getOrBuildOfflineAiPanchangFallback(
+                    year = targetDate.year,
+                    monthOneBased = targetDate.month,
+                    day = targetDate.day,
+                    language = lang,
+                    state = state,
+                    locationLabel = locationLabel,
+                    almanacName = "${chosenAlmanac.name} (${chosenAlmanac.nativeName})",
+                    latitude = anchor.latitude,
+                    longitude = anchor.longitude,
+                    isGpsLocation = anchor.isGpsLocation
+                )
+                lastAiPanchangKey = requestKey
+                _aiDailyPanchangState.value = AiDailyPanchangUiState.Success(offlineFallback)
+                return@launch
+            }
             try {
                 val details = bharatAiService.fetchDailyPanchangDetails(
                     dateIso = targetIso,
@@ -3262,13 +3656,50 @@ class CalendarViewModel(
                 )
                 lastAiPanchangKey = requestKey
                 _aiDailyPanchangState.value = AiDailyPanchangUiState.Success(details)
+                runCatching {
+                    val base = PanchangEngine.computeForDate(
+                        year = targetDate.year,
+                        monthOneBased = targetDate.month,
+                        day = targetDate.day,
+                        language = lang,
+                        state = state,
+                        latitude = anchor.latitude,
+                        longitude = anchor.longitude,
+                        locationLabel = locationLabel,
+                        isGpsLocation = anchor.isGpsLocation
+                    )
+                    offlineRoomRepository.cacheAiPanchangDetails(
+                        details = details,
+                        basePanchang = base,
+                        state = state
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to fetch AI Panchang for $targetIso", e)
-                val msg = e.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "Unable to fetch AI Panchang details for $targetIso."
-                _aiDailyPanchangState.value = AiDailyPanchangUiState.Error(msg)
+                Log.w(TAG, "Online AI Panchang unavailable for $targetIso; serving Room offline fallback", e)
+                val offlineFallback = runCatching {
+                    offlineRoomRepository.getOrBuildOfflineAiPanchangFallback(
+                        year = targetDate.year,
+                        monthOneBased = targetDate.month,
+                        day = targetDate.day,
+                        language = lang,
+                        state = state,
+                        locationLabel = locationLabel,
+                        almanacName = "${chosenAlmanac.name} (${chosenAlmanac.nativeName})",
+                        latitude = anchor.latitude,
+                        longitude = anchor.longitude,
+                        isGpsLocation = anchor.isGpsLocation
+                    )
+                }.getOrNull()
+                if (offlineFallback != null) {
+                    lastAiPanchangKey = requestKey
+                    _aiDailyPanchangState.value = AiDailyPanchangUiState.Success(offlineFallback)
+                } else {
+                    val msg = e.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Unable to fetch AI Panchang details for $targetIso."
+                    _aiDailyPanchangState.value = AiDailyPanchangUiState.Error(msg)
+                }
             }
         }
     }
@@ -3313,6 +3744,7 @@ class CalendarViewModel(
             useNativeNumerals = _useNativeNumerals.value
         )
         PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+        syncTimedAuspiciousPushesAndTopics()
         if (currentUserId != null && repository != null && appAutoSyncStore.currentState().autoSyncEnabled) {
             viewModelScope.launch {
                 val res = repository.saveUserSettings(

@@ -73,7 +73,7 @@ object LongWeekendPlannerEngine {
                     results.add(
                         LongWeekendOpportunity(
                             id = "lw_natural_${startIso}_${endIso}",
-                            title = "${includedHolidays.first()} Long Weekend",
+                            title = "${includedHolidays.firstOrNull() ?: "Holiday"} Long Weekend",
                             startIso = startIso,
                             endIso = endIso,
                             totalDaysOff = length,
@@ -125,7 +125,7 @@ object LongWeekendPlannerEngine {
                 results.add(
                     LongWeekendOpportunity(
                         id = "lw_bridge_${formatIso(startCal)}_${formatIso(endCal)}",
-                        title = "${includedHolidays.first()} Smart $totalDays-Day Break",
+                        title = "${includedHolidays.firstOrNull() ?: "Holiday"} Smart $totalDays-Day Break",
                         startIso = formatIso(startCal),
                         endIso = formatIso(endCal),
                         totalDaysOff = totalDays,

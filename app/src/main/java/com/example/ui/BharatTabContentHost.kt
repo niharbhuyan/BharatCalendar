@@ -8,6 +8,7 @@ import com.example.data.ai.CulturalWisdomTopic
 import com.example.data.ai.FestivalLookupScope
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.firebase.EventCategory
+import com.example.data.holidays.PanchangEngine
 import com.example.data.panchang.MuhuratCeremony
 import com.example.viewmodel.AiQueryMode
 import com.example.viewmodel.AiStudioViewModel
@@ -27,6 +28,7 @@ internal fun BharatTabContentHost(
     showOdiaCalendars: Boolean,
     onShowOdiaCalendarsChange: (Boolean) -> Unit,
     onOpenPrimaryTab: (AppTab) -> Unit,
+    onOpenChoghadiyaHora: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onTriggerGoogleSignIn: () -> Unit,
     onSignOut: () -> Unit,
@@ -76,11 +78,18 @@ internal fun BharatTabContentHost(
             calendarViewModel = calendarViewModel,
             aiViewModel = aiViewModel,
             onOpenPrimaryTab = onOpenPrimaryTab,
+            onOpenChoghadiyaHora = onOpenChoghadiyaHora,
             onShowOdiaCalendarsChange = onShowOdiaCalendarsChange,
             onTriggerLocationDetect = onTriggerLocationDetect,
             onRunWithNotificationPermission = onRunWithNotificationPermission,
             onOpenOtherLanguages = onOpenOtherLanguages,
             onOpenAllLanguagesPanjikas = onOpenAllLanguagesPanjikas
+        )
+
+        AppTab.CHOGHADIYA_HORA -> ChoghadiyaHoraTabRoute(
+            calendarViewModel = calendarViewModel,
+            onTriggerLocationDetect = onTriggerLocationDetect,
+            onRunWithNotificationPermission = onRunWithNotificationPermission
         )
 
         AppTab.SETTINGS -> SettingsTabRoute(
@@ -168,6 +177,10 @@ private fun CalendarTabRoute(
     val selectedFamilyCircle by calendarViewModel.selectedFamilyCircle.collectAsStateWithLifecycle()
     val familyCircleEvents by calendarViewModel.familyCircleEvents.collectAsStateWithLifecycle()
     val isFamilyCircleBusy by calendarViewModel.isFamilyCircleBusy.collectAsStateWithLifecycle()
+    val enabledAuspiciousPushWindows by calendarViewModel.enabledAuspiciousPushWindows.collectAsStateWithLifecycle()
+    val auspiciousPushLeadMinutes by calendarViewModel.auspiciousPushLeadMinutes.collectAsStateWithLifecycle()
+    val isTestingAuspiciousPush by calendarViewModel.isTestingAuspiciousPush.collectAsStateWithLifecycle()
+    val abhijitPushEnabled = com.example.notifications.AuspiciousPushWindow.ABHIJIT_MUHURAT in enabledAuspiciousPushWindows
 
     CalendarScreen(
         language = language,
@@ -277,6 +290,31 @@ private fun CalendarTabRoute(
         onTriggerDailyPanchangNotificationNow = {
             onRunWithNotificationPermission {
                 calendarViewModel.triggerImmediateDailyPanchangNotification()
+            }
+        },
+        abhijitPushEnabled = abhijitPushEnabled,
+        auspiciousPushLeadMinutes = auspiciousPushLeadMinutes,
+        isSendingAbhijitPush = isTestingAuspiciousPush,
+        onToggleAbhijitPush = { enable ->
+            if (enable) {
+                onRunWithNotificationPermission {
+                    if (!abhijitPushEnabled) {
+                        calendarViewModel.toggleAuspiciousPushWindow(
+                            com.example.notifications.AuspiciousPushWindow.ABHIJIT_MUHURAT
+                        )
+                    }
+                }
+            } else if (abhijitPushEnabled) {
+                calendarViewModel.toggleAuspiciousPushWindow(
+                    com.example.notifications.AuspiciousPushWindow.ABHIJIT_MUHURAT
+                )
+            }
+        },
+        onTriggerAbhijitPushNow = {
+            onRunWithNotificationPermission {
+                calendarViewModel.triggerImmediateAuspiciousTimingPush(
+                    com.example.notifications.AuspiciousPushWindow.ABHIJIT_MUHURAT
+                )
             }
         },
         lunarAnniversaries = resolvedLunarAnniversaries,
@@ -631,7 +669,21 @@ private fun FestivalsTabRoute(
         onSelectYatraRegion = calendarViewModel::selectYatraRegion,
         onYatraSearchQueryChange = calendarViewModel::setYatraSearchQuery,
         onToggleYatraPackingItem = calendarViewModel::toggleYatraPackingItem,
-        onSaveYatraReminder = calendarViewModel::saveYatraReminder
+        onSaveYatraReminder = calendarViewModel::saveYatraReminder,
+        onSelectLanguage = calendarViewModel::selectLanguage,
+        onToggleNativeNumerals = calendarViewModel::toggleNativeNumerals,
+        onSaveDatabaseReminder = { title, notes, dateIso ->
+            calendarViewModel.addOrUpdateEvent(
+                existingEventId = null,
+                title = title,
+                notes = notes,
+                dateIso = dateIso,
+                timeLabel = "07:00 AM",
+                category = com.example.data.firebase.EventCategory.FESTIVAL,
+                reminderEnabled = true,
+                reminderLeadDays = 1
+            )
+        }
     )
 }
 
@@ -653,6 +705,12 @@ private fun AiPanditTabRoute(
     val culturalQaInput by aiViewModel.culturalQaInput.collectAsStateWithLifecycle()
     val culturalQaState by aiViewModel.culturalQaState.collectAsStateWithLifecycle()
     val culturalQaThread by aiViewModel.culturalQaThread.collectAsStateWithLifecycle()
+    val kundaliDailyCompatibility by calendarViewModel.kundaliDailyCompatibility.collectAsStateWithLifecycle()
+    val kundliPartner1 by aiViewModel.kundliPartner1.collectAsStateWithLifecycle()
+    val kundliPartner2 by aiViewModel.kundliPartner2.collectAsStateWithLifecycle()
+    val kundliRelationType by aiViewModel.kundliRelationType.collectAsStateWithLifecycle()
+    val kundliFocusQuestion by aiViewModel.kundliFocusQuestion.collectAsStateWithLifecycle()
+    val kundliAiState by aiViewModel.kundliAiState.collectAsStateWithLifecycle()
 
     val panchangSummary =
         "${panchang.dateIso}: ${panchang.hinduMasaName}, Tithi ${panchang.tithiName} (${panchang.pakshaName}), Nakshatra ${panchang.nakshatraName}, Yoga ${panchang.yogaName}, Karana ${panchang.karanaName}, Abhijit Muhurat ${panchang.abhijitMuhurat}, Rahu Kaal ${panchang.rahuKaal}"
@@ -706,7 +764,32 @@ private fun AiPanditTabRoute(
                 panchangContext = panchangSummary
             )
         },
-        onClearCulturalQaThread = aiViewModel::clearCulturalQaThread
+        onClearCulturalQaThread = aiViewModel::clearCulturalQaThread,
+        userRashi = kundaliDailyCompatibility.userRashi,
+        userNakshatraIndex = kundaliDailyCompatibility.userNakshatraIndex,
+        kundliPartner1 = kundliPartner1,
+        kundliPartner2 = kundliPartner2,
+        kundliRelationType = kundliRelationType,
+        kundliFocusQuestion = kundliFocusQuestion,
+        kundliAiState = kundliAiState,
+        onUpdateKundliPartner1 = aiViewModel::updateKundliPartner1,
+        onUpdateKundliPartner2 = aiViewModel::updateKundliPartner2,
+        onSwapKundliPartners = aiViewModel::swapKundliPartners,
+        onSelectKundliRelationType = aiViewModel::selectKundliRelationType,
+        onKundliFocusQuestionChange = aiViewModel::setKundliFocusQuestion,
+        onUseMyChartForKundliPartner1 = {
+            aiViewModel.applyUserChartToKundliPartner1(
+                rashi = kundaliDailyCompatibility.userRashi,
+                nakshatraIndex = kundaliDailyCompatibility.userNakshatraIndex
+            )
+        },
+        onAnalyzeKundliWithGemini = { matchResult ->
+            aiViewModel.analyzeKundliCompatibility(
+                matchResult = matchResult,
+                language = language,
+                state = selectedState
+            )
+        }
     )
 }
 
@@ -717,6 +800,8 @@ private fun CardStudioTabRoute(
     onOpenOtherLanguages: () -> Unit
 ) {
     val language by calendarViewModel.selectedLanguage.collectAsStateWithLifecycle()
+    val selectedState by calendarViewModel.selectedState.collectAsStateWithLifecycle()
+    val selectedDatePanchang by calendarViewModel.selectedDatePanchang.collectAsStateWithLifecycle()
     val monthHolidays by calendarViewModel.monthHolidays.collectAsStateWithLifecycle()
     val filteredYearHolidays by calendarViewModel.filteredYearHolidays.collectAsStateWithLifecycle()
     val filteredOdiaFestivals by calendarViewModel.filteredOdiaFestivals.collectAsStateWithLifecycle()
@@ -732,6 +817,8 @@ private fun CardStudioTabRoute(
     val senderName by aiViewModel.senderName.collectAsStateWithLifecycle()
     val artStyle by aiViewModel.artStyle.collectAsStateWithLifecycle()
     val cardOverlayTheme by aiViewModel.cardOverlayTheme.collectAsStateWithLifecycle()
+    val instantTemplate by aiViewModel.instantTemplate.collectAsStateWithLifecycle()
+    val includePanchangStamp by aiViewModel.includePanchangStamp.collectAsStateWithLifecycle()
     val wishTone by aiViewModel.wishTone.collectAsStateWithLifecycle()
     val traditionalSalutationText by aiViewModel.traditionalSalutationText.collectAsStateWithLifecycle()
     val aiWishSuggestions by aiViewModel.aiWishSuggestions.collectAsStateWithLifecycle()
@@ -742,6 +829,24 @@ private fun CardStudioTabRoute(
     val artResolution by aiViewModel.resolution.collectAsStateWithLifecycle()
     val artAspectRatio by aiViewModel.aspectRatio.collectAsStateWithLifecycle()
     val imageState by aiViewModel.imageState.collectAsStateWithLifecycle()
+
+    val panchangBadgeLine = remember(selectedCardFestival?.dateIso, selectedDatePanchang, language.code, selectedState) {
+        val festIso = selectedCardFestival?.dateIso
+        val info = if (!festIso.isNullOrBlank()) {
+            val parts = festIso.split("-")
+            val y = parts.getOrNull(0)?.toIntOrNull()
+            val m = parts.getOrNull(1)?.toIntOrNull()
+            val d = parts.getOrNull(2)?.toIntOrNull()
+            if (y != null && m != null && d != null) {
+                PanchangEngine.computeForDate(y, m, d, language, selectedState)
+            } else {
+                selectedDatePanchang
+            }
+        } else {
+            selectedDatePanchang
+        }
+        "${info.tithiName} (${info.pakshaName}) · ${info.nakshatraName} · Abhijit ${info.abhijitMuhurat}"
+    }
 
     CardStudioScreen(
         language = language,
@@ -784,7 +889,13 @@ private fun CardStudioTabRoute(
         onArtEditInstructionChange = aiViewModel::setArtEditInstruction,
         onRefineArtwork = aiViewModel::refineGeneratedArtwork,
         onSelectLanguage = calendarViewModel::selectLanguage,
-        onOpenAllLanguages = onOpenOtherLanguages
+        onOpenAllLanguages = onOpenOtherLanguages,
+        instantTemplate = instantTemplate,
+        includePanchangStamp = includePanchangStamp,
+        panchangBadgeLine = panchangBadgeLine,
+        onInstantTemplateChange = aiViewModel::setInstantTemplate,
+        onIncludePanchangStampChange = aiViewModel::setIncludePanchangStamp,
+        onResetToInstantTemplate = aiViewModel::resetToInstantTemplate
     )
 }
 
@@ -793,6 +904,7 @@ private fun PanjikaTabRoute(
     calendarViewModel: CalendarViewModel,
     aiViewModel: AiStudioViewModel,
     onOpenPrimaryTab: (AppTab) -> Unit,
+    onOpenChoghadiyaHora: () -> Unit,
     onShowOdiaCalendarsChange: (Boolean) -> Unit,
     onTriggerLocationDetect: (Boolean) -> Unit,
     onRunWithNotificationPermission: (() -> Unit) -> Unit,
@@ -821,6 +933,11 @@ private fun PanjikaTabRoute(
     val todayDishaShool by calendarViewModel.todayDishaShool.collectAsStateWithLifecycle()
     val watchComplicationSnapshot by calendarViewModel.watchComplicationSnapshot.collectAsStateWithLifecycle()
     val watchBridgePrefs by calendarViewModel.watchBridgePrefs.collectAsStateWithLifecycle()
+    val kundliPartner1 by aiViewModel.kundliPartner1.collectAsStateWithLifecycle()
+    val kundliPartner2 by aiViewModel.kundliPartner2.collectAsStateWithLifecycle()
+    val kundliRelationType by aiViewModel.kundliRelationType.collectAsStateWithLifecycle()
+    val kundliFocusQuestion by aiViewModel.kundliFocusQuestion.collectAsStateWithLifecycle()
+    val kundliAiState by aiViewModel.kundliAiState.collectAsStateWithLifecycle()
 
     PanjikaScreen(
         language = language,
@@ -937,6 +1054,82 @@ private fun PanjikaTabRoute(
             onRunWithNotificationPermission {
                 calendarViewModel.pushWatchBridgeSyncNow(showToastMessage = true)
             }
+        },
+        kundliPartner1 = kundliPartner1,
+        kundliPartner2 = kundliPartner2,
+        kundliRelationType = kundliRelationType,
+        kundliFocusQuestion = kundliFocusQuestion,
+        kundliAiState = kundliAiState,
+        onUpdateKundliPartner1 = aiViewModel::updateKundliPartner1,
+        onUpdateKundliPartner2 = aiViewModel::updateKundliPartner2,
+        onSwapKundliPartners = aiViewModel::swapKundliPartners,
+        onSelectKundliRelationType = aiViewModel::selectKundliRelationType,
+        onKundliFocusQuestionChange = aiViewModel::setKundliFocusQuestion,
+        onUseMyChartForKundliPartner1 = {
+            aiViewModel.applyUserChartToKundliPartner1(
+                rashi = kundaliDailyCompatibility.userRashi,
+                nakshatraIndex = kundaliDailyCompatibility.userNakshatraIndex
+            )
+        },
+        onAnalyzeKundliWithGemini = { matchResult ->
+            aiViewModel.analyzeKundliCompatibility(
+                matchResult = matchResult,
+                language = language,
+                state = selectedState
+            )
+        },
+        onOpenChoghadiyaHora = onOpenChoghadiyaHora
+    )
+}
+
+@Composable
+private fun ChoghadiyaHoraTabRoute(
+    calendarViewModel: CalendarViewModel,
+    onTriggerLocationDetect: (Boolean) -> Unit,
+    onRunWithNotificationPermission: (() -> Unit) -> Unit
+) {
+    val selectedDate by calendarViewModel.selectedDate.collectAsStateWithLifecycle()
+    val panchang by calendarViewModel.selectedDatePanchang.collectAsStateWithLifecycle()
+    val language by calendarViewModel.selectedLanguage.collectAsStateWithLifecycle()
+    val selectedState by calendarViewModel.selectedState.collectAsStateWithLifecycle()
+
+    ChoghadiyaHoraScreen(
+        selectedDate = selectedDate,
+        panchang = panchang,
+        language = language,
+        selectedState = selectedState,
+        onStepDateDays = { deltaDays ->
+            val cal = Calendar.getInstance().apply {
+                set(Calendar.YEAR, selectedDate.year)
+                set(Calendar.MONTH, selectedDate.month - 1)
+                set(Calendar.DAY_OF_MONTH, selectedDate.day)
+                add(Calendar.DAY_OF_MONTH, deltaDays)
+            }
+            calendarViewModel.selectDate(
+                CalendarDate(
+                    year = cal.get(Calendar.YEAR),
+                    month = cal.get(Calendar.MONTH) + 1,
+                    day = cal.get(Calendar.DAY_OF_MONTH)
+                )
+            )
+        },
+        onJumpToToday = calendarViewModel::jumpToToday,
+        onRequestLocationDetect = { onTriggerLocationDetect(false) },
+        onSelectLocationPreset = calendarViewModel::selectPanchangLocationPreset,
+        onSetCustomLocation = calendarViewModel::setCustomPanchangLocation,
+        onSavePlanReminder = { title, notes, dateIso, timeLabel ->
+            onRunWithNotificationPermission {
+                calendarViewModel.addOrUpdateEvent(
+                    existingEventId = null,
+                    title = title,
+                    notes = notes,
+                    dateIso = dateIso,
+                    timeLabel = timeLabel,
+                    category = EventCategory.VRAT,
+                    reminderEnabled = true,
+                    reminderLeadDays = 0
+                )
+            }
         }
     )
 }
@@ -984,6 +1177,13 @@ private fun SettingsTabRoute(
     val isCheckingMuhuratAlerts by calendarViewModel.isCheckingMuhuratAlerts.collectAsStateWithLifecycle()
     val nextUpcomingMuhuratReminder by calendarViewModel.nextUpcomingMuhuratReminder.collectAsStateWithLifecycle()
     val watchBridgePrefs by calendarViewModel.watchBridgePrefs.collectAsStateWithLifecycle()
+    val enabledAuspiciousPushWindows by calendarViewModel.enabledAuspiciousPushWindows.collectAsStateWithLifecycle()
+    val auspiciousPushLeadMinutes by calendarViewModel.auspiciousPushLeadMinutes.collectAsStateWithLifecycle()
+    val fcmPushEnabled by calendarViewModel.fcmPushEnabled.collectAsStateWithLifecycle()
+    val subscribedFcmTopics by calendarViewModel.subscribedFcmTopics.collectAsStateWithLifecycle()
+    val scheduledAuspiciousPushQueue by calendarViewModel.scheduledAuspiciousPushQueue.collectAsStateWithLifecycle()
+    val isTestingAuspiciousPush by calendarViewModel.isTestingAuspiciousPush.collectAsStateWithLifecycle()
+    val offlineRoomCacheStats by calendarViewModel.offlineRoomCacheStats.collectAsStateWithLifecycle()
 
     SettingsScreen(
         activeLanguage = language,
@@ -1117,6 +1317,60 @@ private fun SettingsTabRoute(
             onRunWithNotificationPermission {
                 calendarViewModel.pushWatchBridgeSyncNow(showToastMessage = true)
             }
-        }
+        },
+        enabledAuspiciousPushWindows = enabledAuspiciousPushWindows,
+        auspiciousPushLeadMinutes = auspiciousPushLeadMinutes,
+        fcmPushEnabled = fcmPushEnabled,
+        subscribedFcmTopics = subscribedFcmTopics,
+        scheduledAuspiciousPushQueue = scheduledAuspiciousPushQueue,
+        isTestingAuspiciousPush = isTestingAuspiciousPush,
+        onRequestPushPermission = {
+            onRunWithNotificationPermission {
+                calendarViewModel.syncTimedAuspiciousPushesAndTopics()
+            }
+        },
+        onToggleAuspiciousPushWindow = { window ->
+            if (window !in enabledAuspiciousPushWindows) {
+                onRunWithNotificationPermission {
+                    calendarViewModel.toggleAuspiciousPushWindow(window)
+                }
+            } else {
+                calendarViewModel.toggleAuspiciousPushWindow(window)
+            }
+        },
+        onSelectAuspiciousPushLeadMinutes = { mins ->
+            onRunWithNotificationPermission {
+                calendarViewModel.selectAuspiciousPushLeadMinutes(mins)
+            }
+        },
+        onToggleFcmCloudPush = { enabled ->
+            if (enabled) {
+                onRunWithNotificationPermission {
+                    calendarViewModel.toggleFcmCloudPush(true)
+                }
+            } else {
+                calendarViewModel.toggleFcmCloudPush(false)
+            }
+        },
+        onTriggerImmediateAbhijitPush = {
+            onRunWithNotificationPermission {
+                calendarViewModel.triggerImmediateAuspiciousTimingPush(
+                    com.example.notifications.AuspiciousPushWindow.ABHIJIT_MUHURAT
+                )
+            }
+        },
+        onTestFcmFestivalChannel = {
+            onRunWithNotificationPermission {
+                calendarViewModel.triggerFcmFestivalReminderChannelPreview()
+            }
+        },
+        onTestFcmDailyPanchangChannel = {
+            onRunWithNotificationPermission {
+                calendarViewModel.triggerFcmDailyPanchangChannelPreview()
+            }
+        },
+        offlineRoomCacheStats = offlineRoomCacheStats,
+        onWarmOfflineRoomCache = calendarViewModel::warmOfflineRoomDatabaseNow,
+        onClearOfflineRoomCache = calendarViewModel::clearOfflineRoomCacheNow
     )
 }

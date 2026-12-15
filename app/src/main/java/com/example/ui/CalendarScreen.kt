@@ -228,6 +228,11 @@ fun CalendarScreen(
     onExport4kWallCalendar: (WallCalendarExportFormat) -> Unit = {},
     dailyPanchangNotificationsEnabled: Boolean = true,
     dailyPanchangNotificationHour: Int = 6,
+    abhijitPushEnabled: Boolean = true,
+    auspiciousPushLeadMinutes: Int = 15,
+    isSendingAbhijitPush: Boolean = false,
+    onToggleAbhijitPush: (Boolean) -> Unit = {},
+    onTriggerAbhijitPushNow: () -> Unit = {},
     isSendingDailyPanchangNotification: Boolean = false,
     onToggleDailyPanchangNotifications: (Boolean) -> Unit = {},
     onTriggerDailyPanchangNotificationNow: () -> Unit = {},
@@ -790,7 +795,12 @@ fun CalendarScreen(
                     onSelectLanguage = onSelectLanguage,
                     onOpenAllLanguages = onOpenOtherLanguages,
                     todayFestivals = dayHolidays,
-                    activeChoghadiya = choghadiyaTimeline.firstOrNull { it.isCurrentActive }
+                    activeChoghadiya = choghadiyaTimeline.firstOrNull { it.isCurrentActive },
+                    abhijitPushEnabled = abhijitPushEnabled,
+                    auspiciousPushLeadMinutes = auspiciousPushLeadMinutes,
+                    isSendingAbhijitPush = isSendingAbhijitPush,
+                    onToggleAbhijitPush = onToggleAbhijitPush,
+                    onTriggerAbhijitPushNow = onTriggerAbhijitPushNow
                 )
             }
 

@@ -91,7 +91,8 @@ class DailyPanchangNotificationWorker(
             activeState.displayName
         }
 
-        val panchang = PanchangEngine.computeForDate(
+        val offlineRepo = com.example.data.local.room.OfflinePanchangFestivalRepository.getInstance(applicationContext)
+        val panchang = offlineRepo.getOrComputePanchang(
             year = year,
             monthOneBased = month,
             day = day,
@@ -105,7 +106,9 @@ class DailyPanchangNotificationWorker(
 
         val selectedAlmanacId = store.getSelectedPanjika(language.code)
         val activeAlmanac = RegionalPanjikaCatalog.resolveAlmanac(language.code, selectedAlmanacId)
-        val todayHolidays = HolidayDatabase.holidaysForDate(year, month, day, activeState)
+        val yearHolidays = offlineRepo.getOrSeedFestivalsForStateAndYear(activeState, year)
+        val todayHolidays = yearHolidays.filter { it.year == year && it.month == month && it.day == day }
+            .ifEmpty { HolidayDatabase.holidaysForDate(year, month, day, activeState) }
 
         val content = FestivalNotificationHelper.formatDailyPanchangNotificationContent(
             year = year,

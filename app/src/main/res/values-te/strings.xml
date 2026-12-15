@@ -41,4 +41,8 @@
         <item quantity="one">%d పండుగ</item>
         <item quantity="other">%d పండుగలు</item>
     </plurals>
+
+    <string name="ad_badge_label">ప్రకటన</string>
+    <string name="ad_sponsored_label">ప్రాయోజితం</string>
+    <string name="widget_refresh_cd">దిన పంచాంగం విడ్జెట్‌ను రిఫ్రెష్ చేయండి</string>
 </resources>

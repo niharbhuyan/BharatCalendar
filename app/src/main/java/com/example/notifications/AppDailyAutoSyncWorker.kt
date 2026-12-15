@@ -138,6 +138,8 @@ class AppDailyAutoSyncWorker(
         if (vratPrefs.autoSyncRemindersEnabled) {
             MuhuratAlertScheduler.syncPeriodicSchedule(applicationContext, true)
         }
+        AuspiciousTimingPushScheduler.syncAllTimedPushes(applicationContext)
+        PushTopicSubscriptionManager.syncSubscriptions(applicationContext)
 
         PanchangAppWidgetProvider.refreshAllWidgets(applicationContext)
         return Result.success()

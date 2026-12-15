@@ -41,4 +41,8 @@
         <item quantity="one">%d તહેવાર</item>
         <item quantity="other">%d તહેવારો</item>
     </plurals>
+
+    <string name="ad_badge_label">જાહેરાત</string>
+    <string name="ad_sponsored_label">પ્રાયોજિત</string>
+    <string name="widget_refresh_cd">દૈનિક પંચાંગ વિજેટ રિફ્રેશ કરો</string>
 </resources>

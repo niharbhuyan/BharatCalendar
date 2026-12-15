@@ -41,4 +41,8 @@
         <item quantity="one">%d त्योहार</item>
         <item quantity="other">%d त्योहार</item>
     </plurals>
+
+    <string name="ad_badge_label">विज्ञापन</string>
+    <string name="ad_sponsored_label">प्रायोजित</string>
+    <string name="widget_refresh_cd">दैनिक पंचांग विजेट रीफ़्रेश करें</string>
 </resources>

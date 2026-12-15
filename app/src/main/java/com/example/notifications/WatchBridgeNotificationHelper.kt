@@ -136,25 +136,18 @@ object WatchBridgeNotificationHelper {
 
         val wearableExtender = NotificationCompat.WearableExtender()
             .setContentIntentAvailableOffline(true)
-            .addPage(
-                NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setContentTitle("Choghadiya & Muhurat")
-                    .setStyle(
-                        NotificationCompat.BigTextStyle().bigText(
-                            "Now: ${snapshot.activeChoghadiyaSlot}\n" +
-                                "Next: ${snapshot.nextAuspiciousLabel} (${snapshot.nextMuhuratCountdown})\n" +
-                                "Abhijit: ${snapshot.abhijitWindow}\n" +
-                                "Rahu Kaal: ${snapshot.rahuKaalWindow}"
-                        )
-                    )
-                    .build()
-            )
+
+        val watchExpandedBody = buildString {
+            append(snapshot.watchTileBody)
+            append("\nNow: ${snapshot.activeChoghadiyaSlot}")
+            append("\nNext: ${snapshot.nextAuspiciousLabel} (${snapshot.nextMuhuratCountdown})")
+        }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(com.example.R.drawable.ic_notification_bharat)
             .setContentTitle("${snapshot.shortDateLabel} · ${snapshot.tithiBadge}")
             .setContentText("${snapshot.nakshatraName} · ${snapshot.activeChoghadiyaSlot}")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(snapshot.watchTileBody))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(watchExpandedBody))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentPendingIntent)

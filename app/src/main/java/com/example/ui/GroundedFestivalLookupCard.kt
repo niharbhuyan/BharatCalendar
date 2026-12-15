@@ -19,10 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LocationOn
@@ -307,7 +307,7 @@ fun GroundedFestivalLookupCard(
                                 imageVector = when (scope) {
                                     FestivalLookupScope.SHUBH_MUHURTAS -> Icons.Rounded.Schedule
                                     FestivalLookupScope.STATE_HOLIDAYS -> Icons.Rounded.EventAvailable
-                                    FestivalLookupScope.PAN_INDIA_COMPARE -> Icons.Rounded.CompareArrows
+                                    FestivalLookupScope.PAN_INDIA_COMPARE -> Icons.AutoMirrored.Rounded.CompareArrows
                                     FestivalLookupScope.MULTI_FAITH -> Icons.Rounded.AutoAwesome
                                     else -> Icons.Rounded.CalendarMonth
                                 },

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Psychology
@@ -78,6 +79,10 @@ import com.example.data.ai.GroundingSource
 import com.example.data.ai.HighThinkingQaTurn
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangInfo
+import com.example.data.panchang.KundliMilanMatchResult
+import com.example.data.panchang.CompatibilityRelationType
+import com.example.data.panchang.KundliPartnerProfile
+import com.example.data.panchang.VedicRashi
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
 import com.example.localization.LocalDynamicAppStrings
@@ -86,6 +91,13 @@ import com.example.viewmodel.AiQueryMode
 import com.example.viewmodel.AiTextUiState
 import com.example.viewmodel.CulturalWisdomQa
 import com.example.viewmodel.HighThinkingQaUiState
+import com.example.viewmodel.KundliAiUiState
+
+private enum class AiPanditSubTab {
+    CULTURAL_QA,
+    KUNDLI_MATCH,
+    LIVE_WISDOM
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,20 +124,34 @@ fun AiPanditScreen(
     onSelectCulturalQaDomain: (CulturalQaDomain) -> Unit = {},
     onCulturalQaInputChange: (String) -> Unit = {},
     onAskHighThinkingCulturalQa: (String, CulturalQaDomain?) -> Unit = { _, _ -> },
-    onClearCulturalQaThread: () -> Unit = {}
+    onClearCulturalQaThread: () -> Unit = {},
+    userRashi: VedicRashi = VedicRashi.MESHA,
+    userNakshatraIndex: Int = 0,
+    kundliPartner1: KundliPartnerProfile = KundliPartnerProfile(name = "Partner 1"),
+    kundliPartner2: KundliPartnerProfile = KundliPartnerProfile(name = "Partner 2", selectedRashi = VedicRashi.SIMHA, selectedNakshatraIndex = 10),
+    kundliRelationType: CompatibilityRelationType = CompatibilityRelationType.MARRIAGE,
+    kundliFocusQuestion: String = "",
+    kundliAiState: KundliAiUiState = KundliAiUiState.Idle,
+    onUpdateKundliPartner1: (KundliPartnerProfile) -> Unit = {},
+    onUpdateKundliPartner2: (KundliPartnerProfile) -> Unit = {},
+    onSwapKundliPartners: () -> Unit = {},
+    onSelectKundliRelationType: (CompatibilityRelationType) -> Unit = {},
+    onKundliFocusQuestionChange: (String) -> Unit = {},
+    onUseMyChartForKundliPartner1: () -> Unit = {},
+    onAnalyzeKundliWithGemini: (KundliMilanMatchResult) -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
     val uriHandler = LocalUriHandler.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     val audioSpeaker = rememberPanchangAudioSpeaker()
-    var showHighThinkingQa by rememberSaveable { mutableStateOf(true) }
+    var activeSubTab by rememberSaveable { mutableStateOf(AiPanditSubTab.CULTURAL_QA) }
 
     // If an external tab (Calendar/Festivals) launches a Live Search or Cultural Wisdom query,
     // automatically reveal the Live Search / Wisdom panel so the streaming answer is visible immediately.
     LaunchedEffect(uiState) {
         if (uiState is AiTextUiState.Loading || uiState is AiTextUiState.Streaming) {
-            showHighThinkingQa = false
+            activeSubTab = AiPanditSubTab.LIVE_WISDOM
         }
     }
 
@@ -615,14 +641,14 @@ fun AiPanditScreen(
     ) {
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
-                .widthIn(max = 760.dp)
+                .widthIn(max = 820.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             SegmentedButton(
-                selected = showHighThinkingQa,
-                onClick = { showHighThinkingQa = true },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                selected = activeSubTab == AiPanditSubTab.CULTURAL_QA,
+                onClick = { activeSubTab = AiPanditSubTab.CULTURAL_QA },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
                 icon = {
                     Icon(Icons.Rounded.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
@@ -631,19 +657,30 @@ fun AiPanditScreen(
                 Text("Cultural Q&A", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             SegmentedButton(
-                selected = !showHighThinkingQa,
-                onClick = { showHighThinkingQa = false },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                selected = activeSubTab == AiPanditSubTab.KUNDLI_MATCH,
+                onClick = { activeSubTab = AiPanditSubTab.KUNDLI_MATCH },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
+                icon = {
+                    Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+                modifier = Modifier.testTag("tab_ai_kundli_matching")
+            ) {
+                Text("Kundli Match", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            SegmentedButton(
+                selected = activeSubTab == AiPanditSubTab.LIVE_WISDOM,
+                onClick = { activeSubTab = AiPanditSubTab.LIVE_WISDOM },
+                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
                 icon = {
                     Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
                 modifier = Modifier.testTag("tab_live_search_wisdom")
             ) {
-                Text("Live Search & Wisdom", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Live Search", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
-        if (showHighThinkingQa) {
+        if (activeSubTab == AiPanditSubTab.CULTURAL_QA) {
             HighThinkingCulturalQaContent(
                 language = language,
                 selectedState = selectedState,
@@ -658,11 +695,48 @@ fun AiPanditScreen(
                 onSubmitQuestion = onAskHighThinkingCulturalQa,
                 onClearThread = onClearCulturalQaThread,
                 onVerifyLiveDates = { q ->
-                    showHighThinkingQa = false
+                    activeSubTab = AiPanditSubTab.LIVE_WISDOM
                     onSelectQuickPrompt(q, AiQueryMode.LIVE_SEARCH)
                 },
                 modifier = Modifier.weight(1f)
             )
+            return
+        }
+
+        if (activeSubTab == AiPanditSubTab.KUNDLI_MATCH) {
+            LazyColumn(
+                modifier = Modifier
+                    .widthIn(max = ultraHd4k.maxContentWidth)
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item(key = "ai_pandit_kundli_matching_card") {
+                    AiKundliMatchingCard(
+                        partner1 = kundliPartner1,
+                        partner2 = kundliPartner2,
+                        relationType = kundliRelationType,
+                        focusQuestion = kundliFocusQuestion,
+                        aiUiState = kundliAiState,
+                        language = language,
+                        selectedState = selectedState,
+                        userRashi = userRashi,
+                        userNakshatraIndex = userNakshatraIndex,
+                        onUpdatePartner1 = onUpdateKundliPartner1,
+                        onUpdatePartner2 = onUpdateKundliPartner2,
+                        onSwapPartners = onSwapKundliPartners,
+                        onSelectRelationType = onSelectKundliRelationType,
+                        onFocusQuestionChange = onKundliFocusQuestionChange,
+                        onUseMyChartForPartner1 = onUseMyChartForKundliPartner1,
+                        onAnalyzeWithGemini = onAnalyzeKundliWithGemini,
+                        onAskFollowUpInPandit = { prompt ->
+                            activeSubTab = AiPanditSubTab.LIVE_WISDOM
+                            onSelectQuickPrompt(prompt, AiQueryMode.DEEP_THINKING)
+                        }
+                    )
+                }
+            }
             return
         }
 

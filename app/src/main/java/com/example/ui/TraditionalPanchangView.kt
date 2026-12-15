@@ -507,6 +507,16 @@ fun TraditionalPanchangView(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
+                // 6c. Interactive Planetary Positions (Sidereal Zodiac Wheel, Kundli & Gochar Transit Diagrams)
+                VedicPlanetaryDiagramsCard(
+                    year = selectedDate.year,
+                    monthOneBased = selectedDate.month,
+                    day = selectedDate.day,
+                    language = language
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
                 // 7. Auspicious Timings (Shubh Muhurat) Ledger
                 SectionHeaderRow(
                     icon = Icons.Rounded.WbSunny,

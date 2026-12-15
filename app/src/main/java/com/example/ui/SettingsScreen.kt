@@ -72,6 +72,7 @@ import com.example.data.holidays.HolidayVisibilityPreferences
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.StateHolidayFetchState
 import com.example.data.holidays.VisibilityPreset
+import com.example.data.local.room.OfflineRoomCacheStats
 import com.example.data.panchang.AppAutoSyncState
 import com.example.localization.I18nCoreLanguage
 import com.example.localization.I18nFormatter
@@ -83,10 +84,13 @@ import com.example.localization.LocalCalendarStrings
 import com.example.localization.LocalDynamicAppStrings
 import com.example.localization.LocalI18nState
 import com.example.notifications.AuspiciousMuhuratReminderEngine
+import com.example.notifications.AuspiciousPushWindow
 import com.example.notifications.DailyPanchangNotificationScheduler
+import com.example.notifications.ScheduledAuspiciousPush
 import com.example.notifications.UpcomingMuhuratReminder
 import com.example.notifications.WatchBridgePrefsState
 import com.example.ui.theme.LocalUltraHd4kConfig
+import com.example.ui.theme.scriptFontFamilyForLanguage
 import com.example.viewmodel.LocationUiState
 import com.example.widget.PanchangAppWidgetProvider
 import com.example.widget.PanchangWidgetData
@@ -170,7 +174,23 @@ fun SettingsScreen(
     onResetHolidayVisibilityPreferences: () -> Unit = {},
     watchBridgePrefs: WatchBridgePrefsState = WatchBridgePrefsState(),
     onToggleWatchAutoSync: (Boolean) -> Unit = {},
-    onPushWatchSyncNow: () -> Unit = {}
+    onPushWatchSyncNow: () -> Unit = {},
+    enabledAuspiciousPushWindows: Set<AuspiciousPushWindow> = AuspiciousPushWindow.DEFAULT_ENABLED,
+    auspiciousPushLeadMinutes: Int = 15,
+    fcmPushEnabled: Boolean = true,
+    subscribedFcmTopics: Set<String> = emptySet(),
+    scheduledAuspiciousPushQueue: List<ScheduledAuspiciousPush> = emptyList(),
+    isTestingAuspiciousPush: Boolean = false,
+    onRequestPushPermission: () -> Unit = {},
+    onToggleAuspiciousPushWindow: (AuspiciousPushWindow) -> Unit = {},
+    onSelectAuspiciousPushLeadMinutes: (Int) -> Unit = {},
+    onToggleFcmCloudPush: (Boolean) -> Unit = {},
+    onTriggerImmediateAbhijitPush: () -> Unit = {},
+    onTestFcmFestivalChannel: () -> Unit = {},
+    onTestFcmDailyPanchangChannel: () -> Unit = {},
+    offlineRoomCacheStats: OfflineRoomCacheStats = OfflineRoomCacheStats(),
+    onWarmOfflineRoomCache: () -> Unit = {},
+    onClearOfflineRoomCache: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -540,14 +560,27 @@ fun SettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
+                            FilterChip(
+                                selected = activeLanguage.code.equals("en", ignoreCase = true),
+                                onClick = { onSelectLanguage("en") },
+                                label = {
+                                    Text(
+                                        text = "English · 123",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                modifier = Modifier.testTag("i18n_core_chip_en")
+                            )
                             I18nCoreLanguage.entries.forEach { core ->
                                 val selected = activeLanguage.code.equals(core.isoCode, ignoreCase = true)
+                                val chipFont = scriptFontFamilyForLanguage(core.isoCode)
                                 FilterChip(
                                     selected = selected,
                                     onClick = { onSelectLanguage(core.isoCode) },
                                     label = {
                                         Text(
                                             text = "${core.nativeName} · ${core.numeralSample}",
+                                            fontFamily = chipFont,
                                             style = MaterialTheme.typography.labelMedium
                                         )
                                     },
@@ -571,6 +604,7 @@ fun SettingsScreen(
 
                     filteredLanguages.forEachIndexed { idx, lang ->
                         val isSelected = lang.code == activeLanguage.code
+                        val rowFont = scriptFontFamilyForLanguage(lang.code)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -587,6 +621,7 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = lang.nativeName,
+                                        fontFamily = rowFont,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -1067,6 +1102,25 @@ fun SettingsScreen(
                         }
                         Text("Send Auspicious Muhurat Reminder Now")
                     }
+
+                    AuspiciousTimingPushSettingsSection(
+                        enabledWindows = enabledAuspiciousPushWindows,
+                        leadMinutes = auspiciousPushLeadMinutes,
+                        fcmPushEnabled = fcmPushEnabled,
+                        subscribedFcmTopics = subscribedFcmTopics,
+                        scheduledPushQueue = scheduledAuspiciousPushQueue,
+                        isTestingAuspiciousPush = isTestingAuspiciousPush,
+                        onRequestNotificationPermission = onRequestPushPermission,
+                        onToggleWindow = onToggleAuspiciousPushWindow,
+                        onSelectLeadMinutes = onSelectAuspiciousPushLeadMinutes,
+                        onToggleFcmPush = onToggleFcmCloudPush,
+                        onTriggerImmediateAbhijitPush = onTriggerImmediateAbhijitPush,
+                        activeLanguageCode = activeLanguage.code,
+                        festivalsChannelEnabled = notificationsEnabled,
+                        dailyPanchangChannelEnabled = dailyPanchangNotificationsEnabled,
+                        onTestFcmFestivalChannel = onTestFcmFestivalChannel,
+                        onTestFcmDailyPanchangChannel = onTestFcmDailyPanchangChannel
+                    )
                 }
             }
     }
@@ -1605,6 +1659,14 @@ fun SettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             autoSyncCard()
+                            OfflineRoomFallbackCard(
+                                stats = offlineRoomCacheStats,
+                                activeLanguage = activeLanguage,
+                                selectedState = selectedState,
+                                displayedYear = displayedYear,
+                                onWarmOfflineCacheNow = onWarmOfflineRoomCache,
+                                onClearOfflineCache = onClearOfflineRoomCache
+                            )
                             notificationsCard()
                             widgetCard()
                             accountCard()
@@ -1630,6 +1692,7 @@ fun SettingsScreen(
                     )
                 }
                 item { BharatBrandIdentityCard() }
+                item { languageCard() }
                 item { AppearanceAndUxSettingsCard() }
                 item { ultraHd4kCard() }
                 item { locationCard() }
@@ -1651,9 +1714,18 @@ fun SettingsScreen(
                         onOpenVisibilitySheet = { showVisibilitySheet = true }
                     )
                 }
-                item { languageCard() }
                 item { notificationsCard() }
                 item { autoSyncCard() }
+                item {
+                    OfflineRoomFallbackCard(
+                        stats = offlineRoomCacheStats,
+                        activeLanguage = activeLanguage,
+                        selectedState = selectedState,
+                        displayedYear = displayedYear,
+                        onWarmOfflineCacheNow = onWarmOfflineRoomCache,
+                        onClearOfflineCache = onClearOfflineRoomCache
+                    )
+                }
                 item { widgetCard() }
                 item { accountCard() }
                 item { AdMobSettingsCard() }

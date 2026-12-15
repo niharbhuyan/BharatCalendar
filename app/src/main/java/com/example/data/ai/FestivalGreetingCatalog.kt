@@ -483,9 +483,17 @@ object FestivalGreetingCatalog {
             "gu" -> when (tone) {
                 GreetingWishTone.POETIC_FESTIVE -> "ઉમંગના અજવાળા અને આનંદની સુવાસ સાથે ${festivalTitle} આપના જીવનને ઝળહળતું કરે!"
                 GreetingWishTone.FAMILY_WARMTH -> "${festivalTitle} ના પાવન પર્વે આપને અને આપના સમગ્ર પરિવારને સ્નેહભરી શુભકામનાઓ!"
+                GreetingWishTone.SPIRITUAL_VEDIC -> "${festivalTitle} ના દિવ્ય આશીર્વાદ આપના જીવનમાં ધર્મ, આરોગ્ય, શાંતિ અને મંગલ સમૃદ્ધિ અર્પે."
+                GreetingWishTone.JOYFUL_CELEBRATION -> "નવી ઊર્જા, આનંદ અને અપાર ખુશીઓ સાથે ${festivalTitle} ની હાર્દિક વધાઈઓ!"
                 else -> "${festivalTitle}ની હાર્દિક શુભેચ્છાઓ! આ શુભ પર્વ આપના જીવનમાં સુખ, શાંતિ અને સમૃદ્ધિ લાવે."
             }
-            "kn" -> "${festivalTitle} ಹಬ್ಬದ ಹಾರ್ದಿಕ ಶುಭಾಶಯಗಳು! ನಿಮ್ಮ ಬಾಳಿನಲ್ಲಿ ಸುಖ, ಶಾಂತಿ ಮತ್ತು ಸಮೃದ್ಧಿ ತುಂಬಿರಲಿ."
+            "kn" -> when (tone) {
+                GreetingWishTone.POETIC_FESTIVE -> "ಬೆಳಕಿನ ಸೊಬಗು ಮತ್ತು ಹರ್ಷದ ಹೊನಲಿನೊಂದಿಗೆ ${festivalTitle} ನಿಮ್ಮ ಬಾಳನ್ನು ಬೆಳಗಲಿ!"
+                GreetingWishTone.FAMILY_WARMTH -> "${festivalTitle} ಹಬ್ಬದ ಈ ಶುಭ ಸಂದರ್ಭದಲ್ಲಿ ನಿಮಗೂ ಹಾಗೂ ನಿಮ್ಮ ಕುಟುಂಬದವರಿಗೂ ಹೃದಯಪೂರ್ವಕ ಶುಭಾಶಯಗಳು!"
+                GreetingWishTone.SPIRITUAL_VEDIC -> "${festivalTitle} ಹಬ್ಬದ ದಿವ್ಯ ಅನುಗ್ರಹವು ನಿಮ್ಮ ಬಾಳಿನಲ್ಲಿ ನೆಮ್ಮದಿ, ಆರೋಗ್ಯ ಮತ್ತು ಸಕಲ ಐಶ್ವರ್ಯವನ್ನು ತರಲಿ."
+                GreetingWishTone.JOYFUL_CELEBRATION -> "ಹೊಸ ಉತ್ಸಾಹ ಮತ್ತು ಸಂಭ್ರಮದೊಂದಿಗೆ ${festivalTitle} ಹಬ್ಬದ ಹಾರ್ದಿಕ ಶುಭಕಾಮನೆಗಳು!"
+                else -> "${festivalTitle} ಹಬ್ಬದ ಹಾರ್ದಿಕ ಶುಭಾಶಯಗಳು! ನಿಮ್ಮ ಬಾಳಿನಲ್ಲಿ ಸುಖ, ಶಾಂತಿ ಮತ್ತು ಸಮೃದ್ಧಿ ತುಂಬಿರಲಿ."
+            }
             "or" -> when (tone) {
                 GreetingWishTone.POETIC_FESTIVE -> "ଉତ୍ସବର ଆଲୋକ ଓ ଆନନ୍ଦର ମହକରେ ${festivalTitle} ଆପଣଙ୍କ ଜୀବନକୁ ଉজ্জ୍ୱଳ କରୁ!"
                 GreetingWishTone.FAMILY_WARMTH -> "${festivalTitle} ଅବସରରେ ଆପଣଙ୍କୁ ଓ ଆପଣଙ୍କ ପରିବାରକୁ ଆন্তରିକ ଶୁଭେଚ୍ଛା ଓ ଅଭିନନ୍ଦନ!".replace("ন্ত", "ନ୍ତ")

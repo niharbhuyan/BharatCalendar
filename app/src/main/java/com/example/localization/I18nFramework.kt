@@ -191,9 +191,7 @@ object I18nLocaleManager {
         val locale = localeFor(languageCode)
         val config = Configuration(base.resources.configuration)
         config.setLocale(locale)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            config.setLocales(LocaleList(locale))
-        }
+        config.setLocales(LocaleList(locale))
         config.setLayoutDirection(locale)
         return base.createConfigurationContext(config)
     }

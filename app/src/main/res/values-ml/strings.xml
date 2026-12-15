@@ -41,4 +41,8 @@
         <item quantity="one">%d ഉത്സവം</item>
         <item quantity="other">%d ഉത്സവങ്ങൾ</item>
     </plurals>
+
+    <string name="ad_badge_label">പരസ്യം</string>
+    <string name="ad_sponsored_label">സ്പോൺസർ ചെയ്തത്</string>
+    <string name="widget_refresh_cd">ദൈനംദിന പഞ്ചാംഗം വിജറ്റ് പുതുക്കുക</string>
 </resources>

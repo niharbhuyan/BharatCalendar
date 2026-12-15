@@ -5,7 +5,11 @@ import com.example.data.ai.FestivalGreetingCatalog
 import com.example.data.ai.GreetingCardFestival
 import com.example.data.ai.GreetingWishTone
 import com.example.localization.IndianLanguageRegistry
+import com.example.ui.GreetingCardBitmapRenderer
+import com.example.ui.InstantCardTemplate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,6 +30,7 @@ class FestivalGreetingCardGeneratorTest {
                 "bn" to "দীপাবলি",
                 "mr" to "दिवाळी",
                 "gu" to "દિવાળી",
+                "kn" to "ದೀಪಾವಳಿ",
                 "or" to "ଦୀପାବଳି"
             ),
             dateIso = "2026-11-08",
@@ -64,6 +69,48 @@ class FestivalGreetingCardGeneratorTest {
             val signature = FestivalGreetingCatalog.formatSignatureLine("Nihar", lang.code)
             assertTrue("Signature missing sender name for ${lang.code}", signature.contains("Nihar"))
         }
+    }
+
+    @Test
+    fun gujaratiAndKannada_haveDistinctNativeScriptWishesAcrossAll5Tones() {
+        val gu = IndianLanguageRegistry.byCode("gu")
+        val kn = IndianLanguageRegistry.byCode("kn")
+
+        val guWishes = GreetingWishTone.entries.map {
+            FestivalGreetingCatalog.defaultWishFor("દિવાળી", gu, "", it)
+        }.toSet()
+        val knWishes = GreetingWishTone.entries.map {
+            FestivalGreetingCatalog.defaultWishFor("ದೀಪಾವಳಿ", kn, "", it)
+        }.toSet()
+
+        assertEquals(5, guWishes.size)
+        assertEquals(5, knWishes.size)
+        assertTrue(guWishes.all { it.contains("દિવાળી") })
+        assertTrue(knWishes.all { it.contains("ದೀಪಾವಳಿ") })
+    }
+
+    @Test
+    fun nativeScriptFontMappingAndInstantTemplates_coverCoreIndianScripts() {
+        val coreIndicCodes = listOf("hi", "mr", "ta", "te", "bn", "gu", "kn")
+        for (code in coreIndicCodes) {
+            assertNotNull("Expected bundled font resource for $code", GreetingCardBitmapRenderer.fontResIdForLanguage(code))
+        }
+        assertEquals(R.font.noto_sans_devanagari, GreetingCardBitmapRenderer.fontResIdForLanguage("hi"))
+        assertEquals(R.font.noto_sans_devanagari, GreetingCardBitmapRenderer.fontResIdForLanguage("mr"))
+        assertEquals(R.font.noto_sans_tamil, GreetingCardBitmapRenderer.fontResIdForLanguage("ta"))
+        assertEquals(R.font.noto_sans_telugu, GreetingCardBitmapRenderer.fontResIdForLanguage("te"))
+        assertEquals(R.font.noto_sans_bengali, GreetingCardBitmapRenderer.fontResIdForLanguage("bn"))
+        assertEquals(R.font.noto_sans_gujarati, GreetingCardBitmapRenderer.fontResIdForLanguage("gu"))
+        assertEquals(R.font.noto_sans_kannada, GreetingCardBitmapRenderer.fontResIdForLanguage("kn"))
+
+        val enTitleFont = GreetingCardBitmapRenderer.fontResIdForLanguage("en", isDisplayTitle = true)
+        val enBodyFont = GreetingCardBitmapRenderer.fontResIdForLanguage("en", isDisplayTitle = false)
+        assertNotNull(enTitleFont)
+        assertNotNull(enBodyFont)
+        assertNotEquals(enTitleFont, enBodyFont)
+
+        assertEquals(5, InstantCardTemplate.entries.size)
+        assertEquals(5, InstantCardTemplate.entries.map { it.id }.toSet().size)
     }
 
     @Test

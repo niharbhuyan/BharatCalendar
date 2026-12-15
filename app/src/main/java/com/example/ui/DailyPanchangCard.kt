@@ -139,6 +139,11 @@ fun DailyPanchangCard(
     onOpenAllLanguages: () -> Unit = {},
     todayFestivals: List<HolidayRecord> = emptyList(),
     activeChoghadiya: ChoghadiyaSlot? = null,
+    abhijitPushEnabled: Boolean = true,
+    auspiciousPushLeadMinutes: Int = 15,
+    isSendingAbhijitPush: Boolean = false,
+    onToggleAbhijitPush: (Boolean) -> Unit = {},
+    onTriggerAbhijitPushNow: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1005,6 +1010,16 @@ fun DailyPanchangCard(
                         onFetchTodayAiPanchang()
                     }
                 }
+            )
+
+            // 1-Tap Abhijit Muhurat Timed Push Alert Strip
+            AbhijitMuhuratQuickPushStrip(
+                abhijitWindowFormatted = formatText(activePanchang.abhijitMuhurat),
+                abhijitPushEnabled = abhijitPushEnabled,
+                leadMinutes = auspiciousPushLeadMinutes,
+                isSendingTest = isSendingAbhijitPush,
+                onToggleAbhijitPush = onToggleAbhijitPush,
+                onSendTestPushNow = onTriggerAbhijitPushNow
             )
 
             // Daily WorkManager Panchang Highlights Notification Strip (Tithi & Nakshatra)

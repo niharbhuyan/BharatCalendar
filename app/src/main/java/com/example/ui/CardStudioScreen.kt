@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -78,6 +79,7 @@ import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import com.example.localization.LocalCalendarStrings
 import com.example.ui.theme.LocalUltraHd4kConfig
+import com.example.ui.theme.scriptDisplayNameForLanguage
 import com.example.viewmodel.GreetingWishUiState
 import com.example.viewmodel.ImageStudioUiState
 
@@ -124,7 +126,13 @@ fun CardStudioScreen(
     onArtEditInstructionChange: (String) -> Unit = {},
     onRefineArtwork: (String?) -> Unit = {},
     onSelectLanguage: (String) -> Unit = {},
-    onOpenAllLanguages: () -> Unit = {}
+    onOpenAllLanguages: () -> Unit = {},
+    instantTemplate: InstantCardTemplate = InstantCardTemplate.SINDOOR_CRIMSON_LOTUS,
+    includePanchangStamp: Boolean = true,
+    panchangBadgeLine: String = "",
+    onInstantTemplateChange: (InstantCardTemplate) -> Unit = {},
+    onIncludePanchangStampChange: (Boolean) -> Unit = {},
+    onResetToInstantTemplate: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val uiLabels = remember(language.code) {
@@ -187,6 +195,13 @@ fun CardStudioScreen(
                 text = uiLabels.studioSubtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Native Script Engine: ${scriptDisplayNameForLanguage(language.code)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.testTag("card_studio_script_badge")
             )
 
             // Inline 23-Language Switcher Strip for Instant Regional Wish & Card Script Switching
@@ -560,6 +575,66 @@ fun CardStudioScreen(
                         )
                     }
                 }
+
+                Text(
+                    text = "Instant Festive Backdrop Template",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    InstantCardTemplate.entries.forEach { tmpl ->
+                        FilterChip(
+                            selected = instantTemplate == tmpl,
+                            onClick = { onInstantTemplateChange(tmpl) },
+                            label = { Text(tmpl.label) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(15.dp))
+                            },
+                            modifier = Modifier.testTag("card_template_${tmpl.id}")
+                        )
+                    }
+                }
+
+                if (panchangBadgeLine.isNotBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Include Panchang Tithi & Muhurat Stamp",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = panchangBadgeLine,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Switch(
+                                checked = includePanchangStamp,
+                                onCheckedChange = onIncludePanchangStampChange,
+                                modifier = Modifier.testTag("card_studio_panchang_stamp_switch")
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -684,34 +759,47 @@ fun CardStudioScreen(
         }
     }
 
+    val signatureLine = remember(senderName, language.code) {
+        FestivalGreetingCatalog.formatSignatureLine(senderName, language.code)
+    }
+    val dateSubtitleLine = remember(selectedFestival?.dateIso, traditionalSalutationText) {
+        listOfNotNull(
+            traditionalSalutationText.takeIf { it.isNotBlank() },
+            selectedFestival?.dateIso?.takeIf { it.isNotBlank() }
+        ).joinToString(" · ")
+    }
+    val effectivePanchangStamp = remember(includePanchangStamp, panchangBadgeLine) {
+        if (includePanchangStamp) panchangBadgeLine else ""
+    }
+    val brandLogoBitmap = remember(context) {
+        runCatching {
+            android.graphics.BitmapFactory.decodeResource(
+                context.resources,
+                com.example.R.drawable.bharat_calendar_emblem_round
+            )
+        }.getOrNull()
+    }
+    val instantBackdropBitmap = remember(instantTemplate, aspectRatio, brandLogoBitmap) {
+        val (w, h) = when (aspectRatio) {
+            ImageAspectRatioOption.RATIO_1_1 -> 1200 to 1200
+            ImageAspectRatioOption.RATIO_2_3 -> 1080 to 1620
+            ImageAspectRatioOption.RATIO_3_2 -> 1620 to 1080
+            ImageAspectRatioOption.RATIO_3_4 -> 1200 to 1600
+            ImageAspectRatioOption.RATIO_4_3 -> 1600 to 1200
+            ImageAspectRatioOption.RATIO_9_16 -> 1080 to 1920
+            ImageAspectRatioOption.RATIO_16_9 -> 1920 to 1080
+            ImageAspectRatioOption.RATIO_21_9 -> 2100 to 900
+        }
+        GreetingCardBitmapRenderer.renderInstantTemplateBackdrop(
+            width = w,
+            height = h,
+            template = instantTemplate,
+            logoBitmap = brandLogoBitmap
+        )
+    }
+
     val previewCard: @Composable () -> Unit = {
         when (uiState) {
-            is ImageStudioUiState.Idle -> {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Palette,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(34.dp)
-                        )
-                        Text(
-                            text = "Your personalized ${language.nativeName} greeting card preview will appear here after generation.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
             is ImageStudioUiState.Loading -> {
                 Card(
                     shape = RoundedCornerShape(22.dp),
@@ -738,46 +826,234 @@ fun CardStudioScreen(
                 }
             }
 
+            is ImageStudioUiState.Idle,
+            is ImageStudioUiState.Error -> {
+                val composedInstantCardBitmap = remember(
+                    instantBackdropBitmap,
+                    greetingTitleText,
+                    greetingMessageText,
+                    signatureLine,
+                    dateSubtitleLine,
+                    overlayTheme,
+                    language.code,
+                    language.isRtl,
+                    ultraHd4k.enabled,
+                    resolution,
+                    brandLogoBitmap,
+                    effectivePanchangStamp
+                ) {
+                    GreetingCardBitmapRenderer.composePersonalizedCardBitmap(
+                        baseArtwork = instantBackdropBitmap,
+                        festivalTitle = greetingTitleText,
+                        greetingMessage = greetingMessageText,
+                        signatureLine = signatureLine,
+                        dateSubtitle = dateSubtitleLine,
+                        overlayTheme = if (overlayTheme == CardOverlayTheme.ART_ONLY) CardOverlayTheme.FESTIVE_BANNER else overlayTheme,
+                        isRtl = language.isRtl,
+                        enable4kUpscale = false, // fast live preview; export upscales when ultraHd4k is enabled
+                        logoBitmap = brandLogoBitmap,
+                        languageCode = language.code,
+                        context = context,
+                        panchangBadgeLine = effectivePanchangStamp
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (uiState is ImageStudioUiState.Error) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("card_studio_error_card")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = uiState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        val base = prompt.trim().ifBlank {
+                                            selectedFestival?.let {
+                                                FestivalGreetingCatalog.buildVisualPrompt(it, artStyle)
+                                            } ?: "Vibrant Indian festive greeting card with brass diyas"
+                                        }
+                                        onGenerate(base)
+                                    }
+                                ) {
+                                    Text("Retry AI Art")
+                                }
+                            }
+                        }
+                    }
+
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.testTag("instant_card_preview")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Live ${language.nativeName} Card Preview",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "${instantTemplate.label} · ${aspectRatio.label}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = composedInstantCardBitmap.asImageBitmap(),
+                                    contentDescription = "Instant ${language.nativeName} festival greeting card",
+                                    contentScale = ContentScale.Fit,
+                                    filterQuality = ultraHd4k.filterQuality,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(if (ultraHd4k.is4kViewport) 440.dp else 360.dp)
+                                )
+                            }
+
+                            Text(
+                                text = "Ready to export & share in ${language.nativeName} script (${if (ultraHd4k.enabled || resolution == ImageResolutionOption.SIZE_4K) "4K UHD PNG" else "HD PNG"}) — or generate custom AI art on the left.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        val exportBitmap = GreetingCardBitmapRenderer.composePersonalizedCardBitmap(
+                                            baseArtwork = instantBackdropBitmap,
+                                            festivalTitle = greetingTitleText,
+                                            greetingMessage = greetingMessageText,
+                                            signatureLine = signatureLine,
+                                            dateSubtitle = dateSubtitleLine,
+                                            overlayTheme = if (overlayTheme == CardOverlayTheme.ART_ONLY) CardOverlayTheme.FESTIVE_BANNER else overlayTheme,
+                                            isRtl = language.isRtl,
+                                            enable4kUpscale = ultraHd4k.enabled || resolution == ImageResolutionOption.SIZE_4K,
+                                            logoBitmap = brandLogoBitmap,
+                                            languageCode = language.code,
+                                            context = context,
+                                            panchangBadgeLine = effectivePanchangStamp
+                                        )
+                                        val saved = GreetingCardBitmapRenderer.saveGreetingCardToGallery(context, exportBitmap)
+                                        Toast.makeText(
+                                            context,
+                                            if (saved) "Greeting card saved to Photos gallery" else "Unable to save image",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("save_instant_card_gallery_button")
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(uiLabels.saveCardLabel)
+                                }
+
+                                Button(
+                                    onClick = {
+                                        val exportBitmap = GreetingCardBitmapRenderer.composePersonalizedCardBitmap(
+                                            baseArtwork = instantBackdropBitmap,
+                                            festivalTitle = greetingTitleText,
+                                            greetingMessage = greetingMessageText,
+                                            signatureLine = signatureLine,
+                                            dateSubtitle = dateSubtitleLine,
+                                            overlayTheme = if (overlayTheme == CardOverlayTheme.ART_ONLY) CardOverlayTheme.FESTIVE_BANNER else overlayTheme,
+                                            isRtl = language.isRtl,
+                                            enable4kUpscale = ultraHd4k.enabled || resolution == ImageResolutionOption.SIZE_4K,
+                                            logoBitmap = brandLogoBitmap,
+                                            languageCode = language.code,
+                                            context = context,
+                                            panchangBadgeLine = effectivePanchangStamp
+                                        )
+                                        val ok = GreetingCardBitmapRenderer.shareGreetingCard(
+                                            context = context,
+                                            bitmap = exportBitmap,
+                                            festivalTitle = greetingTitleText,
+                                            greetingMessage = greetingMessageText
+                                        )
+                                        if (!ok) {
+                                            Toast.makeText(context, "Unable to open share sheet", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("share_instant_card_button")
+                                ) {
+                                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(uiLabels.shareCardLabel)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             is ImageStudioUiState.Success -> {
-                val signature = remember(senderName, language.code) {
-                    FestivalGreetingCatalog.formatSignatureLine(senderName, language.code)
-                }
-                val dateSubtitle = remember(selectedFestival?.dateIso, traditionalSalutationText) {
-                    listOfNotNull(
-                        traditionalSalutationText.takeIf { it.isNotBlank() },
-                        selectedFestival?.dateIso?.takeIf { it.isNotBlank() }
-                    ).joinToString(" · ")
-                }
-                val brandLogoBitmap = remember(context) {
-                    runCatching {
-                        android.graphics.BitmapFactory.decodeResource(
-                            context.resources,
-                            com.example.R.drawable.bharat_calendar_emblem_round
-                        )
-                    }.getOrNull()
-                }
                 val composedCardBitmap = remember(
                     uiState.bitmap,
                     greetingTitleText,
                     greetingMessageText,
-                    signature,
-                    dateSubtitle,
+                    signatureLine,
+                    dateSubtitleLine,
                     overlayTheme,
+                    language.code,
                     language.isRtl,
                     ultraHd4k.enabled,
                     resolution,
-                    brandLogoBitmap
+                    brandLogoBitmap,
+                    effectivePanchangStamp
                 ) {
                     GreetingCardBitmapRenderer.composePersonalizedCardBitmap(
                         baseArtwork = uiState.bitmap,
                         festivalTitle = greetingTitleText,
                         greetingMessage = greetingMessageText,
-                        signatureLine = signature,
-                        dateSubtitle = dateSubtitle,
+                        signatureLine = signatureLine,
+                        dateSubtitle = dateSubtitleLine,
                         overlayTheme = overlayTheme,
                         isRtl = language.isRtl,
                         enable4kUpscale = ultraHd4k.enabled || resolution == ImageResolutionOption.SIZE_4K,
-                        logoBitmap = brandLogoBitmap
+                        logoBitmap = brandLogoBitmap,
+                        languageCode = language.code,
+                        context = context,
+                        panchangBadgeLine = effectivePanchangStamp
                     )
                 }
                 val renderedDimBadge = remember(composedCardBitmap.width, composedCardBitmap.height) {
@@ -811,11 +1087,24 @@ fun CardStudioScreen(
                             )
                         }
 
-                        Text(
-                            text = "${uiState.modelLabel} · $renderedDimBadge · ${uiState.ratioLabel} · ${language.nativeName}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${uiState.modelLabel} · $renderedDimBadge · ${uiState.ratioLabel} · ${language.nativeName}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = onResetToInstantTemplate,
+                                modifier = Modifier.testTag("switch_to_instant_template_button")
+                            ) {
+                                Text("Use Template")
+                            }
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -944,39 +1233,6 @@ fun CardStudioScreen(
                                     Text(uiLabels.refineArtworkButton)
                                 }
                             }
-                        }
-                    }
-                }
-            }
-
-            is ImageStudioUiState.Error -> {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("card_studio_error_card")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = uiState.message,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                        OutlinedButton(
-                            onClick = {
-                                val base = prompt.trim().ifBlank {
-                                    selectedFestival?.let {
-                                        FestivalGreetingCatalog.buildVisualPrompt(it, artStyle)
-                                    } ?: "Vibrant Indian festive greeting card with brass diyas"
-                                }
-                                onGenerate(base)
-                            }
-                        ) {
-                            Text("Retry")
                         }
                     }
                 }
