@@ -29,6 +29,7 @@ internal fun BharatTabContentHost(
     onShowOdiaCalendarsChange: (Boolean) -> Unit,
     onOpenPrimaryTab: (AppTab) -> Unit,
     onOpenChoghadiyaHora: () -> Unit = {},
+    onOpenKundliMatching: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onTriggerGoogleSignIn: () -> Unit,
     onSignOut: () -> Unit,
@@ -65,7 +66,8 @@ internal fun BharatTabContentHost(
 
         AppTab.AI_PANDIT -> AiPanditTabRoute(
             calendarViewModel = calendarViewModel,
-            aiViewModel = aiViewModel
+            aiViewModel = aiViewModel,
+            onOpenKundliMatching = onOpenKundliMatching
         )
 
         AppTab.CARD_STUDIO -> CardStudioTabRoute(
@@ -79,6 +81,7 @@ internal fun BharatTabContentHost(
             aiViewModel = aiViewModel,
             onOpenPrimaryTab = onOpenPrimaryTab,
             onOpenChoghadiyaHora = onOpenChoghadiyaHora,
+            onOpenKundliMatching = onOpenKundliMatching,
             onShowOdiaCalendarsChange = onShowOdiaCalendarsChange,
             onTriggerLocationDetect = onTriggerLocationDetect,
             onRunWithNotificationPermission = onRunWithNotificationPermission,
@@ -90,6 +93,12 @@ internal fun BharatTabContentHost(
             calendarViewModel = calendarViewModel,
             onTriggerLocationDetect = onTriggerLocationDetect,
             onRunWithNotificationPermission = onRunWithNotificationPermission
+        )
+
+        AppTab.KUNDLI_MATCHING -> KundliMatchingTabRoute(
+            calendarViewModel = calendarViewModel,
+            aiViewModel = aiViewModel,
+            onOpenPrimaryTab = onOpenPrimaryTab
         )
 
         AppTab.SETTINGS -> SettingsTabRoute(
@@ -690,7 +699,8 @@ private fun FestivalsTabRoute(
 @Composable
 private fun AiPanditTabRoute(
     calendarViewModel: CalendarViewModel,
-    aiViewModel: AiStudioViewModel
+    aiViewModel: AiStudioViewModel,
+    onOpenKundliMatching: () -> Unit = {}
 ) {
     val language by calendarViewModel.selectedLanguage.collectAsStateWithLifecycle()
     val selectedState by calendarViewModel.selectedState.collectAsStateWithLifecycle()
@@ -789,7 +799,8 @@ private fun AiPanditTabRoute(
                 language = language,
                 state = selectedState
             )
-        }
+        },
+        onOpenKundliCalculator = onOpenKundliMatching
     )
 }
 
@@ -905,6 +916,7 @@ private fun PanjikaTabRoute(
     aiViewModel: AiStudioViewModel,
     onOpenPrimaryTab: (AppTab) -> Unit,
     onOpenChoghadiyaHora: () -> Unit,
+    onOpenKundliMatching: () -> Unit,
     onShowOdiaCalendarsChange: (Boolean) -> Unit,
     onTriggerLocationDetect: (Boolean) -> Unit,
     onRunWithNotificationPermission: (() -> Unit) -> Unit,
@@ -1078,7 +1090,8 @@ private fun PanjikaTabRoute(
                 state = selectedState
             )
         },
-        onOpenChoghadiyaHora = onOpenChoghadiyaHora
+        onOpenChoghadiyaHora = onOpenChoghadiyaHora,
+        onOpenKundliMatching = onOpenKundliMatching
     )
 }
 
@@ -1130,6 +1143,66 @@ private fun ChoghadiyaHoraTabRoute(
                     reminderLeadDays = 0
                 )
             }
+        }
+    )
+}
+
+@Composable
+private fun KundliMatchingTabRoute(
+    calendarViewModel: CalendarViewModel,
+    aiViewModel: AiStudioViewModel,
+    onOpenPrimaryTab: (AppTab) -> Unit
+) {
+    val language by calendarViewModel.selectedLanguage.collectAsStateWithLifecycle()
+    val selectedState by calendarViewModel.selectedState.collectAsStateWithLifecycle()
+    val panchang by calendarViewModel.selectedDatePanchang.collectAsStateWithLifecycle()
+    val kundaliDailyCompatibility by calendarViewModel.kundaliDailyCompatibility.collectAsStateWithLifecycle()
+    val kundliPartner1 by aiViewModel.kundliPartner1.collectAsStateWithLifecycle()
+    val kundliPartner2 by aiViewModel.kundliPartner2.collectAsStateWithLifecycle()
+    val kundliRelationType by aiViewModel.kundliRelationType.collectAsStateWithLifecycle()
+    val kundliFocusQuestion by aiViewModel.kundliFocusQuestion.collectAsStateWithLifecycle()
+    val kundliAiState by aiViewModel.kundliAiState.collectAsStateWithLifecycle()
+
+    KundliMatchingScreen(
+        partner1 = kundliPartner1,
+        partner2 = kundliPartner2,
+        relationType = kundliRelationType,
+        focusQuestion = kundliFocusQuestion,
+        aiUiState = kundliAiState,
+        language = language,
+        selectedState = selectedState,
+        userRashi = kundaliDailyCompatibility.userRashi,
+        userNakshatraIndex = kundaliDailyCompatibility.userNakshatraIndex,
+        onUpdatePartner1 = aiViewModel::updateKundliPartner1,
+        onUpdatePartner2 = aiViewModel::updateKundliPartner2,
+        onSwapPartners = aiViewModel::swapKundliPartners,
+        onSelectRelationType = aiViewModel::selectKundliRelationType,
+        onFocusQuestionChange = aiViewModel::setKundliFocusQuestion,
+        onUseMyChartForPartner1 = {
+            aiViewModel.applyUserChartToKundliPartner1(
+                rashi = kundaliDailyCompatibility.userRashi,
+                nakshatraIndex = kundaliDailyCompatibility.userNakshatraIndex
+            )
+        },
+        onAnalyzeWithGemini = { matchResult ->
+            aiViewModel.analyzeKundliCompatibility(
+                matchResult = matchResult,
+                language = language,
+                state = selectedState
+            )
+        },
+        onAskFollowUpInPandit = { prompt ->
+            val panchangSummary =
+                "${panchang.dateIso}: ${panchang.hinduMasaName}, Tithi ${panchang.tithiName} (${panchang.pakshaName}), Nakshatra ${panchang.nakshatraName}"
+            onOpenPrimaryTab(AppTab.AI_PANDIT)
+            aiViewModel.submitQuery(
+                query = prompt,
+                mode = AiQueryMode.DEEP_THINKING,
+                languageEnglishName = language.englishName,
+                languageNativeName = language.nativeName,
+                stateName = selectedState.displayName,
+                panchangContext = panchangSummary
+            )
         }
     )
 }

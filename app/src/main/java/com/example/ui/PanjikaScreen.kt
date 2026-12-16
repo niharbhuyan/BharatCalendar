@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
@@ -180,7 +181,8 @@ fun PanjikaScreen(
     onKundliFocusQuestionChange: (String) -> Unit = {},
     onUseMyChartForKundliPartner1: () -> Unit = {},
     onAnalyzeKundliWithGemini: (KundliMilanMatchResult) -> Unit = {},
-    onOpenChoghadiyaHora: () -> Unit = {}
+    onOpenChoghadiyaHora: () -> Unit = {},
+    onOpenKundliMatching: () -> Unit = {}
 ) {
     val ultraHd = LocalUltraHd4kConfig.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -317,6 +319,58 @@ fun PanjikaScreen(
                 }
             }
 
+            item(key = "kundli_matching_quick_launch") {
+                Card(
+                    onClick = onOpenKundliMatching,
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("panjika_open_kundli_matching_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = "Vedic Kundli Matching Calculator",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .padding(10.dp)
+                                    .size(22.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Vedic Kundli Matching & Compatibility",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                text = "Full 36-Guna Ashtakoota, 10-Factor Dashakoota Porutham, Manglik Bhanga & Dual Lagna Charts",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open",
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+                }
+            }
+
             item(key = "shubh_muhurta_calculator") {
                 val effectiveMuhurats = remember(
                     calculatedMuhurats,
@@ -391,7 +445,8 @@ fun PanjikaScreen(
                     onFocusQuestionChange = onKundliFocusQuestionChange,
                     onUseMyChartForPartner1 = onUseMyChartForKundliPartner1,
                     onAnalyzeWithGemini = onAnalyzeKundliWithGemini,
-                    onAskFollowUpInPandit = onAskAboutMuhurat
+                    onAskFollowUpInPandit = onAskAboutMuhurat,
+                    onOpenFullCalculator = onOpenKundliMatching
                 )
             }
 

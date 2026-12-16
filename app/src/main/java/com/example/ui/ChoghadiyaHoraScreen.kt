@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.WbSunny
@@ -58,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,9 +83,21 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 
 private enum class ChoghadiyaHoraTabMode(val label: String) {
-    HOURLY_PLANNER("Hourly (24h)"),
-    CHOGHADIYA("Choghadiya (16)"),
+    CHOGHADIYA("Day & Night"),
+    HOURLY_PLANNER("24h Hourly"),
     HORA("Hora (24)")
+}
+
+private enum class ChoghadiyaPeriodFilter(val label: String) {
+    ALL("All (16)"),
+    DAY("Day (8)"),
+    NIGHT("Night (8)")
+}
+
+private enum class ChoghadiyaQualityFilter(val label: String) {
+    ALL("All"),
+    AUSPICIOUS("Auspicious"),
+    INAUSPICIOUS("Inauspicious")
 }
 
 @Composable
@@ -98,6 +113,7 @@ fun ChoghadiyaHoraScreen(
     onSetCustomLocation: (Double, Double, String, IndianState) -> Unit,
     onSavePlanReminder: (title: String, notes: String, dateIso: String, timeLabel: String) -> Unit
 ) {
+    val context = LocalContext.current
     val ultraHd = LocalUltraHd4kConfig.current
     val i18n = LocalI18nState.current
     val calendarStrings = LocalCalendarStrings.current
@@ -150,10 +166,15 @@ fun ChoghadiyaHoraScreen(
         i18n.formatFullDate(selectedDate.year, selectedDate.month, selectedDate.day, weekdayZeroSun)
     }
 
-    var activeMode by rememberSaveable { mutableStateOf(ChoghadiyaHoraTabMode.HOURLY_PLANNER) }
+    var activeMode by rememberSaveable { mutableStateOf(ChoghadiyaHoraTabMode.CHOGHADIYA) }
+    var periodFilter by rememberSaveable { mutableStateOf(ChoghadiyaPeriodFilter.ALL) }
+    var qualityFilter by rememberSaveable { mutableStateOf(ChoghadiyaQualityFilter.ALL) }
     var selectedActivity by rememberSaveable { mutableStateOf(DailyPlanningActivity.ALL) }
     var selectedHour24 by rememberSaveable(selectedDate.toIso()) {
         mutableIntStateOf(if (isTodayDate) (nowClockMin / 60).coerceIn(0, 23) else 9)
+    }
+    var queryMinuteOfDay by rememberSaveable(selectedDate.toIso()) {
+        mutableIntStateOf(if (isTodayDate) nowClockMin else report.sunriseMinutes)
     }
     var showOnlyAuspicious by rememberSaveable { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -172,6 +193,27 @@ fun ChoghadiyaHoraScreen(
                 slot.primaryChoghadiya.nature in selectedActivity.preferredChoghadiyas ||
                 slot.primaryHora.planet in selectedActivity.preferredPlanets
             passesAuspicious && passesActivity
+        }
+    }
+
+    val filteredDayChoghadiyas = remember(report.dayChoghadiyas, qualityFilter) {
+        report.dayChoghadiyas.filter { slot ->
+            val isShubh = slot.nature.isAuspicious && !slot.overlapsRahuKaal
+            when (qualityFilter) {
+                ChoghadiyaQualityFilter.ALL -> true
+                ChoghadiyaQualityFilter.AUSPICIOUS -> isShubh
+                ChoghadiyaQualityFilter.INAUSPICIOUS -> !isShubh
+            }
+        }
+    }
+    val filteredNightChoghadiyas = remember(report.nightChoghadiyas, qualityFilter) {
+        report.nightChoghadiyas.filter { slot ->
+            val isShubh = slot.nature.isAuspicious && !slot.overlapsRahuKaal
+            when (qualityFilter) {
+                ChoghadiyaQualityFilter.ALL -> true
+                ChoghadiyaQualityFilter.AUSPICIOUS -> isShubh
+                ChoghadiyaQualityFilter.INAUSPICIOUS -> !isShubh
+            }
         }
     }
 
@@ -269,12 +311,38 @@ fun ChoghadiyaHoraScreen(
                                     Text(calendarStrings.today)
                                 }
                             }
+                            IconButton(
+                                onClick = {
+                                    val shareText = buildShareableChoghadiyaText(report, localizedDateTitle)
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Daily Chogadiya · $localizedDateTitle")
+                                        putExtra(Intent.EXTRA_TEXT, shareText)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, "Share Daily Chogadiya Timings"))
+                                },
+                                modifier = Modifier.testTag("choghadiya_share_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = "Share daily Chogadiya timings",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            Text(
+                                text = "Brahma: ${report.brahmaMuhuratLabel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
                             Text(
                                 text = "Abhijit: ${report.abhijitLabel}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -282,7 +350,13 @@ fun ChoghadiyaHoraScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Rahu Kaal: ${report.rahuKaalLabel}",
+                                text = "Rahu: ${report.rahuKaalLabel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Yamaganda: ${report.yamagandaLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.error,
                                 fontWeight = FontWeight.SemiBold
@@ -298,110 +372,65 @@ fun ChoghadiyaHoraScreen(
                     report = report,
                     onSelectPeakHour = { hour ->
                         selectedHour24 = hour
-                        activeMode = ChoghadiyaHoraTabMode.HOURLY_PLANNER
+                        queryMinuteOfDay = hour * 60 + 30
                     }
                 )
             }
 
-            // 3. Interactive 24-Hour Auspiciousness Ribbon Chart + Selected Hour Inspector
-            item(key = "hourly_ribbon_card") {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "24-Hour Auspiciousness Chart (Tap Any Hour)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        HourlyAuspiciousnessRibbonCanvas(
-                            hourlySlots = report.hourlyPlanner,
-                            sunriseMinutes = report.sunriseMinutes,
-                            sunsetMinutes = report.sunsetMinutes,
-                            selectedHour24 = selectedHour24,
-                            onSelectHour = { selectedHour24 = it }
-                        )
-                        SelectedHourInspectorCard(
-                            slot = selectedHourSlot,
-                            onSaveReminder = {
-                                onSavePlanReminder(
-                                    "${selectedHourSlot.primaryChoghadiya.name} + ${selectedHourSlot.primaryHora.planet.sanskritName} Hora",
-                                    "${selectedHourSlot.level.label} (${selectedHourSlot.score}/100) · ${selectedHourSlot.plannerTip}",
-                                    report.dateIso,
-                                    selectedHourSlot.hourRangeLabel
-                                )
-                            }
-                        )
+            // 3. Interactive Day & Night Chogadiya Timeline Visualizer
+            item(key = "day_night_choghadiya_timeline") {
+                ChoghadiyaDayNightTimelineCanvas(
+                    report = report,
+                    selectedClockMinute = queryMinuteOfDay,
+                    onSelectSlotMidpoint = { minute ->
+                        queryMinuteOfDay = minute
+                        selectedHour24 = (minute / 60).coerceIn(0, 23)
                     }
-                }
+                )
             }
 
-            // 4. Daily Planning Goal Filter + Top Recommended Windows
-            item(key = "activity_planner_filter") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Plan Your Day by Activity Goal",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        DailyPlanningActivity.entries.forEach { act ->
-                            FilterChip(
-                                selected = selectedActivity == act,
-                                onClick = { selectedActivity = act },
-                                label = { Text(act.label) },
-                                modifier = Modifier.testTag("planner_activity_${act.id}")
-                            )
-                        }
+            // 4. Exact Time Day/Night Muhurat Calculator
+            item(key = "exact_time_muhurat_calculator") {
+                ChoghadiyaTimeCalculatorCard(
+                    report = report,
+                    queryMinuteOfDay = queryMinuteOfDay,
+                    nowClockMin = nowClockMin,
+                    onChangeQueryMinute = { minute ->
+                        queryMinuteOfDay = minute
+                        selectedHour24 = (minute / 60).coerceIn(0, 23)
+                    },
+                    onSaveReminder = { lookup ->
+                        onSavePlanReminder(
+                            "${lookup.choghadiya.name} Chogadiya (${lookup.formattedQueryTime})",
+                            "${lookup.verdictTitle} · ${lookup.verdictSummary}",
+                            report.dateIso,
+                            lookup.choghadiya.timeWindowLabel
+                        )
                     }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        topActivityWindows.forEach { slot ->
-                            Surface(
-                                onClick = { selectedHour24 = slot.hour24 },
-                                shape = RoundedCornerShape(14.dp),
-                                color = auspiciousnessContainerColor(slot.level, MaterialTheme.colorScheme),
-                                modifier = Modifier.testTag("top_window_hour_${slot.hour24}")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = slot.hourRangeLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = auspiciousnessOnContainerColor(slot.level, MaterialTheme.colorScheme)
-                                    )
-                                    Text(
-                                        text = "${slot.primaryChoghadiya.name} · ${slot.primaryHora.planet.shortCode} · ${slot.score}%",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = auspiciousnessOnContainerColor(slot.level, MaterialTheme.colorScheme)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                )
             }
 
-            // 5. 3-Mode Segmented View Switcher
+            // 5. Day & Night Auspicious & Inauspicious Muhurats Panel
+            item(key = "daily_muhurats_panel") {
+                DailyMuhuratsSummaryCard(
+                    report = report,
+                    onInspectWindow = { window ->
+                        val mid = ((window.startMinutesFromMidnight + window.endMinutesFromMidnight) / 2) % (24 * 60)
+                        queryMinuteOfDay = mid
+                        selectedHour24 = (mid / 60).coerceIn(0, 23)
+                    },
+                    onSaveReminder = { window ->
+                        onSavePlanReminder(
+                            "${window.title} (${if (window.isAuspicious) "Shubh" else "Avoid"})",
+                            "${window.subtitle} · ${window.guidance}",
+                            report.dateIso,
+                            window.timeWindowLabel
+                        )
+                    }
+                )
+            }
+
+            // 6. 3-Mode Segmented View Switcher
             item(key = "choghadiya_mode_switcher") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -416,8 +445,8 @@ fun ChoghadiyaHoraScreen(
                                 icon = {
                                     Icon(
                                         imageVector = when (mode) {
-                                            ChoghadiyaHoraTabMode.HOURLY_PLANNER -> Icons.Rounded.Schedule
                                             ChoghadiyaHoraTabMode.CHOGHADIYA -> Icons.Rounded.WbSunny
+                                            ChoghadiyaHoraTabMode.HOURLY_PLANNER -> Icons.Rounded.Schedule
                                             ChoghadiyaHoraTabMode.HORA -> Icons.Rounded.Public
                                         },
                                         contentDescription = null,
@@ -431,6 +460,32 @@ fun ChoghadiyaHoraScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeMode == ChoghadiyaHoraTabMode.CHOGHADIYA) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ChoghadiyaPeriodFilter.entries.forEach { pf ->
+                                FilterChip(
+                                    selected = periodFilter == pf,
+                                    onClick = { periodFilter = pf },
+                                    label = { Text(pf.label) },
+                                    modifier = Modifier.testTag("chog_period_filter_${pf.name.lowercase()}")
+                                )
+                            }
+                            ChoghadiyaQualityFilter.entries.forEach { qf ->
+                                FilterChip(
+                                    selected = qualityFilter == qf,
+                                    onClick = { qualityFilter = qf },
+                                    label = { Text(qf.label) },
+                                    modifier = Modifier.testTag("chog_quality_filter_${qf.name.lowercase()}")
                                 )
                             }
                         }
@@ -461,9 +516,160 @@ fun ChoghadiyaHoraScreen(
                 }
             }
 
-            // 6. Active Tab List Content
+            // 7. Active Tab List Content
             when (activeMode) {
+                ChoghadiyaHoraTabMode.CHOGHADIYA -> {
+                    if (periodFilter == ChoghadiyaPeriodFilter.ALL || periodFilter == ChoghadiyaPeriodFilter.DAY) {
+                        item(key = "day_chog_header") {
+                            PeriodSectionHeader(
+                                title = "Daytime Chogadiya (Sunrise ${report.sunriseLabel} → Sunset ${report.sunsetLabel})",
+                                isDay = true
+                            )
+                        }
+                        items(filteredDayChoghadiyas, key = { "day_chog_${it.indexOneBased}" }) { slot ->
+                            DetailedChoghadiyaRowCard(
+                                slot = slot,
+                                onSelectForCalc = {
+                                    val mid = ((slot.startMinutesFromMidnight + slot.endMinutesFromMidnight) / 2) % (24 * 60)
+                                    queryMinuteOfDay = mid
+                                    selectedHour24 = (mid / 60).coerceIn(0, 23)
+                                },
+                                onSaveReminder = {
+                                    onSavePlanReminder(
+                                        "${slot.name} Chogadiya (${slot.nature.label})",
+                                        "${slot.recommendedFor} · Gowri: ${slot.gowriName}",
+                                        report.dateIso,
+                                        slot.timeWindowLabel
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    if (periodFilter == ChoghadiyaPeriodFilter.ALL || periodFilter == ChoghadiyaPeriodFilter.NIGHT) {
+                        item(key = "night_chog_header") {
+                            PeriodSectionHeader(
+                                title = "Nighttime Chogadiya (Sunset ${report.sunsetLabel} → Next Sunrise)",
+                                isDay = false
+                            )
+                        }
+                        items(filteredNightChoghadiyas, key = { "night_chog_${it.indexOneBased}" }) { slot ->
+                            DetailedChoghadiyaRowCard(
+                                slot = slot,
+                                onSelectForCalc = {
+                                    val mid = ((slot.startMinutesFromMidnight + slot.endMinutesFromMidnight) / 2) % (24 * 60)
+                                    queryMinuteOfDay = mid
+                                    selectedHour24 = (mid / 60).coerceIn(0, 23)
+                                },
+                                onSaveReminder = {
+                                    onSavePlanReminder(
+                                        "${slot.name} Night Chogadiya (${slot.nature.label})",
+                                        "${slot.recommendedFor} · Gowri: ${slot.gowriName}",
+                                        report.dateIso,
+                                        slot.timeWindowLabel
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+
                 ChoghadiyaHoraTabMode.HOURLY_PLANNER -> {
+                    item(key = "hourly_ribbon_card") {
+                        Card(
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "24-Hour Auspiciousness Chart (Tap Any Hour)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                HourlyAuspiciousnessRibbonCanvas(
+                                    hourlySlots = report.hourlyPlanner,
+                                    sunriseMinutes = report.sunriseMinutes,
+                                    sunsetMinutes = report.sunsetMinutes,
+                                    selectedHour24 = selectedHour24,
+                                    onSelectHour = { selectedHour24 = it }
+                                )
+                                SelectedHourInspectorCard(
+                                    slot = selectedHourSlot,
+                                    onSaveReminder = {
+                                        onSavePlanReminder(
+                                            "${selectedHourSlot.primaryChoghadiya.name} + ${selectedHourSlot.primaryHora.planet.sanskritName} Hora",
+                                            "${selectedHourSlot.level.label} (${selectedHourSlot.score}/100) · ${selectedHourSlot.plannerTip}",
+                                            report.dateIso,
+                                            selectedHourSlot.hourRangeLabel
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "activity_planner_filter") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Plan Your Day by Activity Goal",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                DailyPlanningActivity.entries.forEach { act ->
+                                    FilterChip(
+                                        selected = selectedActivity == act,
+                                        onClick = { selectedActivity = act },
+                                        label = { Text(act.label) },
+                                        modifier = Modifier.testTag("planner_activity_${act.id}")
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                topActivityWindows.forEach { slot ->
+                                    Surface(
+                                        onClick = { selectedHour24 = slot.hour24 },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = auspiciousnessContainerColor(slot.level, MaterialTheme.colorScheme),
+                                        modifier = Modifier.testTag("top_window_hour_${slot.hour24}")
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = slot.hourRangeLabel,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = auspiciousnessOnContainerColor(slot.level, MaterialTheme.colorScheme)
+                                            )
+                                            Text(
+                                                text = "${slot.primaryChoghadiya.name} · ${slot.primaryHora.planet.shortCode} · ${slot.score}%",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = auspiciousnessOnContainerColor(slot.level, MaterialTheme.colorScheme)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     items(visibleHourlySlots, key = { "hour_${it.hour24}" }) { slot ->
                         HourlyPlannerRowCard(
                             slot = slot,
@@ -475,47 +681,6 @@ fun ChoghadiyaHoraScreen(
                                     "${slot.level.label} (${slot.score}/100) · ${slot.plannerTip}",
                                     report.dateIso,
                                     slot.hourRangeLabel
-                                )
-                            }
-                        )
-                    }
-                }
-
-                ChoghadiyaHoraTabMode.CHOGHADIYA -> {
-                    item(key = "day_chog_header") {
-                        PeriodSectionHeader(
-                            title = "Daytime Choghadiya (Sunrise ${report.sunriseLabel} → Sunset ${report.sunsetLabel})",
-                            isDay = true
-                        )
-                    }
-                    items(report.dayChoghadiyas, key = { "day_chog_${it.indexOneBased}" }) { slot ->
-                        DetailedChoghadiyaRowCard(
-                            slot = slot,
-                            onSaveReminder = {
-                                onSavePlanReminder(
-                                    "${slot.name} Choghadiya (${slot.nature.label})",
-                                    "${slot.recommendedFor} · Gowri: ${slot.gowriName}",
-                                    report.dateIso,
-                                    slot.timeWindowLabel
-                                )
-                            }
-                        )
-                    }
-                    item(key = "night_chog_header") {
-                        PeriodSectionHeader(
-                            title = "Nighttime Choghadiya (Sunset ${report.sunsetLabel} → Next Sunrise)",
-                            isDay = false
-                        )
-                    }
-                    items(report.nightChoghadiyas, key = { "night_chog_${it.indexOneBased}" }) { slot ->
-                        DetailedChoghadiyaRowCard(
-                            slot = slot,
-                            onSaveReminder = {
-                                onSavePlanReminder(
-                                    "${slot.name} Night Choghadiya (${slot.nature.label})",
-                                    "${slot.recommendedFor} · Gowri: ${slot.gowriName}",
-                                    report.dateIso,
-                                    slot.timeWindowLabel
                                 )
                             }
                         )
@@ -801,49 +966,101 @@ private fun HourlyPlannerRowCard(
 @Composable
 private fun DetailedChoghadiyaRowCard(
     slot: DetailedChoghadiyaSlot,
+    onSelectForCalc: () -> Unit,
     onSaveReminder: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val isShubh = slot.nature.isAuspicious && !slot.overlapsRahuKaal
     val level = when {
         slot.overlapsRahuKaal -> AuspiciousnessLevel.ASHUBH
         slot.nature.isAuspicious -> AuspiciousnessLevel.PEAK_SHUBH
         else -> AuspiciousnessLevel.ASHUBH
     }
     Surface(
+        onClick = onSelectForCalc,
         shape = RoundedCornerShape(16.dp),
         color = if (slot.isCurrentActive) scheme.primaryContainer.copy(alpha = 0.4f) else scheme.surfaceContainerLow,
         border = BorderStroke(1.dp, if (slot.isCurrentActive) scheme.primary else scheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("choghadiya_slot_${if (slot.isDaytime) "day" else "night"}_${slot.indexOneBased}")
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "#${slot.indexOneBased} · ${slot.name} (${slot.nature.label})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = auspiciousnessColor(level, scheme)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "#${slot.indexOneBased} · ${slot.name} (${slot.nature.label})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = auspiciousnessColor(level, scheme),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (slot.isCurrentActive) {
+                        Surface(shape = RoundedCornerShape(50), color = scheme.primary) {
+                            Text(
+                                text = "LIVE",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (isShubh) scheme.tertiaryContainer else scheme.errorContainer
+                ) {
+                    Text(
+                        text = if (isShubh) "Auspicious" else "Inauspicious",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isShubh) scheme.onTertiaryContainer else scheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = slot.timeWindowLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary
+                )
+                Text(
+                    text = "${slot.durationMinutes} min",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
                 )
             }
             Text(
-                text = "Ruler: ${slot.rulingPlanet.symbol} ${slot.rulingPlanet.sanskritName} · Gowri: ${slot.gowriName} · ${slot.durationMinutes} min",
+                text = "Ruler: ${slot.rulingPlanet.symbol} ${slot.rulingPlanet.sanskritName} · Gowri: ${slot.gowriName}",
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant
             )
-            slot.specialCautionTag?.let { caution ->
+            if (slot.overlapsRahuKaal || slot.specialCautionTag != null) {
+                val cautionLabel = buildList {
+                    if (slot.overlapsRahuKaal) add("Rahu Kaal Overlap")
+                    slot.specialCautionTag?.let { add(it) }
+                }.joinToString(" · ")
                 Text(
-                    text = "Caution: $caution window",
+                    text = "Caution: $cautionLabel",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = scheme.error
@@ -863,7 +1080,7 @@ private fun DetailedChoghadiyaRowCard(
                     onClick = onSaveReminder,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Rounded.AddAlert, contentDescription = "Remind Choghadiya", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.AddAlert, contentDescription = "Remind Chogadiya", modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Remind")
                 }

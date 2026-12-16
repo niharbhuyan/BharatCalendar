@@ -26,9 +26,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Translate
@@ -97,6 +99,8 @@ fun AppOverflowMenu(
     onSyncOrSignIn: () -> Unit,
     onDetectLocation: () -> Unit,
     onToggleUltraHd4k: (Boolean) -> Unit = {},
+    onOpenChoghadiyaHora: () -> Unit = {},
+    onOpenKundliMatching: () -> Unit = {},
     onOpenSettings: () -> Unit
 ) {
     val strings = LocalCalendarStrings.current
@@ -154,6 +158,82 @@ fun AppOverflowMenu(
                         onOpenSettings()
                     },
                     modifier = Modifier.testTag("menu_open_settings_option")
+                )
+
+                DropdownMenuItem(
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "Kundli Matching Calculator",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                            Text(
+                                text = "36-Guna Ashtakoota, 10-Porutham & Manglik",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Favorite,
+                            contentDescription = "Kundli Matching Calculator",
+                            tint = MaterialTheme.colorScheme.tertiary
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary
+                        )
+                    },
+                    onClick = {
+                        onDismiss()
+                        onOpenKundliMatching()
+                    },
+                    modifier = Modifier.testTag("menu_open_kundli_matching_option")
+                )
+
+                DropdownMenuItem(
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "Daily Chogadiya Calculator",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Day & night Shubh/Ashubh Muhurats & Hora",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = "Daily Chogadiya Calculator",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    onClick = {
+                        onDismiss()
+                        onOpenChoghadiyaHora()
+                    },
+                    modifier = Modifier.testTag("menu_open_choghadiya_calculator_option")
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))

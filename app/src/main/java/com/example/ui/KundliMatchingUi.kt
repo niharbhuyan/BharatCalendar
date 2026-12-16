@@ -98,6 +98,7 @@ fun AiKundliMatchingCard(
     onUseMyChartForPartner1: () -> Unit,
     onAnalyzeWithGemini: (KundliMilanMatchResult) -> Unit,
     onAskFollowUpInPandit: (String) -> Unit,
+    onOpenFullCalculator: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -154,6 +155,30 @@ fun AiKundliMatchingCard(
                         text = "36-Guna Vedic Ashtakoota Milan + Gemini Jyotish AI (${language.nativeName})",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (onOpenFullCalculator != null) {
+                OutlinedButton(
+                    onClick = onOpenFullCalculator,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("open_full_kundli_calculator_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Open Full Vedic Calculator (Porutham, Manglik & Dual Charts)",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

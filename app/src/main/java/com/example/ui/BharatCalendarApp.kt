@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Celebration
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
@@ -137,6 +139,7 @@ internal enum class AppTab(
     CARD_STUDIO(Icons.Rounded.Palette, Icons.Outlined.Palette, "nav_card_studio"),
     PANJIKA(Icons.AutoMirrored.Rounded.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_panjika"),
     CHOGHADIYA_HORA(Icons.Rounded.Schedule, Icons.Outlined.Schedule, "nav_choghadiya_hora"),
+    KUNDLI_MATCHING(Icons.Rounded.Favorite, Icons.Outlined.FavoriteBorder, "nav_kundli_matching"),
     SETTINGS(Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_settings")
 }
 
@@ -261,7 +264,7 @@ private fun CalendarShell(
     var showTopLanguageMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     val openPrimaryTab: (AppTab) -> Unit = { tab ->
-        if (tab != AppTab.SETTINGS && tab != AppTab.CHOGHADIYA_HORA) {
+        if (tab != AppTab.SETTINGS && tab != AppTab.CHOGHADIYA_HORA && tab != AppTab.KUNDLI_MATCHING) {
             lastPrimaryTab = tab
         }
         activeTab = tab
@@ -428,7 +431,11 @@ private fun CalendarShell(
         }
     } else if (activeTab != AppTab.CALENDAR) {
         BackHandler {
-            activeTab = if (activeTab == AppTab.SETTINGS || activeTab == AppTab.CHOGHADIYA_HORA) {
+            activeTab = if (
+                activeTab == AppTab.SETTINGS ||
+                activeTab == AppTab.CHOGHADIYA_HORA ||
+                activeTab == AppTab.KUNDLI_MATCHING
+            ) {
                 lastPrimaryTab
             } else {
                 AppTab.CALENDAR
@@ -473,6 +480,23 @@ private fun CalendarShell(
             else -> "Choghadiya & Hora"
         }
     }
+    val kundliMatchingTitle = remember(language.code) {
+        when (language.code) {
+            "hi" -> "कुंडली मिलान"
+            "mr" -> "कुंडली जुळणी"
+            "ta" -> "ஜாதக பொருத்தம்"
+            "te" -> "కుండలి పొంతన"
+            "bn" -> "কুণ্ডলী মিলন"
+            "gu" -> "કુંડળી મિલાન"
+            "kn" -> "ಕುಂಡಲಿ ಹೊಂದಾಣಿಕೆ"
+            "or" -> "କୁଣ୍ଡଳୀ ମିଳନ"
+            "ml" -> "ജാതക പൊരുത്തം"
+            "pa" -> "ਕੁੰਡਲੀ ਮਿਲਾਨ"
+            "as" -> "কুণ্ডলী মিলন"
+            "ur" -> "کنڈلی میلان"
+            else -> "Kundli Matching"
+        }
+    }
 
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme,
@@ -493,6 +517,7 @@ private fun CalendarShell(
             AppTab.CARD_STUDIO to localizedStrings.navCardStudio,
             AppTab.PANJIKA to localizedStrings.navPanjika,
             AppTab.CHOGHADIYA_HORA to choghadiyaHoraTitle,
+            AppTab.KUNDLI_MATCHING to kundliMatchingTitle,
             AppTab.SETTINGS to localizedStrings.navSettings
         )
 
@@ -510,14 +535,14 @@ private fun CalendarShell(
                         titleContentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     navigationIcon = {
-                        if (activeTab == AppTab.SETTINGS || activeTab == AppTab.CHOGHADIYA_HORA) {
+                        if (activeTab == AppTab.SETTINGS || activeTab == AppTab.CHOGHADIYA_HORA || activeTab == AppTab.KUNDLI_MATCHING) {
                             IconButton(
                                 onClick = { activeTab = lastPrimaryTab },
                                 modifier = Modifier.testTag(
-                                    if (activeTab == AppTab.CHOGHADIYA_HORA) {
-                                        "choghadiya_hora_back_button"
-                                    } else {
-                                        "settings_back_button"
+                                    when (activeTab) {
+                                        AppTab.CHOGHADIYA_HORA -> "choghadiya_hora_back_button"
+                                        AppTab.KUNDLI_MATCHING -> "kundli_matching_back_button"
+                                        else -> "settings_back_button"
                                     }
                                 )
                             ) {
@@ -596,10 +621,10 @@ private fun CalendarShell(
                                 horizontalAlignment = Alignment.Start
                             ) {
                                 Text(
-                                    text = if (activeTab == AppTab.CHOGHADIYA_HORA) {
-                                        choghadiyaHoraTitle
-                                    } else {
-                                        localizedStrings.appTitle
+                                    text = when (activeTab) {
+                                        AppTab.CHOGHADIYA_HORA -> choghadiyaHoraTitle
+                                        AppTab.KUNDLI_MATCHING -> kundliMatchingTitle
+                                        else -> localizedStrings.appTitle
                                     },
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
@@ -666,6 +691,8 @@ private fun CalendarShell(
                                 },
                                 onDetectLocation = { triggerLocationDetection(false) },
                                 onToggleUltraHd4k = calendarViewModel::toggleUltraHd4kMode,
+                                onOpenChoghadiyaHora = { activeTab = AppTab.CHOGHADIYA_HORA },
+                                onOpenKundliMatching = { activeTab = AppTab.KUNDLI_MATCHING },
                                 onOpenSettings = { activeTab = AppTab.SETTINGS }
                             )
                         }
@@ -710,6 +737,7 @@ private fun CalendarShell(
                             onShowOdiaCalendarsChange = { showOdiaCalendars = it },
                             onOpenPrimaryTab = openPrimaryTab,
                             onOpenChoghadiyaHora = { activeTab = AppTab.CHOGHADIYA_HORA },
+                            onOpenKundliMatching = { activeTab = AppTab.KUNDLI_MATCHING },
                             onOpenSettings = { activeTab = AppTab.SETTINGS },
                             onTriggerGoogleSignIn = ::triggerOptionalGoogleSignIn,
                             onSignOut = {

@@ -118,6 +118,30 @@ data class HourlyAuspiciousnessSlot(
     val plannerTip: String
 )
 
+data class MuhuratTimingWindow(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val isAuspicious: Boolean,
+    val isDaytime: Boolean,
+    val startMinutesFromMidnight: Int,
+    val endMinutesFromMidnight: Int,
+    val timeWindowLabel: String,
+    val guidance: String
+)
+
+data class ChoghadiyaTimeLookupResult(
+    val queryMinuteOfDay: Int,
+    val formattedQueryTime: String,
+    val isDaytime: Boolean,
+    val choghadiya: DetailedChoghadiyaSlot,
+    val hora: PlanetaryHoraSlot,
+    val overlappingMuhurats: List<MuhuratTimingWindow>,
+    val isRecommended: Boolean,
+    val verdictTitle: String,
+    val verdictSummary: String
+)
+
 data class ChoghadiyaHoraDayReport(
     val dateIso: String,
     val year: Int,
@@ -131,9 +155,15 @@ data class ChoghadiyaHoraDayReport(
     val sunriseMinutes: Int,
     val sunsetMinutes: Int,
     val rahuKaalLabel: String,
+    val yamagandaLabel: String,
+    val gulikaKaalLabel: String,
     val abhijitLabel: String,
+    val brahmaMuhuratLabel: String,
+    val nishitaMuhuratLabel: String,
     val dayChoghadiyas: List<DetailedChoghadiyaSlot>,
     val nightChoghadiyas: List<DetailedChoghadiyaSlot>,
+    val auspiciousMuhurats: List<MuhuratTimingWindow>,
+    val inauspiciousMuhurats: List<MuhuratTimingWindow>,
     val dayHoras: List<PlanetaryHoraSlot>,
     val nightHoras: List<PlanetaryHoraSlot>,
     val hourlyPlanner: List<HourlyAuspiciousnessSlot>,
@@ -141,6 +171,15 @@ data class ChoghadiyaHoraDayReport(
     val activeHora: PlanetaryHoraSlot?,
     val nextPeakWindow: HourlyAuspiciousnessSlot?
 ) {
+    val allChoghadiyas: List<DetailedChoghadiyaSlot>
+        get() = dayChoghadiyas + nightChoghadiyas
+
+    val auspiciousChoghadiyaCount: Int
+        get() = allChoghadiyas.count { it.nature.isAuspicious && !it.overlapsRahuKaal }
+
+    val inauspiciousChoghadiyaCount: Int
+        get() = allChoghadiyas.size - auspiciousChoghadiyaCount
+
     fun topWindowsFor(activity: DailyPlanningActivity, limit: Int = 4): List<HourlyAuspiciousnessSlot> {
         return hourlyPlanner
             .sortedByDescending { slot ->
@@ -153,6 +192,75 @@ data class ChoghadiyaHoraDayReport(
             }
             .take(limit)
             .sortedBy { it.hour24 }
+    }
+
+    /**
+     * Evaluates any clock time (0..1439 minutes from midnight) against the exact Day/Night
+     * Choghadiya slots, Planetary Hora, and Auspicious/Inauspicious Muhurat windows.
+     */
+    fun lookupAtClockMinute(clockMinuteOfDay: Int): ChoghadiyaTimeLookupResult {
+        val safeMin = clockMinuteOfDay.coerceIn(0, 24 * 60 - 1)
+        val vedicMin = if (safeMin < sunriseMinutes) safeMin + 24 * 60 else safeMin
+        val isDay = safeMin in sunriseMinutes until sunsetMinutes
+
+        val chog = allChoghadiyas.firstOrNull { vedicMin in it.startMinutesFromMidnight until it.endMinutesFromMidnight }
+            ?: allChoghadiyas.last()
+        val allHoras = dayHoras + nightHoras
+        val hora = allHoras.firstOrNull { vedicMin in it.startMinutesFromMidnight until it.endMinutesFromMidnight }
+            ?: allHoras.last()
+
+        val allMuhurats = auspiciousMuhurats + inauspiciousMuhurats
+        val matchingMuhurats = allMuhurats.filter { m ->
+            val start = m.startMinutesFromMidnight
+            val end = m.endMinutesFromMidnight
+            vedicMin in start until end || safeMin in start until end
+        }
+
+        val hasInauspiciousMuhurat = matchingMuhurats.any { !it.isAuspicious }
+        val hasAuspiciousMuhurat = matchingMuhurats.any { it.isAuspicious }
+        val hasCautionTag = chog.specialCautionTag != null || chog.overlapsRahuKaal
+
+        val isRecommended = (chog.nature.isAuspicious && !hasInauspiciousMuhurat && !chog.overlapsRahuKaal) ||
+            (hasAuspiciousMuhurat && !hasInauspiciousMuhurat)
+
+        val verdictTitle = when {
+            hasInauspiciousMuhurat || chog.overlapsRahuKaal ->
+                "Inauspicious Window (${matchingMuhurats.firstOrNull { !it.isAuspicious }?.title ?: "Rahu Kaal"})"
+            chog.nature == ChoghadiyaNature.AMRIT || (hasAuspiciousMuhurat && chog.nature.isAuspicious) ->
+                "Ati Shubh · Highly Auspicious (${chog.name})"
+            chog.nature.isAuspicious && !hasCautionTag ->
+                "Shubh · Auspicious (${chog.name} Choghadiya)"
+            chog.nature.isAuspicious && hasCautionTag ->
+                "Mixed · ${chog.name} with ${chog.specialCautionTag}"
+            else ->
+                "Ashubh · Avoid New Starts (${chog.name})"
+        }
+
+        val verdictSummary = buildString {
+            append("${chog.name} (${if (chog.isDaytime) "Day" else "Night"} #${chog.indexOneBased}, ${chog.timeWindowLabel}) ")
+            append("ruled by ${chog.rulingPlanet.sanskritName} with ${hora.planet.sanskritName} Hora. ")
+            if (hasInauspiciousMuhurat) {
+                val names = matchingMuhurats.filter { !it.isAuspicious }.joinToString(", ") { it.title }
+                append("Overlaps $names — prefer routine work and postpone major new beginnings.")
+            } else if (hasAuspiciousMuhurat) {
+                val names = matchingMuhurats.filter { it.isAuspicious }.joinToString(", ") { it.title }
+                append("Boosted by $names! ${chog.recommendedFor}.")
+            } else {
+                append(chog.recommendedFor)
+            }
+        }
+
+        return ChoghadiyaTimeLookupResult(
+            queryMinuteOfDay = safeMin,
+            formattedQueryTime = ChoghadiyaHoraEngine.formatClockMinutes(safeMin),
+            isDaytime = isDay,
+            choghadiya = chog,
+            hora = hora,
+            overlappingMuhurats = matchingMuhurats,
+            isRecommended = isRecommended,
+            verdictTitle = verdictTitle,
+            verdictSummary = verdictSummary
+        )
     }
 }
 
@@ -269,6 +377,39 @@ object ChoghadiyaHoraEngine {
         Calendar.SATURDAY to 2
     )
 
+    // Classical Yamaganda Kaal 1/8th daytime slot index (0-based) per weekday
+    private val YAMAGANDA_SLOT_INDEX = mapOf(
+        Calendar.SUNDAY to 4,
+        Calendar.MONDAY to 3,
+        Calendar.TUESDAY to 2,
+        Calendar.WEDNESDAY to 1,
+        Calendar.THURSDAY to 0,
+        Calendar.FRIDAY to 6,
+        Calendar.SATURDAY to 5
+    )
+
+    // Classical Gulika Kaal 1/8th daytime slot index (0-based) per weekday
+    private val GULIKA_SLOT_INDEX = mapOf(
+        Calendar.SUNDAY to 6,
+        Calendar.MONDAY to 5,
+        Calendar.TUESDAY to 4,
+        Calendar.WEDNESDAY to 3,
+        Calendar.THURSDAY to 2,
+        Calendar.FRIDAY to 1,
+        Calendar.SATURDAY to 0
+    )
+
+    // Classical Vara Vela (weekday-specific caution slot among 8 daytime Choghadiyas, 0-based)
+    private val VARA_VELA_SLOT_INDEX = mapOf(
+        Calendar.SUNDAY to 3,
+        Calendar.MONDAY to 6,
+        Calendar.TUESDAY to 2,
+        Calendar.WEDNESDAY to 5,
+        Calendar.THURSDAY to 1,
+        Calendar.FRIDAY to 4,
+        Calendar.SATURDAY to 0
+    )
+
     private val GOWRI_LABELS = listOf(
         "Uthi (Progress)", "Amirdha (Nectar)", "Rogam (Caution)", "Laabam (Gain)",
         "Dhanam (Wealth)", "Soolam (Obstacle)", "Visham (Avoid)", "Nallam (Favorable)"
@@ -315,10 +456,33 @@ object ChoghadiyaHoraEngine {
         val rahuStart = sunriseMin + ((daySpan * rahuSlotIdx) / 8.0).roundToInt()
         val rahuEnd = sunriseMin + ((daySpan * (rahuSlotIdx + 1)) / 8.0).roundToInt()
 
+        val yamaSlotIdx = YAMAGANDA_SLOT_INDEX[weekday] ?: 3
+        val yamaStart = sunriseMin + ((daySpan * yamaSlotIdx) / 8.0).roundToInt()
+        val yamaEnd = sunriseMin + ((daySpan * (yamaSlotIdx + 1)) / 8.0).roundToInt()
+
+        val gulikaSlotIdx = GULIKA_SLOT_INDEX[weekday] ?: 5
+        val gulikaStart = sunriseMin + ((daySpan * gulikaSlotIdx) / 8.0).roundToInt()
+        val gulikaEnd = sunriseMin + ((daySpan * (gulikaSlotIdx + 1)) / 8.0).roundToInt()
+
+        val varaVelaIdx = VARA_VELA_SLOT_INDEX[weekday] ?: 3
+
         val solarNoon = (sunriseMin + sunsetMin) / 2
         val abhijitHalf = (daySpan / 30.0).roundToInt().coerceIn(20, 28)
         val abhijitStart = solarNoon - abhijitHalf
         val abhijitEnd = solarNoon + abhijitHalf
+
+        // Classical Brahma Muhurat: 2 Muhurats (96 min) to 1 Muhurat (48 min) before Sunrise
+        val brahmaStart = (sunriseMin - 96).coerceAtLeast(0)
+        val brahmaEnd = (sunriseMin - 48).coerceAtLeast(brahmaStart + 30)
+
+        // Godhuli (Twilight) Muhurat around Sunset (-12 min to +12 min)
+        val godhuliStart = sunsetMin - 12
+        val godhuliEnd = sunsetMin + 12
+
+        // Nishita Kaal (Auspicious Midnight Window): exact midpoint of night +/- 24 min
+        val nightMidpoint = (sunsetMin + nextSunriseMin) / 2
+        val nishitaStart = nightMidpoint - 24
+        val nishitaEnd = nightMidpoint + 24
 
         val effectiveNowMin = if (isTodayDate) {
             nowMinutesFromMidnight ?: currentClockMinutes()
@@ -338,6 +502,13 @@ object ChoghadiyaHoraEngine {
         val dayChoghadiyas = dayOrder.mapIndexed { idx, nature ->
             val start = sunriseMin + ((daySpan * idx) / 8.0).roundToInt()
             val end = sunriseMin + ((daySpan * (idx + 1)) / 8.0).roundToInt()
+            val cautionLabel = when {
+                idx == rahuSlotIdx -> "Rahu Kaal"
+                idx == varaVelaIdx -> "Vara Vela"
+                nature == ChoghadiyaNature.KAAL -> "Kaal Vela"
+                idx == yamaSlotIdx -> "Yamaganda"
+                else -> null
+            }
             buildDetailedChoghadiya(
                 indexOneBased = idx + 1,
                 isDaytime = true,
@@ -347,7 +518,7 @@ object ChoghadiyaHoraEngine {
                 endMin = end,
                 rahuStart = rahuStart,
                 rahuEnd = rahuEnd,
-                specialCaution = if (idx == rahuSlotIdx) "Rahu Kaal" else if (nature == ChoghadiyaNature.KAAL) "Kaal Vela" else null,
+                specialCaution = cautionLabel,
                 nowVedicMin = normalizedNowForVedicDay
             )
         }
@@ -455,6 +626,111 @@ object ChoghadiyaHoraEngine {
             it.hour24 >= currentHourIdx && it.level == AuspiciousnessLevel.SHUBH
         } ?: hourlyPlanner.maxByOrNull { it.score }
 
+        val auspiciousMuhurats = listOf(
+            MuhuratTimingWindow(
+                id = "brahma_muhurat",
+                title = "Brahma Muhurat",
+                subtitle = "Pre-Sunrise Sacred Hour",
+                isAuspicious = true,
+                isDaytime = false,
+                startMinutesFromMidnight = brahmaStart,
+                endMinutesFromMidnight = brahmaEnd,
+                timeWindowLabel = "${formatClockMinutes(brahmaStart)} – ${formatClockMinutes(brahmaEnd)}",
+                guidance = "Best for meditation, study, yoga, Sankalp, and spiritual clarity."
+            ),
+            MuhuratTimingWindow(
+                id = "abhijit_muhurat",
+                title = "Abhijit Muhurat",
+                subtitle = "Midday Sovereign Muhurat",
+                isAuspicious = true,
+                isDaytime = true,
+                startMinutesFromMidnight = abhijitStart,
+                endMinutesFromMidnight = abhijitEnd,
+                timeWindowLabel = "${formatClockMinutes(abhijitStart)} – ${formatClockMinutes(abhijitEnd)}",
+                guidance = "Universally victorious midday window for key launches, signing deals, and starting journeys."
+            ),
+            MuhuratTimingWindow(
+                id = "godhuli_muhurat",
+                title = "Godhuli Muhurat",
+                subtitle = "Sunset Auspicious Twilight",
+                isAuspicious = true,
+                isDaytime = true,
+                startMinutesFromMidnight = godhuliStart,
+                endMinutesFromMidnight = godhuliEnd,
+                timeWindowLabel = "${formatClockMinutes(godhuliStart)} – ${formatClockMinutes(godhuliEnd)}",
+                guidance = "Harmonious twilight Muhurat for evening Aarti, Griha rituals, and peaceful family starts."
+            ),
+            MuhuratTimingWindow(
+                id = "nishita_muhurat",
+                title = "Nishita Kaal",
+                subtitle = "Midnight Sacred Muhurat",
+                isAuspicious = true,
+                isDaytime = false,
+                startMinutesFromMidnight = nishitaStart,
+                endMinutesFromMidnight = nishitaEnd,
+                timeWindowLabel = "${formatClockMinutes(nishitaStart)} – ${formatClockMinutes(nishitaEnd)}",
+                guidance = "Auspicious midnight Muhurat for Devi/Shiva worship, Mantra Japa, and deep contemplation."
+            )
+        )
+
+        val kaalRatriSlot = nightChoghadiyas.firstOrNull { it.nature == ChoghadiyaNature.KAAL }
+        val inauspiciousMuhurats = buildList {
+            add(
+                MuhuratTimingWindow(
+                    id = "rahu_kaal",
+                    title = "Rahu Kaal",
+                    subtitle = "Primary Daytime Avoid Window",
+                    isAuspicious = false,
+                    isDaytime = true,
+                    startMinutesFromMidnight = rahuStart,
+                    endMinutesFromMidnight = rahuEnd,
+                    timeWindowLabel = "${formatClockMinutes(rahuStart)} – ${formatClockMinutes(rahuEnd)}",
+                    guidance = "Avoid starting new ventures, travel departures, or financial agreements."
+                )
+            )
+            add(
+                MuhuratTimingWindow(
+                    id = "yamaganda_kaal",
+                    title = "Yamaganda Kaal",
+                    subtitle = "Inauspicious Daytime Span",
+                    isAuspicious = false,
+                    isDaytime = true,
+                    startMinutesFromMidnight = yamaStart,
+                    endMinutesFromMidnight = yamaEnd,
+                    timeWindowLabel = "${formatClockMinutes(yamaStart)} – ${formatClockMinutes(yamaEnd)}",
+                    guidance = "Postpone auspicious ceremonies and major initiatives during this 1/8th daytime span."
+                )
+            )
+            add(
+                MuhuratTimingWindow(
+                    id = "gulika_kaal",
+                    title = "Gulika Kaal",
+                    subtitle = "Saturn Caution Window",
+                    isAuspicious = false,
+                    isDaytime = true,
+                    startMinutesFromMidnight = gulikaStart,
+                    endMinutesFromMidnight = gulikaEnd,
+                    timeWindowLabel = "${formatClockMinutes(gulikaStart)} – ${formatClockMinutes(gulikaEnd)}",
+                    guidance = "Actions started in Gulika tend to repeat; avoid risky commitments or disputes."
+                )
+            )
+            kaalRatriSlot?.let { kr ->
+                add(
+                    MuhuratTimingWindow(
+                        id = "kaal_ratri",
+                        title = "Kaal Ratri",
+                        subtitle = "Nighttime Caution Choghadiya",
+                        isAuspicious = false,
+                        isDaytime = false,
+                        startMinutesFromMidnight = kr.startMinutesFromMidnight,
+                        endMinutesFromMidnight = kr.endMinutesFromMidnight,
+                        timeWindowLabel = kr.timeWindowLabel,
+                        guidance = "Avoid launching auspicious nighttime ceremonies during Kaal Choghadiya."
+                    )
+                )
+            }
+        }
+
         return ChoghadiyaHoraDayReport(
             dateIso = "%04d-%02d-%02d".format(year, monthOneBased, day),
             year = year,
@@ -468,9 +744,15 @@ object ChoghadiyaHoraEngine {
             sunriseMinutes = sunriseMin,
             sunsetMinutes = sunsetMin,
             rahuKaalLabel = "${formatClockMinutes(rahuStart)} – ${formatClockMinutes(rahuEnd)}",
+            yamagandaLabel = "${formatClockMinutes(yamaStart)} – ${formatClockMinutes(yamaEnd)}",
+            gulikaKaalLabel = "${formatClockMinutes(gulikaStart)} – ${formatClockMinutes(gulikaEnd)}",
             abhijitLabel = "${formatClockMinutes(abhijitStart)} – ${formatClockMinutes(abhijitEnd)}",
+            brahmaMuhuratLabel = "${formatClockMinutes(brahmaStart)} – ${formatClockMinutes(brahmaEnd)}",
+            nishitaMuhuratLabel = "${formatClockMinutes(nishitaStart)} – ${formatClockMinutes(nishitaEnd)}",
             dayChoghadiyas = dayChoghadiyas,
             nightChoghadiyas = nightChoghadiyas,
+            auspiciousMuhurats = auspiciousMuhurats,
+            inauspiciousMuhurats = inauspiciousMuhurats,
             dayHoras = dayHoras,
             nightHoras = nightHoras,
             hourlyPlanner = hourlyPlanner,

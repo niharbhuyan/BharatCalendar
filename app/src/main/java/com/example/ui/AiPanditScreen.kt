@@ -138,7 +138,8 @@ fun AiPanditScreen(
     onSelectKundliRelationType: (CompatibilityRelationType) -> Unit = {},
     onKundliFocusQuestionChange: (String) -> Unit = {},
     onUseMyChartForKundliPartner1: () -> Unit = {},
-    onAnalyzeKundliWithGemini: (KundliMilanMatchResult) -> Unit = {}
+    onAnalyzeKundliWithGemini: (KundliMilanMatchResult) -> Unit = {},
+    onOpenKundliCalculator: (() -> Unit)? = null
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -733,7 +734,8 @@ fun AiPanditScreen(
                         onAskFollowUpInPandit = { prompt ->
                             activeSubTab = AiPanditSubTab.LIVE_WISDOM
                             onSelectQuickPrompt(prompt, AiQueryMode.DEEP_THINKING)
-                        }
+                        },
+                        onOpenFullCalculator = onOpenKundliCalculator
                     )
                 }
             }
