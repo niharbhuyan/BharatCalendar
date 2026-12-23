@@ -44,13 +44,16 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Mic
+import android.widget.Toast
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
@@ -62,6 +65,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,8 +77,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +89,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -97,6 +104,7 @@ import com.example.data.firebase.FamilyEventCategory
 import com.example.data.firebase.FamilySharedEvent
 import com.example.data.local.VratTrackerPrefsState
 import androidx.compose.material.icons.rounded.Checklist
+import com.example.data.panchang.PanchangAndKundliPdfExporter
 import com.example.voice.ParsedVoiceEventCommand
 import com.example.data.holidays.AuspiciousDatesDatabase
 import com.example.data.holidays.CommunityAuspiciousDate
@@ -131,6 +139,7 @@ import com.example.data.panchang.PanchangLocationPreset
 import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.PanjikaComparisonMode
 import com.example.data.panchang.PanjikaComparisonReport
+import com.example.data.panchang.PersonalizedDayScoreReport
 import com.example.data.panchang.PlanetaryTransitEvent
 import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
@@ -138,6 +147,7 @@ import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.data.panchang.ResolvedLunarAnniversary
 import com.example.data.panchang.SankalpProfile
 import com.example.data.panchang.ShubhMuhuratWindow
+import com.example.data.panchang.SmartFeaturesAutoState
 import com.example.data.panchang.TrackedVratWindow
 import com.example.data.panchang.VastuDishaShoolEngine
 import com.example.data.panchang.VedicHoroscopeEngine
@@ -158,6 +168,14 @@ import com.example.viewmodel.CalendarDate
 import com.example.viewmodel.FirestoreUiState
 import com.example.viewmodel.MuhuratCalculatorConfig
 import java.util.Calendar
+
+private enum class CalendarFocusMode(val label: String) {
+    OVERVIEW("Overview"),
+    PUJA_VRAT("Puja & Vrat"),
+    ASTRO_TOOLS("Astro & Panchang"),
+    FAMILY_EVENTS("Family & Events"),
+    ALL("All")
+}
 
 @Composable
 fun CalendarScreen(
@@ -328,14 +346,20 @@ fun CalendarScreen(
     onToggleFamilyEventCompleted: (FamilySharedEvent) -> Unit = {},
     onDeleteFamilySharedEvent: (FamilySharedEvent) -> Unit = {},
     onLeaveOrDeleteFamilyCircle: (FamilyCircle) -> Unit = {},
-    onSyncFamilyEventToReminders: (FamilySharedEvent) -> Unit = {}
+    onSyncFamilyEventToReminders: (FamilySharedEvent) -> Unit = {},
+    personalizedDayScore: PersonalizedDayScoreReport? = null,
+    smartFeaturesAutoState: SmartFeaturesAutoState = SmartFeaturesAutoState(),
+    onOpenChoghadiyaHora: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
     val ultraHd4k = LocalUltraHd4kConfig.current
     val haptics = LocalHapticFeedback.current
     val themePrefs by com.example.ui.theme.ThemePreferenceStore.state.collectAsStateWithLifecycle()
     val mainListState = rememberLazyListState()
+    var activeFocus by rememberSaveable { mutableStateOf(CalendarFocusMode.OVERVIEW) }
+    var aartiPlayNonce by remember { mutableIntStateOf(0) }
     val isFabExpanded by remember {
         derivedStateOf { mainListState.firstVisibleItemIndex == 0 && mainListState.firstVisibleItemScrollOffset < 80 }
     }
@@ -346,6 +370,7 @@ fun CalendarScreen(
     var prefilledVoiceCommand by remember { mutableStateOf<ParsedVoiceEventCommand?>(null) }
     var showVisibilitySheet by remember { mutableStateOf(false) }
     var showCalendarStateDialog by remember { mutableStateOf(false) }
+    var showIcsExportDialog by remember { mutableStateOf(false) }
     var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
     var activeCulturalHoliday by remember { mutableStateOf<HolidayRecord?>(null) }
     var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
@@ -738,10 +763,76 @@ fun CalendarScreen(
                 }
         }
 
+        val exportTodayPanchangPdf: () -> Unit = {
+            PanchangAndKundliPdfExporter.exportAndShareDailyPanchangPdf(
+                context = context,
+                panchang = panchang,
+                choghadiyaSlots = choghadiyaTimeline,
+                personalScore = personalizedDayScore,
+                dailySankalp = dailySankalp,
+                language = language,
+                state = selectedState,
+                almanacName = activeAlmanac.nativeName
+            ).onFailure { err ->
+                Toast.makeText(
+                    context,
+                    "Unable to export Panchang PDF: ${err.localizedMessage ?: "error"}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
         val detailItems: LazyListScope.() -> Unit = {
+            if (activeFocus == CalendarFocusMode.OVERVIEW || activeFocus == CalendarFocusMode.ALL) {
+                item(key = "morning_routine_hub_card") {
+                    MorningRoutineHubCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        selectedDate = selectedDate,
+                        selectedState = selectedState,
+                        panchang = panchang,
+                        choghadiyaTimeline = choghadiyaTimeline,
+                        personalizedDayScore = personalizedDayScore,
+                        holidaysToday = dayHolidays,
+                        smartFeaturesAutoState = smartFeaturesAutoState,
+                        onPlayMorningAarti = {
+                            aartiPlayNonce += 1
+                            if (activeFocus != CalendarFocusMode.ALL) {
+                                activeFocus = CalendarFocusMode.PUJA_VRAT
+                            }
+                        },
+                        onExportPanchangPdf = exportTodayPanchangPdf,
+                        onOpenChoghadiyaPlanner = onOpenChoghadiyaHora
+                    )
+                }
+            }
+
+            item(key = "calendar_focus_pills") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CalendarFocusMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = activeFocus == mode,
+                            onClick = { activeFocus = mode },
+                            label = { Text(mode.label, maxLines = 1) },
+                            modifier = Modifier.testTag("calendar_focus_pill_${mode.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
             // Dedicated Daily Panchang Component (Tithi, Nakshatra, Yoga, Karana, Solar timings)
-            item {
-                DailyPanchangCard(
+            if (activeFocus == CalendarFocusMode.OVERVIEW ||
+                activeFocus == CalendarFocusMode.ASTRO_TOOLS ||
+                activeFocus == CalendarFocusMode.ALL
+            ) {
+                item {
+                    DailyPanchangCard(
                     selectedDate = selectedDate,
                     panchang = panchang,
                     currentDatePanchang = currentDatePanchang,
@@ -801,23 +892,84 @@ fun CalendarScreen(
                     isSendingAbhijitPush = isSendingAbhijitPush,
                     onToggleAbhijitPush = onToggleAbhijitPush,
                     onTriggerAbhijitPushNow = onTriggerAbhijitPushNow
-                )
+                    )
+                }
+            }
+
+            if (personalizedDayScore != null &&
+                (activeFocus == CalendarFocusMode.OVERVIEW ||
+                    activeFocus == CalendarFocusMode.ASTRO_TOOLS ||
+                    activeFocus == CalendarFocusMode.ALL)
+            ) {
+                item(key = "personalized_day_score_overlay") {
+                    PersonalDayScoreCard(report = personalizedDayScore)
+                }
+            }
+
+            if (lunarAnniversaries.isNotEmpty() &&
+                (activeFocus == CalendarFocusMode.OVERVIEW ||
+                    activeFocus == CalendarFocusMode.PUJA_VRAT ||
+                    activeFocus == CalendarFocusMode.FAMILY_EVENTS ||
+                    activeFocus == CalendarFocusMode.ALL)
+            ) {
+                item(key = "lunar_tithi_upcoming_banner") {
+                    LunarTithiUpcomingBanner(
+                        anniversaries = lunarAnniversaries,
+                        lastSyncedDateIso = smartFeaturesAutoState.lastSyncedDateIso
+                    )
+                }
+            }
+
+            if (activeFocus == CalendarFocusMode.OVERVIEW ||
+                activeFocus == CalendarFocusMode.FAMILY_EVENTS ||
+                activeFocus == CalendarFocusMode.ALL
+            ) {
+                item(key = "calendar_quick_ics_export") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { showIcsExportDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("calendar_export_ics_button")
+                        ) {
+                            Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export .ics", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        FilledTonalButton(
+                            onClick = exportTodayPanchangPdf,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("calendar_export_panchang_pdf_button")
+                        ) {
+                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Panchang PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
 
             // D3-Scale Moon Phase & Synodic Lunar Month Calendar Visualizer
-            item {
-                LunarPhaseCycleComponent(
-                    selectedDate = selectedDate,
-                    language = language,
-                    useNativeNumerals = useNativeNumerals,
-                    selectedState = selectedState,
-                    onSelectDate = onSelectDate
-                )
-            }
+            if (activeFocus == CalendarFocusMode.ASTRO_TOOLS || activeFocus == CalendarFocusMode.ALL) {
+                item {
+                    LunarPhaseCycleComponent(
+                        selectedDate = selectedDate,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        selectedState = selectedState,
+                        onSelectDate = onSelectDate
+                    )
+                }
 
-            // Comprehensive Auto-Updated Panchang Suite (Choghadiya, Shubh Muhurat, Vrat Parana, Kundali, 4K Wall Print)
-            item {
-                PanchangSuiteCard(
+                // Comprehensive Auto-Updated Panchang Suite (Choghadiya, Shubh Muhurat, Vrat Parana, Kundali, 4K Wall Print)
+                item {
+                    PanchangSuiteCard(
                     language = language,
                     selectedDate = selectedDate,
                     choghadiyaSlots = choghadiyaTimeline,
@@ -908,46 +1060,65 @@ fun CalendarScreen(
                         )
                     }
                 )
+                }
             }
 
-            // Vrat (Fasting) & Parana Live Countdown Tracker
-            item(key = "vrat_parana_tracker_card") {
-                VratParanaTrackerCard(
-                    vratWindows = vratWindows,
-                    trackerState = vratTrackerPrefs,
-                    language = language,
-                    useNativeNumerals = useNativeNumerals,
-                    onToggleVratCompleted = onToggleVratCompleted,
-                    onToggleRitualStep = onToggleVratRitualStep,
-                    onToggleAutoSyncReminders = onToggleVratAutoSync,
-                    onScheduleParanaNotification = onScheduleVratParanaReminder,
-                    onJumpToDate = onSelectDate
-                )
+            if (activeFocus == CalendarFocusMode.PUJA_VRAT || activeFocus == CalendarFocusMode.ALL) {
+                item(key = "devotional_aarti_player_card") {
+                    DevotionalAartiPlayerCard(
+                        language = language,
+                        selectedDate = selectedDate,
+                        holidaysToday = dayHolidays,
+                        smartFeaturesAutoState = smartFeaturesAutoState,
+                        externalPlayNonce = aartiPlayNonce
+                    )
+                }
+
+                // Vrat (Fasting) & Parana Live Countdown Tracker
+                item(key = "vrat_parana_tracker_card") {
+                    VratParanaTrackerCard(
+                        vratWindows = vratWindows,
+                        trackerState = vratTrackerPrefs,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        onToggleVratCompleted = onToggleVratCompleted,
+                        onToggleRitualStep = onToggleVratRitualStep,
+                        onToggleAutoSyncReminders = onToggleVratAutoSync,
+                        onScheduleParanaNotification = onScheduleVratParanaReminder,
+                        onJumpToDate = onSelectDate
+                    )
+                }
             }
 
             // Family Circle & Shared Puja Planner (Cloud-synced when signed in, offline Guest store otherwise)
-            item(key = "family_circle_puja_card") {
-                FamilyCirclePujaCard(
-                    circles = familyCircles,
-                    selectedCircle = selectedFamilyCircle,
-                    circleEvents = familyCircleEvents,
-                    isSignedIn = isSignedIn,
-                    isBusy = isFamilyCircleBusy,
-                    selectedDate = selectedDate,
-                    onSelectCircle = onSelectFamilyCircle,
-                    onCreateCircle = onCreateFamilyCircle,
-                    onJoinCircleByCode = onJoinFamilyCircleByCode,
-                    onAddSharedEvent = onAddFamilySharedEvent,
-                    onToggleEventCompleted = onToggleFamilyEventCompleted,
-                    onDeleteSharedEvent = onDeleteFamilySharedEvent,
-                    onLeaveOrDeleteCircle = onLeaveOrDeleteFamilyCircle,
-                    onSyncToPersonalReminders = onSyncFamilyEventToReminders,
-                    onSignInWithGoogle = onGoogleSignIn
-                )
+            if (activeFocus == CalendarFocusMode.FAMILY_EVENTS || activeFocus == CalendarFocusMode.ALL) {
+                item(key = "family_circle_puja_card") {
+                    FamilyCirclePujaCard(
+                        circles = familyCircles,
+                        selectedCircle = selectedFamilyCircle,
+                        circleEvents = familyCircleEvents,
+                        isSignedIn = isSignedIn,
+                        isBusy = isFamilyCircleBusy,
+                        selectedDate = selectedDate,
+                        onSelectCircle = onSelectFamilyCircle,
+                        onCreateCircle = onCreateFamilyCircle,
+                        onJoinCircleByCode = onJoinFamilyCircleByCode,
+                        onAddSharedEvent = onAddFamilySharedEvent,
+                        onToggleEventCompleted = onToggleFamilyEventCompleted,
+                        onDeleteSharedEvent = onDeleteFamilySharedEvent,
+                        onLeaveOrDeleteCircle = onLeaveOrDeleteFamilyCircle,
+                        onSyncToPersonalReminders = onSyncFamilyEventToReminders,
+                        onSignInWithGoogle = onGoogleSignIn
+                    )
+                }
             }
 
             // Traditional Auspicious Dates for Selected Day (Ekadashi, Purnima, Amavasya, Sankranti, Muhurat)
-            if (dayAuspiciousDates.isNotEmpty()) {
+            if (dayAuspiciousDates.isNotEmpty() &&
+                (activeFocus == CalendarFocusMode.OVERVIEW ||
+                    activeFocus == CalendarFocusMode.PUJA_VRAT ||
+                    activeFocus == CalendarFocusMode.ALL)
+            ) {
                 item(key = "day_auspicious_dates_${selectedDate.toIso()}_${language.code}") {
                     DayAuspiciousDatesCard(
                         auspiciousDates = dayAuspiciousDates,
@@ -958,7 +1129,11 @@ fun CalendarScreen(
             }
 
             // Community-Specific Auspicious & Sacred Dates for Selected Day
-            if (dayCommunityAuspiciousDates.isNotEmpty()) {
+            if (dayCommunityAuspiciousDates.isNotEmpty() &&
+                (activeFocus == CalendarFocusMode.OVERVIEW ||
+                    activeFocus == CalendarFocusMode.PUJA_VRAT ||
+                    activeFocus == CalendarFocusMode.ALL)
+            ) {
                 item(key = "day_community_auspicious_${selectedCommunity.id}_${selectedDate.toIso()}") {
                     DayCommunityAuspiciousCard(
                         community = selectedCommunity,
@@ -971,7 +1146,11 @@ fun CalendarScreen(
             }
 
             // Selected Day Holidays
-            if (dayHolidays.isNotEmpty()) {
+            if (dayHolidays.isNotEmpty() &&
+                (activeFocus == CalendarFocusMode.OVERVIEW ||
+                    activeFocus == CalendarFocusMode.PUJA_VRAT ||
+                    activeFocus == CalendarFocusMode.ALL)
+            ) {
                 item {
                     Text(
                         text = strings.holidaysForDay,
@@ -1159,6 +1338,10 @@ fun CalendarScreen(
             }
 
             // Personal Events Section (Local in Guest Mode, Cloud-Synced when Signed In)
+            if (activeFocus == CalendarFocusMode.OVERVIEW ||
+                activeFocus == CalendarFocusMode.FAMILY_EVENTS ||
+                activeFocus == CalendarFocusMode.ALL
+            ) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1441,8 +1624,11 @@ fun CalendarScreen(
                     }
                 }
             }
-            item(key = "admob_native_calendar_feed") {
-                NativeAdFeedCard()
+            }
+            if (activeFocus == CalendarFocusMode.OVERVIEW || activeFocus == CalendarFocusMode.ALL) {
+                item(key = "admob_native_calendar_feed") {
+                    NativeAdFeedCard()
+                }
             }
         }
 
@@ -1617,6 +1803,22 @@ fun CalendarScreen(
                 showCalendarStateDialog = false
             },
             onDismiss = { showCalendarStateDialog = false }
+        )
+    }
+
+    if (showIcsExportDialog) {
+        IcsExportActionDialog(
+            language = language,
+            selectedState = selectedState,
+            displayedYear = displayedYear,
+            displayedMonth = displayedMonth,
+            holidays = allStateHolidays,
+            lunarAnniversaries = lunarAnniversaries,
+            personalEvents = allEvents,
+            panchangLocationLabel = panchang.locationLabel,
+            latitude = panchang.latitude,
+            longitude = panchang.longitude,
+            onDismiss = { showIcsExportDialog = false }
         )
     }
 

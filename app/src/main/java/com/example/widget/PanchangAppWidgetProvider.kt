@@ -74,6 +74,8 @@ class PanchangAppWidgetProvider : AppWidgetProvider() {
             if (ids.isNotEmpty()) {
                 updateWidgetIds(appContext, manager, ids)
             }
+            ChoghadiyaCountdownWidgetProvider.refreshWidgets(appContext)
+            FestivalMonthWidgetProvider.refreshWidgets(appContext)
         }
 
         fun requestPinWidget(context: Context): Boolean {

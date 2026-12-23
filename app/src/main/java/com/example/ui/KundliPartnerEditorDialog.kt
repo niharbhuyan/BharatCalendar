@@ -47,9 +47,12 @@ import androidx.compose.ui.unit.dp
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangLocalization
 import com.example.data.panchang.KundliInputMode
+import com.example.data.panchang.KundliMatchingEngine
 import com.example.data.panchang.KundliPartnerProfile
 import com.example.data.panchang.VedicRashi
 import com.example.localization.IndianLanguage
+
+private val QUICK_BIRTH_YEARS = listOf(1985, 1990, 1995, 2000, 2005)
 
 private val MONTH_SHORT_LABELS = listOf(
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -205,6 +208,30 @@ fun KundliPartnerEditorDialog(
                         )
                     }
 
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Jump:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        QUICK_BIRTH_YEARS.forEach { presetYear ->
+                            FilterChip(
+                                selected = birthYear == presetYear,
+                                onClick = { birthYear = presetYear },
+                                label = { Text(presetYear.toString()) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("kundli_year_chip_$presetYear")
+                            )
+                        }
+                    }
+
                     Text(
                         text = "Birth Time (IST 24-Hour)",
                         style = MaterialTheme.typography.labelMedium,
@@ -323,6 +350,62 @@ fun KundliPartnerEditorDialog(
                         }
                     }
                 }
+
+                // Live Vedic preview reflecting current edits
+                val previewChart = remember(
+                    name, inputMode, birthYear, birthMonth, birthDay,
+                    birthHour24, birthMinute, birthPlace, birthState,
+                    selectedRashi, selectedNakshatraIndex, nakshatraPada, language.code
+                ) {
+                    KundliMatchingEngine.resolveChart(
+                        profile = initialProfile.copy(
+                            name = name.trim().ifBlank { initialProfile.name },
+                            inputMode = inputMode,
+                            birthYear = birthYear,
+                            birthMonth = birthMonth,
+                            birthDay = birthDay,
+                            birthHour24 = birthHour24,
+                            birthMinute = birthMinute,
+                            birthPlace = birthPlace.trim().ifBlank { birthState.displayName },
+                            birthState = birthState,
+                            selectedRashi = selectedRashi,
+                            selectedNakshatraIndex = selectedNakshatraIndex,
+                            nakshatraPada = nakshatraPada
+                        ),
+                        language = language
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("kundli_partner_live_preview")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Live Chart Preview",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "${previewChart.rashi.nativeSymbol} ${previewChart.rashi.sanskritName} · ${previewChart.nakshatraName} (Pada ${previewChart.nakshatraPada})",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Gana: ${previewChart.gana} · Nadi: ${previewChart.nadi} · Lord: ${previewChart.rashiLord}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -398,23 +481,21 @@ private fun CompactStepperBox(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = onDecrement,
-                    modifier = Modifier.size(36.dp)
+                    onClick = onDecrement
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Remove,
                         contentDescription = "Decrease $label",
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
                 IconButton(
-                    onClick = onIncrement,
-                    modifier = Modifier.size(36.dp)
+                    onClick = onIncrement
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = "Increase $label",
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

@@ -92,6 +92,8 @@ import com.example.notifications.WatchBridgePrefsState
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.ui.theme.scriptFontFamilyForLanguage
 import com.example.viewmodel.LocationUiState
+import com.example.widget.ChoghadiyaCountdownWidgetProvider
+import com.example.widget.FestivalMonthWidgetProvider
 import com.example.widget.PanchangAppWidgetProvider
 import com.example.widget.PanchangWidgetData
 import java.text.DateFormat
@@ -1458,6 +1460,48 @@ fun SettingsScreen(
                                 .testTag("pin_widget_button")
                         ) {
                             Text("Add to Home")
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val pinned = ChoghadiyaCountdownWidgetProvider.requestPinWidget(context)
+                                if (!pinned) {
+                                    Toast.makeText(
+                                        context,
+                                        "Long-press your home screen -> Widgets -> Bharat Calendar to add Chogadiya Countdown",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pin_choghadiya_widget_button")
+                        ) {
+                            Text("Pin Chogadiya", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val pinned = FestivalMonthWidgetProvider.requestPinWidget(context)
+                                if (!pinned) {
+                                    Toast.makeText(
+                                        context,
+                                        "Long-press your home screen -> Widgets -> Bharat Calendar to add Festivals & Score",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pin_festival_widget_button")
+                        ) {
+                            Text("Pin Festivals", maxLines = 1)
                         }
                     }
                 }

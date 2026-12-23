@@ -72,14 +72,19 @@ import com.example.data.panchang.ChoghadiyaHoraEngine
 import com.example.data.panchang.DailyPlanningActivity
 import com.example.data.panchang.DetailedChoghadiyaSlot
 import com.example.data.panchang.HourlyAuspiciousnessSlot
+import com.example.data.panchang.IcsCalendarExporter
 import com.example.data.panchang.PanchangLocationPreset
+import com.example.data.panchang.PersonalizedDayScoreReport
 import com.example.data.panchang.PlanetaryHoraSlot
 import com.example.localization.IndianLanguage
 import com.example.localization.LocalCalendarStrings
 import com.example.localization.LocalI18nState
 import com.example.ui.theme.LocalUltraHd4kConfig
 import com.example.viewmodel.CalendarDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 private enum class ChoghadiyaHoraTabMode(val label: String) {
@@ -111,9 +116,11 @@ fun ChoghadiyaHoraScreen(
     onRequestLocationDetect: () -> Unit,
     onSelectLocationPreset: (PanchangLocationPreset) -> Unit,
     onSetCustomLocation: (Double, Double, String, IndianState) -> Unit,
-    onSavePlanReminder: (title: String, notes: String, dateIso: String, timeLabel: String) -> Unit
+    onSavePlanReminder: (title: String, notes: String, dateIso: String, timeLabel: String) -> Unit,
+    personalizedDayScore: PersonalizedDayScoreReport? = null
 ) {
     val context = LocalContext.current
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val ultraHd = LocalUltraHd4kConfig.current
     val i18n = LocalI18nState.current
     val calendarStrings = LocalCalendarStrings.current
@@ -329,6 +336,33 @@ fun ChoghadiyaHoraScreen(
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        val ics = withContext(Dispatchers.Default) {
+                                            IcsCalendarExporter.buildMonthlyMuhuratsIcs(
+                                                year = selectedDate.year,
+                                                monthOneBased = selectedDate.month,
+                                                state = selectedState,
+                                                language = language,
+                                                latitude = panchang.latitude,
+                                                longitude = panchang.longitude,
+                                                locationLabel = report.locationLabel
+                                            )
+                                        }
+                                        IcsCalendarExporter.exportAndShareIcs(
+                                            context = context,
+                                            fileName = "bharat_muhurats_${selectedDate.year}_${selectedDate.month}.ics",
+                                            icsContent = ics
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("choghadiya_export_ics_button")
+                            ) {
+                                Text(".ics")
+                            }
                         }
 
                         Row(
@@ -363,6 +397,12 @@ fun ChoghadiyaHoraScreen(
                             )
                         }
                     }
+                }
+            }
+
+            if (personalizedDayScore != null) {
+                item(key = "choghadiya_personal_day_score") {
+                    PersonalDayScoreCard(report = personalizedDayScore)
                 }
             }
 

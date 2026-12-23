@@ -336,14 +336,14 @@ fun AiKundliMatchingCard(
 
             Button(
                 onClick = { onAnalyzeWithGemini(matchResult) },
-                enabled = aiUiState !is KundliAiUiState.Loading,
+                enabled = aiUiState !is KundliAiUiState.Loading && aiUiState !is KundliAiUiState.Streaming,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
                     .testTag("run_ai_kundli_matching_button")
             ) {
-                if (aiUiState is KundliAiUiState.Loading) {
+                if (aiUiState is KundliAiUiState.Loading || aiUiState is KundliAiUiState.Streaming) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
@@ -401,6 +401,36 @@ fun AiKundliMatchingCard(
                                 )
                                 Text(
                                     text = "Evaluating ${matchResult.partner1.rashi.sanskritName} × ${matchResult.partner2.rashi.sanskritName} (${matchResult.formattedGunaScore()}) for ${selectedState.displayName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                is KundliAiUiState.Streaming -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("kundli_ai_loading_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                            Column {
+                                Text(
+                                    text = aiUiState.phaseLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Received ${aiUiState.charsReceived} chars · ${selectedState.displayName}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

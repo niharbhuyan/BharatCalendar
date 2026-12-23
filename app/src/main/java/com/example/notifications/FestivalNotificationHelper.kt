@@ -81,6 +81,7 @@ object FestivalNotificationHelper {
     const val TAB_PANJIKA = "panjika"
     const val TAB_FESTIVALS = "festivals"
     const val TAB_CALENDAR = "calendar"
+    const val TAB_CHOGHADIYA = "choghadiya"
 
     private val KNOWN_CHANNEL_IDS = setOf(
         CHANNEL_ID,

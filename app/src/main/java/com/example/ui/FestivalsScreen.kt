@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Link
@@ -59,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +119,14 @@ import com.example.viewmodel.CalendarDate
 import com.example.viewmodel.GroundedFestivalUiState
 import com.example.viewmodel.GroundedLookupUiState
 import com.example.viewmodel.LocationUiState
+
+private enum class FestivalsWorkspaceMode(val label: String) {
+    FEED("Holidays"),
+    COMMUNITY_STATE("Community & Filters"),
+    AI_LOOKUP("AI Verifier"),
+    YATRA_PANJIKA("Panjika & Yatra"),
+    ALL("All Tools")
+}
 
 @Composable
 fun FestivalsScreen(
@@ -214,7 +224,9 @@ fun FestivalsScreen(
     onSaveYatraReminder: (PilgrimageYatraGuide) -> Unit = {},
     onSelectLanguage: (String) -> Unit = {},
     onToggleNativeNumerals: (Boolean) -> Unit = {},
-    onSaveDatabaseReminder: (title: String, notes: String, dateIso: String) -> Unit = { _, _, _ -> }
+    onSaveDatabaseReminder: (title: String, notes: String, dateIso: String) -> Unit = { _, _, _ -> },
+    lunarAnniversaries: List<com.example.data.panchang.ResolvedLunarAnniversary> = emptyList(),
+    personalEvents: List<com.example.data.firebase.CalendarEvent> = emptyList()
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -223,7 +235,9 @@ fun FestivalsScreen(
     val uriHandler = LocalUriHandler.current
     var showStateSheet by remember { mutableStateOf(false) }
     var showVisibilitySheet by remember { mutableStateOf(false) }
+    var showIcsExportDialog by remember { mutableStateOf(false) }
     var selectedCalendarSystem by remember { mutableStateOf<IndianCalendarSystem?>(null) }
+    var workspaceMode by rememberSaveable { mutableStateOf(FestivalsWorkspaceMode.FEED) }
     var activeRitualGuide by remember { mutableStateOf<FestivalRitualGuide?>(null) }
     var activeCulturalHoliday by remember { mutableStateOf<HolidayRecord?>(null) }
     var activeSharePayload by remember { mutableStateOf<FestivalSharePayload?>(null) }
@@ -309,129 +323,158 @@ fun FestivalsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
 
-                    RegionalDatabaseExplorerCard(
-                        language = language,
-                        useNativeNumerals = useNativeNumerals,
-                        displayedYear = displayedYear,
-                        selectedState = selectedState,
-                        latitude = odiaEditionPanchang.latitude,
-                        longitude = odiaEditionPanchang.longitude,
-                        locationLabel = odiaEditionPanchang.locationLabel,
-                        onSelectLanguage = onSelectLanguage,
-                        onToggleNativeNumerals = onToggleNativeNumerals,
-                        onOpenStatePicker = { showStateSheet = true },
-                        onOpenAllLanguages = onOpenLanguageSwitcher,
-                        onJumpToDate = onJumpToDate,
-                        onSaveReminder = onSaveDatabaseReminder
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FestivalsWorkspaceMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = workspaceMode == mode,
+                                onClick = { workspaceMode = mode },
+                                label = { Text(mode.label, maxLines = 1) },
+                                modifier = Modifier.testTag("festivals_workspace_${mode.name.lowercase()}")
+                            )
+                        }
+                    }
 
-                    LanguageMappedCalendarHubCard(
-                        language = language,
-                        useNativeNumerals = useNativeNumerals,
-                        displayedYear = displayedYear,
-                        selectedState = selectedState,
-                        onSelectState = onStateChange,
-                        onOpenLanguageSwitcher = onOpenLanguageSwitcher,
-                        onOpenFestivalDetail = { activeCulturalHoliday = it },
-                        onJumpToDate = onJumpToDate
-                    )
+                    if (workspaceMode == FestivalsWorkspaceMode.COMMUNITY_STATE ||
+                        workspaceMode == FestivalsWorkspaceMode.ALL
+                    ) {
+                        RegionalDatabaseExplorerCard(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            displayedYear = displayedYear,
+                            selectedState = selectedState,
+                            latitude = odiaEditionPanchang.latitude,
+                            longitude = odiaEditionPanchang.longitude,
+                            locationLabel = odiaEditionPanchang.locationLabel,
+                            onSelectLanguage = onSelectLanguage,
+                            onToggleNativeNumerals = onToggleNativeNumerals,
+                            onOpenStatePicker = { showStateSheet = true },
+                            onOpenAllLanguages = onOpenLanguageSwitcher,
+                            onJumpToDate = onJumpToDate,
+                            onSaveReminder = onSaveDatabaseReminder
+                        )
 
-                    CommunityCalendarExplorerCard(
-                        language = language,
-                        useNativeNumerals = useNativeNumerals,
-                        displayedYear = displayedYear,
-                        selectedState = selectedState,
-                        selectedCommunity = selectedCommunity,
-                        bundle = communityBundle,
-                        fetchState = communityFetchState,
-                        onSelectCommunity = onSelectCommunity,
-                        onFetchCommunityNow = onFetchCommunityNow,
-                        onOpenStatePicker = { showStateSheet = true },
-                        onJumpToDate = onJumpToDate,
-                        onOpenHolidayDetail = { activeCulturalHoliday = it },
-                        onSaveAuspiciousReminder = onSaveCommunityAuspiciousReminder
-                    )
+                        LanguageMappedCalendarHubCard(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            displayedYear = displayedYear,
+                            selectedState = selectedState,
+                            onSelectState = onStateChange,
+                            onOpenLanguageSwitcher = onOpenLanguageSwitcher,
+                            onOpenFestivalDetail = { activeCulturalHoliday = it },
+                            onJumpToDate = onJumpToDate
+                        )
 
-                    RegionalCulturalHolidaysExplorerCard(
-                        language = language,
-                        useNativeNumerals = useNativeNumerals,
-                        displayedYear = displayedYear,
-                        selectedState = selectedState,
-                        onSelectState = onStateChange,
-                        onOpenFestivalDetail = { activeCulturalHoliday = it },
-                        onJumpToDate = onJumpToDate
-                    )
+                        CommunityCalendarExplorerCard(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            displayedYear = displayedYear,
+                            selectedState = selectedState,
+                            selectedCommunity = selectedCommunity,
+                            bundle = communityBundle,
+                            fetchState = communityFetchState,
+                            onSelectCommunity = onSelectCommunity,
+                            onFetchCommunityNow = onFetchCommunityNow,
+                            onOpenStatePicker = { showStateSheet = true },
+                            onJumpToDate = onJumpToDate,
+                            onOpenHolidayDetail = { activeCulturalHoliday = it },
+                            onSaveAuspiciousReminder = onSaveCommunityAuspiciousReminder
+                        )
 
-                    PilgrimageYatraGuidesCard(
-                        guides = yatraGuides,
-                        selectedRegion = selectedYatraRegion,
-                        searchQuery = yatraSearchQuery,
-                        checkedPackingIds = checkedYatraPackingIds,
-                        onSelectRegion = onSelectYatraRegion,
-                        onSearchQueryChange = onYatraSearchQueryChange,
-                        onTogglePackingItem = onToggleYatraPackingItem,
-                        onJumpToDateIso = onJumpToDateIso,
-                        onSaveYatraReminder = onSaveYatraReminder
-                    )
+                        StateAndReligionHolidayControlCard(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            displayedYear = displayedYear,
+                            selectedState = selectedState,
+                            visibleCount = holidays.size,
+                            totalStateCount = allStateHolidays.size,
+                            hiddenCount = hiddenHolidaysCount,
+                            fetchState = stateHolidayFetchState,
+                            visibilityPrefs = holidayVisibilityPrefs,
+                            onFetchStateHolidaysNow = onFetchStateHolidaysNow,
+                            onToggleReligion = onToggleReligionVisibility,
+                            onTogglePanIndia = onTogglePanIndiaHolidays,
+                            onToggleRegionalState = onToggleRegionalStateHolidays,
+                            onToggleGazettedOnly = onToggleGazettedOnlyHolidays,
+                            onOpenVisibilitySheet = { showVisibilitySheet = true },
+                            onOpenStatePicker = { showStateSheet = true }
+                        )
+                    }
 
-                    RegionalPanjikaHubCard(
-                        language = language,
-                        useNativeNumerals = useNativeNumerals,
-                        displayedYear = displayedYear,
-                        profile = regionalProfile,
-                        autoSyncState = appAutoSyncState,
-                        onSyncDailyNow = onSyncDailyPanjikaNow,
-                        onSearchLivePanjika = onSearchLanguagePanjikaLive,
-                        onJumpToDateIso = onJumpToDateIso,
-                        activeAlmanac = activeAlmanac,
-                        onSelectAlmanac = { edition -> onSelectPanjika(language.code, edition.id) },
-                        onOpenAllLanguagesPanjikas = onOpenAllLanguagesPanjikas
-                    )
+                    if (workspaceMode == FestivalsWorkspaceMode.YATRA_PANJIKA ||
+                        workspaceMode == FestivalsWorkspaceMode.ALL
+                    ) {
+                        RegionalCulturalHolidaysExplorerCard(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            displayedYear = displayedYear,
+                            selectedState = selectedState,
+                            onSelectState = onStateChange,
+                            onOpenFestivalDetail = { activeCulturalHoliday = it },
+                            onJumpToDate = onJumpToDate
+                        )
 
-                    GroundedFestivalLookupCard(
-                        language = language,
-                        useNativeNumerals = useNativeNumerals,
-                        displayedYear = displayedYear,
-                        selectedState = selectedState,
-                        activeAlmanacName = activeAlmanac.nativeName,
-                        lookupState = groundedLookupState,
-                        onRunLookup = onRunGroundedLookup,
-                        onRunRegionalLookup = onRunGroundedRegionalLookup,
-                        onCreateGreetingCard = onCreateGroundedHolidayCard,
-                        onJumpToDateIso = onJumpToDateIso,
-                        onOpenSourceUrl = { url -> runCatching { uriHandler.openUri(url) } },
-                        onDismissResult = onDismissGroundedLookup
-                    )
+                        PilgrimageYatraGuidesCard(
+                            guides = yatraGuides,
+                            selectedRegion = selectedYatraRegion,
+                            searchQuery = yatraSearchQuery,
+                            checkedPackingIds = checkedYatraPackingIds,
+                            onSelectRegion = onSelectYatraRegion,
+                            onSearchQueryChange = onYatraSearchQueryChange,
+                            onTogglePackingItem = onToggleYatraPackingItem,
+                            onJumpToDateIso = onJumpToDateIso,
+                            onSaveYatraReminder = onSaveYatraReminder
+                        )
 
-                    GroundedFestivalVerifierSection(
-                        language = language,
-                        displayedYear = displayedYear,
-                        selectedState = selectedState,
-                        activeAlmanacName = activeAlmanac.nativeName,
-                        groundedState = groundedFestivalState,
-                        onVerifyUpcomingLive = { onVerifyFestivalGrounded(null) },
-                        onOpenSourceUrl = { url -> runCatching { uriHandler.openUri(url) } },
-                        onDismissResult = onDismissGroundedVerification
-                    )
+                        RegionalPanjikaHubCard(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            displayedYear = displayedYear,
+                            profile = regionalProfile,
+                            autoSyncState = appAutoSyncState,
+                            onSyncDailyNow = onSyncDailyPanjikaNow,
+                            onSearchLivePanjika = onSearchLanguagePanjikaLive,
+                            onJumpToDateIso = onJumpToDateIso,
+                            activeAlmanac = activeAlmanac,
+                            onSelectAlmanac = { edition -> onSelectPanjika(language.code, edition.id) },
+                            onOpenAllLanguagesPanjikas = onOpenAllLanguagesPanjikas
+                        )
+                    }
 
-                    StateAndReligionHolidayControlCard(
-                        language = language,
-                        useNativeNumerals = useNativeNumerals,
-                        displayedYear = displayedYear,
-                        selectedState = selectedState,
-                        visibleCount = holidays.size,
-                        totalStateCount = allStateHolidays.size,
-                        hiddenCount = hiddenHolidaysCount,
-                        fetchState = stateHolidayFetchState,
-                        visibilityPrefs = holidayVisibilityPrefs,
-                        onFetchStateHolidaysNow = onFetchStateHolidaysNow,
-                        onToggleReligion = onToggleReligionVisibility,
-                        onTogglePanIndia = onTogglePanIndiaHolidays,
-                        onToggleRegionalState = onToggleRegionalStateHolidays,
-                        onToggleGazettedOnly = onToggleGazettedOnlyHolidays,
-                        onOpenVisibilitySheet = { showVisibilitySheet = true },
-                        onOpenStatePicker = { showStateSheet = true }
-                    )
+                    if (workspaceMode == FestivalsWorkspaceMode.AI_LOOKUP ||
+                        workspaceMode == FestivalsWorkspaceMode.ALL
+                    ) {
+                        GroundedFestivalLookupCard(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            displayedYear = displayedYear,
+                            selectedState = selectedState,
+                            activeAlmanacName = activeAlmanac.nativeName,
+                            lookupState = groundedLookupState,
+                            onRunLookup = onRunGroundedLookup,
+                            onRunRegionalLookup = onRunGroundedRegionalLookup,
+                            onCreateGreetingCard = onCreateGroundedHolidayCard,
+                            onJumpToDateIso = onJumpToDateIso,
+                            onOpenSourceUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                            onDismissResult = onDismissGroundedLookup
+                        )
+
+                        GroundedFestivalVerifierSection(
+                            language = language,
+                            displayedYear = displayedYear,
+                            selectedState = selectedState,
+                            activeAlmanacName = activeAlmanac.nativeName,
+                            groundedState = groundedFestivalState,
+                            onVerifyUpcomingLive = { onVerifyFestivalGrounded(null) },
+                            onOpenSourceUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                            onDismissResult = onDismissGroundedVerification
+                        )
+                    }
 
                 // Location Detection & State Filter Banner
                 Card(
@@ -511,8 +554,14 @@ fun FestivalsScreen(
                     }
                 }
 
-                // Year selector chips
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Year selector chips + Google Calendar (.ics) export
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     listOf(2025, 2026, 2027).forEach { yr ->
                         FilterChip(
                             selected = displayedYear == yr,
@@ -520,6 +569,30 @@ fun FestivalsScreen(
                             label = { Text(language.formatNumber(yr, useNativeNumerals)) }
                         )
                     }
+                    FilledTonalButton(
+                        onClick = { showIcsExportDialog = true },
+                        modifier = Modifier.testTag("festivals_export_ics_button")
+                    ) {
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Export .ics")
+                    }
+                }
+
+                if (showIcsExportDialog) {
+                    IcsExportActionDialog(
+                        language = language,
+                        selectedState = selectedState,
+                        displayedYear = displayedYear,
+                        displayedMonth = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
+                        holidays = allStateHolidays,
+                        lunarAnniversaries = lunarAnniversaries,
+                        personalEvents = personalEvents,
+                        panchangLocationLabel = odiaEditionPanchang.locationLabel,
+                        latitude = odiaEditionPanchang.latitude,
+                        longitude = odiaEditionPanchang.longitude,
+                        onDismiss = { showIcsExportDialog = false }
+                    )
                 }
 
                 // Search field

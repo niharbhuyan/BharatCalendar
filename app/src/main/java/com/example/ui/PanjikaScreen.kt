@@ -19,16 +19,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.widget.Toast
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +70,7 @@ import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
+import com.example.data.panchang.SmartFeaturesAutoState
 import com.example.data.panchang.VastuDishaShoolEngine
 import com.example.data.panchang.VedicRashi
 import com.example.data.panchang.WatchComplicationSnapshot
@@ -182,8 +188,10 @@ fun PanjikaScreen(
     onUseMyChartForKundliPartner1: () -> Unit = {},
     onAnalyzeKundliWithGemini: (KundliMilanMatchResult) -> Unit = {},
     onOpenChoghadiyaHora: () -> Unit = {},
-    onOpenKundliMatching: () -> Unit = {}
+    onOpenKundliMatching: () -> Unit = {},
+    smartFeaturesAutoState: SmartFeaturesAutoState = SmartFeaturesAutoState()
 ) {
+    val context = LocalContext.current
     val ultraHd = LocalUltraHd4kConfig.current
     val dynamicStrings = LocalDynamicAppStrings.current
     val maxContentWidth = ultraHd.maxContentWidth
@@ -264,6 +272,66 @@ fun PanjikaScreen(
                     onOpenLocationPicker = { showPanjikaLocationDialog = true },
                     onOpenCalendarDay = { onJumpToDateIso(panchang.dateIso) },
                     modifier = Modifier.testTag("panjika_today_panchang_card")
+                )
+            }
+
+            item(key = "panjika_export_pdf_row") {
+                FilledTonalButton(
+                    onClick = {
+                        val slots = com.example.data.panchang.PanchangSuiteEngine.computeChoghadiyaTimeline(
+                            year = selectedDate.year,
+                            monthOneBased = selectedDate.month,
+                            day = selectedDate.day
+                        )
+                        val score = com.example.data.panchang.PersonalizedDayScoreEngine.computeForDate(
+                            year = selectedDate.year,
+                            monthOneBased = selectedDate.month,
+                            day = selectedDate.day,
+                            userRashi = userRashi,
+                            userNakshatraIndex = userNakshatraIndex,
+                            language = language,
+                            state = selectedState,
+                            panchangOverride = panchang
+                        )
+                        com.example.data.panchang.PanchangAndKundliPdfExporter
+                            .exportAndShareDailyPanchangPdf(
+                                context = context,
+                                panchang = panchang,
+                                choghadiyaSlots = slots,
+                                personalScore = score,
+                                dailySankalp = null,
+                                language = language,
+                                state = selectedState,
+                                almanacName = activeAlmanac.nativeName
+                            )
+                            .onFailure {
+                                Toast.makeText(
+                                    context,
+                                    it.localizedMessage ?: "Unable to export Panchang PDF",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("panjika_export_pdf_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PictureAsPdf,
+                        contentDescription = "Export Daily Panchang PDF",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Export & Share Daily Panchang PDF")
+                }
+            }
+
+            item(key = "panjika_devotional_aarti_player") {
+                DevotionalAartiPlayerCard(
+                    language = language,
+                    selectedDate = selectedDate,
+                    smartFeaturesAutoState = smartFeaturesAutoState
                 )
             }
 

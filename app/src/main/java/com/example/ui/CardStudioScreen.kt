@@ -1023,6 +1023,16 @@ fun CardStudioScreen(
                             }
                         }
                     }
+
+                    AnimatedStatusReelSection(
+                        language = language,
+                        instantTemplate = instantTemplate,
+                        title = greetingTitleText,
+                        message = greetingMessageText,
+                        senderName = senderName,
+                        panchangStamp = effectivePanchangStamp,
+                        generatedBitmap = null
+                    )
                 }
             }
 
@@ -1060,12 +1070,13 @@ fun CardStudioScreen(
                     GreetingCardBitmapRenderer.resolutionBadgeFor(composedCardBitmap)
                 }
 
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.testTag("generated_card_preview")
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.testTag("generated_card_preview")
+                    ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1236,6 +1247,17 @@ fun CardStudioScreen(
                         }
                     }
                 }
+
+                AnimatedStatusReelSection(
+                    language = language,
+                    instantTemplate = instantTemplate,
+                    title = greetingTitleText,
+                    message = greetingMessageText,
+                    senderName = senderName,
+                    panchangStamp = effectivePanchangStamp,
+                    generatedBitmap = uiState.bitmap
+                )
+            }
             }
         }
     }

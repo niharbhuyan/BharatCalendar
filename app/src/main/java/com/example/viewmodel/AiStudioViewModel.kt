@@ -24,10 +24,12 @@ import com.example.data.ai.AiKundliCompatibilityReport
 import com.example.data.ai.ImageResolutionOption
 import com.example.data.ai.KundliMatchingAiService
 import com.example.data.holidays.IndianState
+import com.example.data.panchang.ComprehensiveVedicCompatibilityReport
 import com.example.data.panchang.KundliMilanMatchResult
 import com.example.data.panchang.CompatibilityRelationType
 import com.example.data.panchang.KundliInputMode
 import com.example.data.panchang.KundliPartnerProfile
+import com.example.data.panchang.SavedKundliMatchRecord
 import com.example.data.panchang.VedicRashi
 import com.example.localization.IndianLanguage
 import com.example.ui.InstantCardTemplate
@@ -162,6 +164,11 @@ sealed interface GreetingWishUiState {
 sealed interface KundliAiUiState {
     data object Idle : KundliAiUiState
     data object Loading : KundliAiUiState
+    data class Streaming(
+        val charsReceived: Int,
+        val phaseLabel: String
+    ) : KundliAiUiState
+
     data class Success(val report: AiKundliCompatibilityReport) : KundliAiUiState
     data class Error(val message: String) : KundliAiUiState
 }
@@ -1253,6 +1260,69 @@ class AiStudioViewModel(
                 )
             }
         }
+    }
+
+    fun analyzeComprehensiveKundli(
+        report: ComprehensiveVedicCompatibilityReport,
+        language: IndianLanguage,
+        state: IndianState
+    ) {
+        activeKundliAiJob?.cancel()
+        val focusQuestion = _kundliFocusQuestion.value
+        activeKundliAiJob = viewModelScope.launch {
+            _kundliAiState.value = KundliAiUiState.Loading
+            var lastEmittedChars = -1
+            try {
+                val aiReport = kundliAiService.analyzeComprehensiveCompatibility(
+                    report = report,
+                    language = language,
+                    state = state,
+                    customFocusQuestion = focusQuestion,
+                    onStreamProgress = { chars ->
+                        if (chars == 0 || chars - lastEmittedChars >= 64) {
+                            lastEmittedChars = chars
+                            val phase = when {
+                                chars < 220 -> "Weighing Ashtakoota & 10-Porutham…"
+                                chars < 620 -> "Reviewing Manglik Bhanga & Lagna…"
+                                chars < 1100 -> "Interpreting Mahadasha & Tattva timing…"
+                                else -> "Composing remedies & Muhurat guidance…"
+                            }
+                            _kundliAiState.value = KundliAiUiState.Streaming(
+                                charsReceived = chars,
+                                phaseLabel = phase
+                            )
+                        }
+                    }
+                )
+                _kundliAiState.value = KundliAiUiState.Success(aiReport)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Comprehensive AI Kundli matching timed out", e)
+                _kundliAiState.value = KundliAiUiState.Error(
+                    "Gemini Jyotish analysis timed out. Please check your connection and tap Retry."
+                )
+            } catch (e: QuotaExceededException) {
+                Log.e(TAG, "Comprehensive AI Kundli matching quota exceeded", e)
+                _kundliAiState.value = KundliAiUiState.Error(
+                    "AI service rate limit reached. Please wait a moment and try again."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Comprehensive AI Kundli matching failed", e)
+                _kundliAiState.value = KundliAiUiState.Error(
+                    e.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Unable to generate Gemini Kundli commentary right now."
+                )
+            }
+        }
+    }
+
+    fun restoreSavedKundliMatch(record: SavedKundliMatchRecord) {
+        activeKundliAiJob?.cancel()
+        _kundliPartner1.value = record.partner1
+        _kundliPartner2.value = record.partner2
+        _kundliRelationType.value = record.relationType
+        _kundliAiState.value = record.cachedAiReport?.let { KundliAiUiState.Success(it) } ?: KundliAiUiState.Idle
     }
 
     private companion object {

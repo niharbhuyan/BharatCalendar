@@ -21,10 +21,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import android.widget.Toast
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PersonPin
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Card
@@ -32,6 +36,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -63,7 +68,9 @@ import com.example.data.panchang.CompatibilityRelationType
 import com.example.data.panchang.ComprehensiveVedicCompatibilityReport
 import com.example.data.panchang.KundliMilanMatchResult
 import com.example.data.panchang.KundliPartnerProfile
+import com.example.data.panchang.PanchangAndKundliPdfExporter
 import com.example.data.panchang.ResolvedKundliChart
+import com.example.data.panchang.SavedKundliMatchRecord
 import com.example.data.panchang.VedicElement
 import com.example.data.panchang.VedicKundliCompatibilityEngine
 import com.example.data.panchang.VedicRashi
@@ -97,7 +104,12 @@ fun KundliMatchingScreen(
     onFocusQuestionChange: (String) -> Unit,
     onUseMyChartForPartner1: () -> Unit,
     onAnalyzeWithGemini: (KundliMilanMatchResult) -> Unit,
-    onAskFollowUpInPandit: (String) -> Unit
+    onAskFollowUpInPandit: (String) -> Unit,
+    savedMatches: List<SavedKundliMatchRecord> = emptyList(),
+    onAnalyzeComprehensive: ((ComprehensiveVedicCompatibilityReport) -> Unit)? = null,
+    onSaveCurrentMatch: ((ComprehensiveVedicCompatibilityReport, com.example.data.ai.AiKundliCompatibilityReport?) -> Unit)? = null,
+    onLoadSavedMatch: ((SavedKundliMatchRecord) -> Unit)? = null,
+    onDeleteSavedMatch: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val ultraHd = LocalUltraHd4kConfig.current
@@ -116,6 +128,48 @@ fun KundliMatchingScreen(
     val heroGlowPrimary = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
     val heroGlowTertiary = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
     val heroSurface = MaterialTheme.colorScheme.surfaceContainerLow
+
+    val exportPdfAction: () -> Unit = {
+        val aiSuccess = (aiUiState as? KundliAiUiState.Success)?.report
+        val aiNote = aiSuccess?.let { r ->
+            buildString {
+                appendLine(r.overallVerdictHeadline)
+                appendLine(r.executiveSummary)
+                if (r.keyStrengths.isNotEmpty()) {
+                    appendLine("Strengths: ${r.keyStrengths.joinToString("; ")}")
+                }
+                if (r.growthAreasAndChallenges.isNotEmpty()) {
+                    appendLine("Growth Areas: ${r.growthAreasAndChallenges.joinToString("; ")}")
+                }
+                if (r.doshaAnalysis.isNotBlank()) {
+                    appendLine("Dosha Analysis: ${r.doshaAnalysis}")
+                }
+                if (r.dashaTimingInsight.isNotBlank()) {
+                    appendLine("Dasha & Timing: ${r.dashaTimingInsight}")
+                }
+                if (r.traditionalRemediesAndVrats.isNotEmpty()) {
+                    appendLine("Remedies: ${r.traditionalRemediesAndVrats.joinToString("; ")}")
+                }
+                if (r.recommendedVivahMuhuratGuidance.isNotBlank()) {
+                    appendLine("Muhurat Guidance: ${r.recommendedVivahMuhuratGuidance}")
+                }
+            }
+        }
+        val res = PanchangAndKundliPdfExporter.exportAndShareKundliMatchPdf(
+            context = context,
+            report = report,
+            relationType = relationType,
+            aiSummary = aiNote,
+            language = language
+        )
+        res.onFailure {
+            Toast.makeText(
+                context,
+                it.localizedMessage ?: "Unable to export Kundli PDF",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -205,15 +259,16 @@ fun KundliMatchingScreen(
                             }
                         }
 
-                        // Quick Actions: Use My Chart + Swap + Share Summary
+                        // Quick Actions: Use My Chart + Swap + Share Summary + PDF Export
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
                                 onClick = onUseMyChartForPartner1,
                                 modifier = Modifier
-                                    .weight(1f)
                                     .heightIn(min = 48.dp)
                                     .testTag("screen_kundli_use_my_chart")
                             ) {
@@ -234,6 +289,31 @@ fun KundliMatchingScreen(
                                 Icon(Icons.Rounded.SwapHoriz, contentDescription = "Swap partners", modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Swap")
+                            }
+                            if (onSaveCurrentMatch != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val aiSuccess = (aiUiState as? KundliAiUiState.Success)?.report
+                                        onSaveCurrentMatch(report, aiSuccess)
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("screen_kundli_save_button")
+                                ) {
+                                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save match", modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Save")
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = exportPdfAction,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("screen_kundli_pdf_button")
+                            ) {
+                                Icon(Icons.Rounded.PictureAsPdf, contentDescription = "Export Kundli compatibility PDF", modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("PDF")
                             }
                             OutlinedButton(
                                 onClick = {
@@ -281,6 +361,72 @@ fun KundliMatchingScreen(
                                     label = { Text(preset.label) },
                                     modifier = Modifier.testTag("kundli_preset_${preset.id}")
                                 )
+                            }
+                        }
+
+                        // Saved Matches strip (offline persisted)
+                        if (savedMatches.isNotEmpty() && onLoadSavedMatch != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .testTag("kundli_saved_matches_strip"),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Saved:",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                savedMatches.forEach { saved ->
+                                    Surface(
+                                        onClick = { onLoadSavedMatch(saved) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("saved_kundli_match_${saved.id}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(start = 12.dp, end = if (onDeleteSavedMatch != null) 2.dp else 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Column {
+                                                Text(
+                                                    text = saved.pairTitle(),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    maxLines = 1
+                                                )
+                                                val aiTag = if (saved.cachedAiReport != null) " · AI" else ""
+                                                Text(
+                                                    text = "${saved.formattedGunaScore()}$aiTag",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            if (onDeleteSavedMatch != null) {
+                                                IconButton(
+                                                    onClick = { onDeleteSavedMatch(saved.id) },
+                                                    modifier = Modifier.testTag("delete_saved_kundli_${saved.id}")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Close,
+                                                        contentDescription = "Delete saved match ${saved.pairTitle()}",
+                                                        modifier = Modifier.size(16.dp),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -485,23 +631,25 @@ fun KundliMatchingScreen(
 
                 KundliCalculatorSection.AI_READING -> {
                     item(key = "ai_jyotish_reading") {
-                        AiKundliMatchingCard(
-                            partner1 = partner1,
-                            partner2 = partner2,
-                            relationType = relationType,
+                        KundliAiCommentaryPanel(
+                            report = report,
                             focusQuestion = focusQuestion,
                             aiUiState = aiUiState,
                             language = language,
                             selectedState = selectedState,
-                            userRashi = userRashi,
-                            userNakshatraIndex = userNakshatraIndex,
-                            onUpdatePartner1 = onUpdatePartner1,
-                            onUpdatePartner2 = onUpdatePartner2,
-                            onSwapPartners = onSwapPartners,
-                            onSelectRelationType = onSelectRelationType,
                             onFocusQuestionChange = onFocusQuestionChange,
-                            onUseMyChartForPartner1 = onUseMyChartForPartner1,
-                            onAnalyzeWithGemini = onAnalyzeWithGemini,
+                            onAnalyzeComprehensive = { fullReport ->
+                                if (onAnalyzeComprehensive != null) {
+                                    onAnalyzeComprehensive(fullReport)
+                                } else {
+                                    onAnalyzeWithGemini(fullReport.ashtakoota)
+                                }
+                            },
+                            onSaveCurrentMatch = {
+                                val aiSuccess = (aiUiState as? KundliAiUiState.Success)?.report
+                                onSaveCurrentMatch?.invoke(report, aiSuccess)
+                            },
+                            onExportPdf = exportPdfAction,
                             onAskFollowUpInPandit = onAskFollowUpInPandit
                         )
                     }

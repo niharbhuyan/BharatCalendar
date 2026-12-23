@@ -134,6 +134,70 @@ class AppDailyAutoSyncWorker(
             longitude = anchor?.longitude
         )
 
+        // Automatically compute daily Panchak, Bhadra, Tarabala & Chandrabala overlay + Aarti match + Lunar Tithi reminders
+        val todayHolidays = com.example.data.holidays.HolidayDatabase.holidaysForDate(year, month, day, state)
+        val personalScore = com.example.data.panchang.PersonalizedDayScoreEngine.computeForDate(
+            year = year,
+            monthOneBased = month,
+            day = day,
+            userRashi = com.example.data.panchang.VedicRashi.byIndex(rashiIdx),
+            userNakshatraIndex = guestStore.getUserNakshatraIndex(),
+            language = language,
+            state = state,
+            latitude = anchor?.latitude,
+            longitude = anchor?.longitude
+        )
+        val recommendedTrack = com.example.data.panchang.DevotionalAartiEngine.recommendedTrackForDate(
+            year = year,
+            monthOneBased = month,
+            day = day,
+            todayHolidays = todayHolidays
+        )
+        val resolvedAnniversaries = com.example.data.panchang.LunarAnniversaryEngine.resolveAllSorted(
+            records = guestStore.lunarAnniversariesFlow.value,
+            fromYear = year,
+            fromMonth = month,
+            fromDay = day,
+            language = language,
+            state = state,
+            latitude = anchor?.latitude,
+            longitude = anchor?.longitude
+        )
+        val smartStore = com.example.data.panchang.SmartFeaturesAutoStore(applicationContext)
+        val nextLunarAlert = resolvedAnniversaries.firstOrNull {
+            it.daysUntil in 0..it.record.reminderLeadDays.coerceAtLeast(0)
+        }
+        if (nextLunarAlert != null &&
+            !smartStore.wasLunarAlertDispatchedToday(todayIso) &&
+            guestStore.getNotificationsEnabled() &&
+            FestivalNotificationHelper.hasNotificationPermission(applicationContext)
+        ) {
+            val dayLabel = when (nextLunarAlert.daysUntil) {
+                0 -> "Today"
+                1 -> "Tomorrow"
+                else -> "In ${nextLunarAlert.daysUntil} days"
+            }
+            val personSuffix = nextLunarAlert.record.personName.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+            FestivalNotificationHelper.postRemotePushNotification(
+                context = applicationContext,
+                title = "Lunar Tithi Reminder ($dayLabel): ${nextLunarAlert.record.title}$personSuffix",
+                body = "${nextLunarAlert.masaLabel} · ${nextLunarAlert.pakshaLabel} ${nextLunarAlert.tithiLabel} (${nextLunarAlert.nextDateIso})",
+                channelId = FestivalNotificationHelper.EVENT_CHANNEL_ID,
+                dateIso = nextLunarAlert.nextDateIso,
+                openTab = FestivalNotificationHelper.TAB_CALENDAR
+            )
+            smartStore.markLunarAlertDispatched(todayIso)
+        }
+        val nextSummary = resolvedAnniversaries.firstOrNull()?.let {
+            "${it.record.title} (${it.tithiLabel}) · ${it.nextDateIso}"
+        }.orEmpty()
+        smartStore.saveDailyAutoUpdate(
+            dateIso = todayIso,
+            personalScoreReport = personalScore,
+            recommendedTrack = recommendedTrack,
+            nextLunarAlertSummary = nextSummary
+        )
+
         val vratPrefs = com.example.data.local.VratTrackerStore(applicationContext).currentState()
         if (vratPrefs.autoSyncRemindersEnabled) {
             MuhuratAlertScheduler.syncPeriodicSchedule(applicationContext, true)

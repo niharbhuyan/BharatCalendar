@@ -90,6 +90,8 @@ import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.PanjikaComparisonEngine
 import com.example.data.panchang.PanjikaComparisonMode
 import com.example.data.panchang.PanjikaComparisonReport
+import com.example.data.panchang.PersonalizedDayScoreEngine
+import com.example.data.panchang.PersonalizedDayScoreReport
 import com.example.data.panchang.PlanetaryTransitEvent
 import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
@@ -98,6 +100,9 @@ import com.example.data.panchang.ResolvedLunarAnniversary
 import com.example.data.panchang.SankalpAndJapamalaEngine
 import com.example.data.panchang.SankalpProfile
 import com.example.data.panchang.ShubhMuhuratWindow
+import com.example.data.panchang.SmartFeaturesAutoState
+import com.example.data.panchang.SmartFeaturesAutoStore
+import com.example.data.panchang.DevotionalAartiEngine
 import com.example.data.panchang.ShubhMuhurtaCalculatorEngine
 import com.example.data.panchang.TempleNitiScheduleEngine
 import com.example.data.panchang.TrackedVratWindow
@@ -404,7 +409,9 @@ class CalendarViewModel(
     private val stateHolidayRepository = StateHolidayRepository(appContext)
     private val communityCalendarRepository = CommunityCalendarRepository(appContext)
     private val holidayVisibilityStore = HolidayVisibilityStore(appContext)
+    private val smartFeaturesAutoStore = SmartFeaturesAutoStore(appContext)
 
+    val smartFeaturesAutoState: StateFlow<SmartFeaturesAutoState> = smartFeaturesAutoStore.state
     val stateHolidayFetchState: StateFlow<StateHolidayFetchState> = stateHolidayRepository.stateFlow
     val communityCalendarFetchState: StateFlow<CommunityCalendarFetchState> = communityCalendarRepository.stateFlow
     val selectedCommunity: StateFlow<IndianCommunity> = communityCalendarFetchState
@@ -583,6 +590,53 @@ class CalendarViewModel(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
                 initialTodayPanchang
+            )
+
+    val personalizedDayScore: StateFlow<PersonalizedDayScoreReport> =
+        combine(
+            _selectedDate,
+            _userRashiIndex,
+            _userNakshatraIndex,
+            selectedLanguage,
+            _selectedState,
+            selectedDatePanchang
+        ) { args ->
+            val date = args[0] as CalendarDate
+            val rashiIdx = args[1] as Int
+            val nakIdx = args[2] as Int
+            val lang = args[3] as IndianLanguage
+            val state = args[4] as IndianState
+            val panchang = args[5] as PanchangInfo
+            val anchor = _locationAnchor.value
+            PersonalizedDayScoreEngine.computeForDate(
+                year = date.year,
+                monthOneBased = date.month,
+                day = date.day,
+                userRashi = VedicRashi.byIndex(rashiIdx),
+                userNakshatraIndex = nakIdx,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude,
+                panchangOverride = panchang
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                PersonalizedDayScoreEngine.computeForDate(
+                    year = today.year,
+                    monthOneBased = today.month,
+                    day = today.day,
+                    userRashi = VedicRashi.byIndex(guestStore.getUserRashiIndex()),
+                    userNakshatraIndex = guestStore.getUserNakshatraIndex(),
+                    language = initialLanguage,
+                    state = initialState,
+                    latitude = savedAnchor?.latitude,
+                    longitude = savedAnchor?.longitude,
+                    panchangOverride = initialTodayPanchang
+                )
             )
 
     private val offlineRoomRepository = OfflinePanchangFestivalRepository.getInstance(appContext)
@@ -1112,6 +1166,9 @@ class CalendarViewModel(
     private val _numerologyDob = MutableStateFlow(guestStore.getNumerologyDob())
     val numerologyDob: StateFlow<Triple<Int, Int, Int>> = _numerologyDob.asStateFlow()
 
+    val savedKundliMatches: StateFlow<List<com.example.data.panchang.SavedKundliMatchRecord>> =
+        guestStore.savedKundliMatchesFlow
+
     val liveTempleStatuses: StateFlow<List<LiveTempleNitiStatus>> =
         _currentMinuteTick
             .map { TempleNitiScheduleEngine.computeLiveStatuses() }
@@ -1600,15 +1657,43 @@ class CalendarViewModel(
         }
     }
 
-    fun completeLaunchLanguageSelection(languageCode: String, useNativeNumerals: Boolean = _useNativeNumerals.value) {
+    fun completeLaunchLanguageSelection(
+        languageCode: String,
+        useNativeNumerals: Boolean = _useNativeNumerals.value,
+        stateCode: String? = null,
+        rashiIndex: Int? = null,
+        nakshatraIndex: Int? = null
+    ) {
         val normalized = I18nLocaleManager.normalizeLanguageCode(languageCode)
         _selectedLanguageCode.value = normalized
         _useNativeNumerals.value = useNativeNumerals
         _followSystemLanguage.value = false
+        if (!stateCode.isNullOrBlank()) {
+            val chosenState = IndianState.fromCode(stateCode)
+            if (_selectedState.value != chosenState) {
+                _selectedState.value = chosenState
+                guestStore.clearLocationAnchor()
+                _locationAnchor.value = ActiveLocationAnchor(
+                    latitude = chosenState.centerLat,
+                    longitude = chosenState.centerLon,
+                    locality = null,
+                    isGpsLocation = false
+                )
+            }
+        }
+        if (rashiIndex != null || nakshatraIndex != null) {
+            val safeRashi = (rashiIndex ?: _userRashiIndex.value).coerceIn(0, 11)
+            val safeNak = (nakshatraIndex ?: _userNakshatraIndex.value).coerceIn(0, 26)
+            _userRashiIndex.value = safeRashi
+            _userNakshatraIndex.value = safeNak
+            guestStore.saveUserKundaliProfile(safeRashi, safeNak)
+        }
         guestStore.markLanguageSelected(normalized)
         _hasSelectedLanguage.value = true
         I18nLocaleManager.syncAndroidAppLocale(appContext, normalized)
         persistSettings()
+        syncSmartFeaturesSnapshotNow(force = true)
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
         onAppForegroundOrDateTick()
     }
 
@@ -2183,6 +2268,8 @@ class CalendarViewModel(
         _userRashiIndex.value = safeRashi
         _userNakshatraIndex.value = safeNak
         guestStore.saveUserKundaliProfile(safeRashi, safeNak)
+        syncSmartFeaturesSnapshotNow(force = true)
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
     }
 
     fun toggleSamagriItemChecked(itemId: String) {
@@ -2274,10 +2361,12 @@ class CalendarViewModel(
         } else {
             _actionMessage.value = "${saved.title} saved — next observance on ${resolved.nextDateIso}"
         }
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
     }
 
     fun deleteLunarAnniversary(id: String) {
         guestStore.deleteLunarAnniversary(id)
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
         _actionMessage.value = "Lunar anniversary removed."
     }
 
@@ -2890,6 +2979,8 @@ class CalendarViewModel(
         }
         guestStore.rolloverJapamalaDateIfNeeded(nowIso)
 
+        syncSmartFeaturesSnapshotNow(force = false)
+
         if (autoState.autoRefreshEnabled) {
             if (nowIso != lastObservedSystemDateIso) {
                 val wasViewingPreviousToday = _selectedDate.value.toIso() == lastObservedSystemDateIso
@@ -2963,10 +3054,44 @@ class CalendarViewModel(
         _selectedHoroscopePeriod.value = period
     }
 
+    private fun syncSmartFeaturesSnapshotNow(force: Boolean) {
+        val nowDate = CalendarDate.today()
+        val nowIso = nowDate.toIso()
+        if (!force && smartFeaturesAutoStore.currentState().lastSyncedDateIso == nowIso) return
+        val lang = selectedLanguage.value
+        val state = _selectedState.value
+        val anchor = _locationAnchor.value
+        val holidaysToday = HolidayDatabase.holidaysForDate(nowDate.year, nowDate.month, nowDate.day, state)
+        val todayPersonalReport = PersonalizedDayScoreEngine.computeForDate(
+            year = nowDate.year,
+            monthOneBased = nowDate.month,
+            day = nowDate.day,
+            userRashi = VedicRashi.byIndex(_userRashiIndex.value),
+            userNakshatraIndex = _userNakshatraIndex.value,
+            language = lang,
+            state = state,
+            latitude = anchor.latitude,
+            longitude = anchor.longitude
+        )
+        val todayTrack = DevotionalAartiEngine.recommendedTrackForDate(
+            year = nowDate.year,
+            monthOneBased = nowDate.month,
+            day = nowDate.day,
+            todayHolidays = holidaysToday
+        )
+        smartFeaturesAutoStore.saveDailyAutoUpdate(
+            dateIso = nowIso,
+            personalScoreReport = todayPersonalReport,
+            recommendedTrack = todayTrack
+        )
+    }
+
     fun selectHoroscopeRashi(rashiIndex: Int) {
         val safeIdx = rashiIndex.coerceIn(0, 11)
         _userRashiIndex.value = safeIdx
         guestStore.saveUserKundaliProfile(safeIdx, _userNakshatraIndex.value)
+        syncSmartFeaturesSnapshotNow(force = true)
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
         if (horoscopeAutoStore.currentState().autoUpdateEnabled) {
             syncHoroscopeNow(force = false)
         }
@@ -3051,6 +3176,36 @@ class CalendarViewModel(
     fun updateNumerologyDob(year: Int, month: Int, day: Int) {
         guestStore.saveNumerologyDob(year, month, day)
         _numerologyDob.value = Triple(year.coerceIn(1920, 2035), month.coerceIn(1, 12), day.coerceIn(1, 31))
+    }
+
+    fun saveKundliMatchRecord(
+        partner1: com.example.data.panchang.KundliPartnerProfile,
+        partner2: com.example.data.panchang.KundliPartnerProfile,
+        report: com.example.data.panchang.ComprehensiveVedicCompatibilityReport,
+        cachedAiReport: com.example.data.ai.AiKundliCompatibilityReport?
+    ) {
+        val stableKey = "${partner1.name.trim().lowercase()}_${partner2.name.trim().lowercase()}_${report.ashtakoota.relationType.id}"
+            .replace(Regex("[^a-z0-9_]"), "_")
+        val record = com.example.data.panchang.SavedKundliMatchRecord(
+            id = stableKey,
+            partner1 = partner1,
+            partner2 = partner2,
+            relationType = report.ashtakoota.relationType,
+            earnedGunas = report.ashtakoota.totalEarnedPoints,
+            maxGunas = report.ashtakoota.totalMaxPoints,
+            matchedPoruthams = report.dashakoota.matchedCount,
+            totalPoruthams = report.dashakoota.totalCount,
+            compositeScorePercent = report.compositeScorePercent,
+            verdictLabel = report.ashtakoota.verdict.label,
+            cachedAiReport = cachedAiReport,
+            savedAtEpochMs = System.currentTimeMillis()
+        )
+        guestStore.saveKundliMatch(record)
+        _actionMessage.value = "Saved match: ${record.pairTitle()}"
+    }
+
+    fun deleteKundliMatchRecord(id: String) {
+        guestStore.deleteKundliMatch(id)
     }
 
     fun saveLongWeekendToCalendar(opportunity: LongWeekendOpportunity) {

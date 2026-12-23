@@ -3,6 +3,10 @@
     <string name="app_name">Bharat Calendar</string>
     <string name="panchang_widget_label">Daily Panchang</string>
     <string name="panchang_widget_description">Shows today\'s Tithi, Nakshatra, Yoga, Karana, and regional sunrise timings at a glance.</string>
+    <string name="choghadiya_widget_label">Live Chogadiya Countdown</string>
+    <string name="choghadiya_widget_description">Shows current active Day/Night Chogadiya, remaining minutes, next Shubh window, and Rahu Kaal.</string>
+    <string name="festival_month_widget_label">Festivals &amp; Tithi Alerts</string>
+    <string name="festival_month_widget_description">Shows upcoming regional festivals, Vrats, Lunar Tithi anniversaries, and Personal Day Score.</string>
 
     <!-- Core Navigation -->
     <string name="nav_calendar">Calendar</string>

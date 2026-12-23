@@ -316,6 +316,7 @@ private fun CalendarShell(
             activeTab = when (deepLinkTab) {
                 FestivalNotificationHelper.TAB_PANJIKA -> AppTab.PANJIKA
                 FestivalNotificationHelper.TAB_FESTIVALS -> AppTab.FESTIVALS
+                FestivalNotificationHelper.TAB_CHOGHADIYA -> AppTab.CHOGHADIYA_HORA
                 else -> AppTab.CALENDAR
             }
             onDeepLinkHandled()
@@ -413,10 +414,27 @@ private fun CalendarShell(
         )
     }
 
+    val selectedState by calendarViewModel.selectedState.collectAsStateWithLifecycle()
+    val userRashiIndex by calendarViewModel.userRashiIndex.collectAsStateWithLifecycle()
+    val userNakshatraIndex by calendarViewModel.userNakshatraIndex.collectAsStateWithLifecycle()
+
     if (!hasSelectedLanguage) {
         LaunchLanguageScreen(
             initialLanguageCode = language.code,
             initialUseNativeNumerals = useNativeNumerals,
+            initialState = selectedState,
+            initialRashiIndex = userRashiIndex,
+            initialNakshatraIndex = userNakshatraIndex,
+            onRequestLocationDetect = { triggerLocationDetection(true) },
+            onConfirmFullSetup = { code, nativeDigits, stateCode, rashiIdx, nakIdx ->
+                calendarViewModel.completeLaunchLanguageSelection(
+                    languageCode = code,
+                    useNativeNumerals = nativeDigits,
+                    stateCode = stateCode,
+                    rashiIndex = rashiIdx,
+                    nakshatraIndex = nakIdx
+                )
+            },
             onConfirmLanguage = { code, nativeDigits ->
                 calendarViewModel.completeLaunchLanguageSelection(code, nativeDigits)
             }

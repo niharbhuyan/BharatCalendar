@@ -101,6 +101,40 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/panchang_widget_info" />
         </receiver>
+
+        <receiver
+            android:name="com.example.widget.ChoghadiyaCountdownWidgetProvider"
+            android:exported="true"
+            android:label="@string/choghadiya_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="com.example.widget.ACTION_REFRESH_CHOGHADIYA_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/choghadiya_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.widget.FestivalMonthWidgetProvider"
+            android:exported="true"
+            android:label="@string/festival_month_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="com.example.widget.ACTION_REFRESH_FESTIVAL_MONTH_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/festival_month_widget_info" />
+        </receiver>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_notification_bharat" />

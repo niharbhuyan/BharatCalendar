@@ -9,6 +9,8 @@ import com.example.data.panchang.LunarAnniversaryRecord
 import com.example.data.panchang.LunarAnniversaryType
 import com.example.data.panchang.MuhuratCeremony
 import com.example.data.panchang.SankalpProfile
+import com.example.data.panchang.SavedKundliMatchRecord
+import com.example.data.panchang.SavedKundliMatchSerializer
 import com.example.localization.I18nLocaleManager
 import com.example.notifications.AuspiciousPushWindow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,9 @@ class GuestCalendarStore(context: Context) {
 
     private val _japamalaStateFlow = MutableStateFlow(loadJapamalaStateFromPrefs())
     val japamalaStateFlow: StateFlow<JapamalaState> = _japamalaStateFlow.asStateFlow()
+
+    private val _savedKundliMatchesFlow = MutableStateFlow(loadSavedKundliMatchesFromPrefs())
+    val savedKundliMatchesFlow: StateFlow<List<SavedKundliMatchRecord>> = _savedKundliMatchesFlow.asStateFlow()
 
     fun hasSelectedLanguage(): Boolean = prefs.getBoolean(KEY_HAS_SELECTED_LANGUAGE, false)
 
@@ -700,6 +705,31 @@ class GuestCalendarStore(context: Context) {
         lastActiveDateIso = prefs.getString(KEY_JAPA_LAST_DATE_ISO, "") ?: ""
     )
 
+    fun saveKundliMatch(record: SavedKundliMatchRecord) {
+        val current = _savedKundliMatchesFlow.value.toMutableList()
+        val existingIdx = current.indexOfFirst { it.id == record.id }
+        if (existingIdx >= 0) {
+            current.removeAt(existingIdx)
+        }
+        current.add(0, record)
+        val trimmed = current.take(20)
+        prefs.edit()
+            .putString(KEY_SAVED_KUNDLI_MATCHES_JSON, SavedKundliMatchSerializer.toJsonArrayString(trimmed))
+            .apply()
+        _savedKundliMatchesFlow.value = trimmed
+    }
+
+    fun deleteKundliMatch(id: String) {
+        val updated = _savedKundliMatchesFlow.value.filterNot { it.id == id }
+        prefs.edit()
+            .putString(KEY_SAVED_KUNDLI_MATCHES_JSON, SavedKundliMatchSerializer.toJsonArrayString(updated))
+            .apply()
+        _savedKundliMatchesFlow.value = updated
+    }
+
+    private fun loadSavedKundliMatchesFromPrefs(): List<SavedKundliMatchRecord> =
+        SavedKundliMatchSerializer.fromJsonArrayString(prefs.getString(KEY_SAVED_KUNDLI_MATCHES_JSON, null))
+
     companion object {
         const val PREFS_NAME = "bharat_calendar_guest_prefs"
         private const val KEY_LANGUAGE = "preferred_language_code"
@@ -765,6 +795,7 @@ class GuestCalendarStore(context: Context) {
         private const val KEY_NUMEROLOGY_DOB_YEAR = "numerology_dob_year"
         private const val KEY_NUMEROLOGY_DOB_MONTH = "numerology_dob_month"
         private const val KEY_NUMEROLOGY_DOB_DAY = "numerology_dob_day"
+        private const val KEY_SAVED_KUNDLI_MATCHES_JSON = "saved_kundli_matches_json"
         private val DATE_ISO_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }

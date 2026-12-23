@@ -14,11 +14,13 @@
 
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
--keepattributes SourceFile,LineNumberTable
+-keepattributes SourceFile,LineNumberTable,Signature,*Annotation*,InnerClasses,EnclosingMethod
 -renamesourcefileattribute SourceFile
 
 # Preserve data models serialized/deserialized with Cloud Firestore & AI JSON parsers
 -keep class com.example.model.** { *; }
 -keep class com.example.data.** { *; }
 -keep class com.example.ads.** { *; }
+-keep class com.example.notifications.** { *; }
+-keep class com.example.widget.** { *; }
 

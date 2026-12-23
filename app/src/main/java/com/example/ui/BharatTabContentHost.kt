@@ -46,6 +46,7 @@ internal fun BharatTabContentHost(
             onGoogleSignIn = onTriggerGoogleSignIn,
             onOpenSettings = onOpenSettings,
             onOpenPrimaryTab = onOpenPrimaryTab,
+            onOpenChoghadiyaHora = onOpenChoghadiyaHora,
             onShowOdiaCalendarsChange = onShowOdiaCalendarsChange,
             onTriggerLocationDetect = onTriggerLocationDetect,
             onRunWithNotificationPermission = onRunWithNotificationPermission,
@@ -123,6 +124,7 @@ private fun CalendarTabRoute(
     onGoogleSignIn: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPrimaryTab: (AppTab) -> Unit,
+    onOpenChoghadiyaHora: () -> Unit,
     onShowOdiaCalendarsChange: (Boolean) -> Unit,
     onTriggerLocationDetect: (Boolean) -> Unit,
     onRunWithNotificationPermission: (() -> Unit) -> Unit,
@@ -188,7 +190,10 @@ private fun CalendarTabRoute(
     val isFamilyCircleBusy by calendarViewModel.isFamilyCircleBusy.collectAsStateWithLifecycle()
     val enabledAuspiciousPushWindows by calendarViewModel.enabledAuspiciousPushWindows.collectAsStateWithLifecycle()
     val auspiciousPushLeadMinutes by calendarViewModel.auspiciousPushLeadMinutes.collectAsStateWithLifecycle()
+    val scheduledAuspiciousPushQueue by calendarViewModel.scheduledAuspiciousPushQueue.collectAsStateWithLifecycle()
     val isTestingAuspiciousPush by calendarViewModel.isTestingAuspiciousPush.collectAsStateWithLifecycle()
+    val personalizedDayScore by calendarViewModel.personalizedDayScore.collectAsStateWithLifecycle()
+    val smartFeaturesAutoState by calendarViewModel.smartFeaturesAutoState.collectAsStateWithLifecycle()
     val abhijitPushEnabled = com.example.notifications.AuspiciousPushWindow.ABHIJIT_MUHURAT in enabledAuspiciousPushWindows
 
     CalendarScreen(
@@ -424,7 +429,10 @@ private fun CalendarTabRoute(
         onToggleFamilyEventCompleted = calendarViewModel::toggleFamilySharedEventCompleted,
         onDeleteFamilySharedEvent = calendarViewModel::deleteFamilySharedEvent,
         onLeaveOrDeleteFamilyCircle = calendarViewModel::leaveOrDeleteFamilyCircle,
-        onSyncFamilyEventToReminders = calendarViewModel::syncFamilyEventToPersonalReminder
+        onSyncFamilyEventToReminders = calendarViewModel::syncFamilyEventToPersonalReminder,
+        personalizedDayScore = personalizedDayScore,
+        smartFeaturesAutoState = smartFeaturesAutoState,
+        onOpenChoghadiyaHora = onOpenChoghadiyaHora
     )
 }
 
@@ -474,6 +482,9 @@ private fun FestivalsTabRoute(
     val yatraCheckedPackingIds by calendarViewModel.yatraCheckedPackingIds.collectAsStateWithLifecycle()
     val groundedFestivalState by aiViewModel.groundedFestivalState.collectAsStateWithLifecycle()
     val groundedLookupState by aiViewModel.groundedLookupState.collectAsStateWithLifecycle()
+    val resolvedLunarAnniversaries by calendarViewModel.resolvedLunarAnniversaries.collectAsStateWithLifecycle()
+    val eventsState by calendarViewModel.eventsState.collectAsStateWithLifecycle()
+    val personalEvents = (eventsState as? com.example.viewmodel.FirestoreUiState.Success)?.data.orEmpty()
 
     FestivalsScreen(
         language = language,
@@ -692,7 +703,9 @@ private fun FestivalsTabRoute(
                 reminderEnabled = true,
                 reminderLeadDays = 1
             )
-        }
+        },
+        lunarAnniversaries = resolvedLunarAnniversaries,
+        personalEvents = personalEvents
     )
 }
 
@@ -950,6 +963,7 @@ private fun PanjikaTabRoute(
     val kundliRelationType by aiViewModel.kundliRelationType.collectAsStateWithLifecycle()
     val kundliFocusQuestion by aiViewModel.kundliFocusQuestion.collectAsStateWithLifecycle()
     val kundliAiState by aiViewModel.kundliAiState.collectAsStateWithLifecycle()
+    val smartFeaturesAutoState by calendarViewModel.smartFeaturesAutoState.collectAsStateWithLifecycle()
 
     PanjikaScreen(
         language = language,
@@ -1091,7 +1105,8 @@ private fun PanjikaTabRoute(
             )
         },
         onOpenChoghadiyaHora = onOpenChoghadiyaHora,
-        onOpenKundliMatching = onOpenKundliMatching
+        onOpenKundliMatching = onOpenKundliMatching,
+        smartFeaturesAutoState = smartFeaturesAutoState
     )
 }
 
@@ -1105,12 +1120,14 @@ private fun ChoghadiyaHoraTabRoute(
     val panchang by calendarViewModel.selectedDatePanchang.collectAsStateWithLifecycle()
     val language by calendarViewModel.selectedLanguage.collectAsStateWithLifecycle()
     val selectedState by calendarViewModel.selectedState.collectAsStateWithLifecycle()
+    val personalizedDayScore by calendarViewModel.personalizedDayScore.collectAsStateWithLifecycle()
 
     ChoghadiyaHoraScreen(
         selectedDate = selectedDate,
         panchang = panchang,
         language = language,
         selectedState = selectedState,
+        personalizedDayScore = personalizedDayScore,
         onStepDateDays = { deltaDays ->
             val cal = Calendar.getInstance().apply {
                 set(Calendar.YEAR, selectedDate.year)
@@ -1162,6 +1179,7 @@ private fun KundliMatchingTabRoute(
     val kundliRelationType by aiViewModel.kundliRelationType.collectAsStateWithLifecycle()
     val kundliFocusQuestion by aiViewModel.kundliFocusQuestion.collectAsStateWithLifecycle()
     val kundliAiState by aiViewModel.kundliAiState.collectAsStateWithLifecycle()
+    val savedKundliMatches by calendarViewModel.savedKundliMatches.collectAsStateWithLifecycle()
 
     KundliMatchingScreen(
         partner1 = kundliPartner1,
@@ -1203,7 +1221,25 @@ private fun KundliMatchingTabRoute(
                 stateName = selectedState.displayName,
                 panchangContext = panchangSummary
             )
-        }
+        },
+        savedMatches = savedKundliMatches,
+        onAnalyzeComprehensive = { fullReport ->
+            aiViewModel.analyzeComprehensiveKundli(
+                report = fullReport,
+                language = language,
+                state = selectedState
+            )
+        },
+        onSaveCurrentMatch = { fullReport, aiReport ->
+            calendarViewModel.saveKundliMatchRecord(
+                partner1 = kundliPartner1,
+                partner2 = kundliPartner2,
+                report = fullReport,
+                cachedAiReport = aiReport
+            )
+        },
+        onLoadSavedMatch = aiViewModel::restoreSavedKundliMatch,
+        onDeleteSavedMatch = calendarViewModel::deleteKundliMatchRecord
     )
 }
 
