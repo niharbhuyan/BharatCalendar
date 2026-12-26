@@ -783,7 +783,12 @@ object FestivalNotificationHelper {
             PanchangAlarmType.SUNRISE,
             PanchangAlarmType.SUNSET,
             PanchangAlarmType.FESTIVAL_FAST,
-            PanchangAlarmType.FESTIVAL_FAST_EVE -> SUNRISE_SUNSET_VRAT_CHANNEL_ID
+            PanchangAlarmType.FESTIVAL_FAST_EVE,
+            PanchangAlarmType.PRATAH_SANDHYA,
+            PanchangAlarmType.MADHYAHNA_SANDHYA,
+            PanchangAlarmType.SAYAM_SANDHYA,
+            PanchangAlarmType.EKADASHI_VRAT,
+            PanchangAlarmType.PRADOSHAM_VRAT -> SUNRISE_SUNSET_VRAT_CHANNEL_ID
         }
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

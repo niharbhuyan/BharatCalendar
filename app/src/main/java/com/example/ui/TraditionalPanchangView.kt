@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Brightness3
@@ -65,7 +66,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -128,6 +132,7 @@ fun TraditionalPanchangView(
     val vedicDetail = remember(panchang, language.code) {
         com.example.data.holidays.VedicPanchangDetailCatalog.resolveFor(panchang, language)
     }
+    var showPatraLanguageDropdown by remember { mutableStateOf(false) }
     val audioSpeaker = rememberPanchangAudioSpeaker()
 
     val formatText: (String) -> String = remember(language.code, useNativeNumerals) {
@@ -292,23 +297,39 @@ fun TraditionalPanchangView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilledTonalButton(
-                        onClick = onOpenAllLanguages,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("traditional_panchang_all_languages_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Translate,
-                            contentDescription = strings.switchLanguageLabel,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "${language.nativeName} (23)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
+                    Box {
+                        FilledTonalButton(
+                            onClick = { showPatraLanguageDropdown = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("traditional_panchang_all_languages_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Translate,
+                                contentDescription = strings.switchLanguageLabel,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "${language.nativeName} (23)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowDropDown,
+                                contentDescription = strings.otherLanguagesOption,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+
+                        LanguageSwitcherDropdownMenu(
+                            expanded = showPatraLanguageDropdown,
+                            activeLanguage = language,
+                            onDismiss = { showPatraLanguageDropdown = false },
+                            onSelectLanguage = onSelectLanguage,
+                            onOpenOtherLanguages = onOpenAllLanguages
                         )
                     }
 

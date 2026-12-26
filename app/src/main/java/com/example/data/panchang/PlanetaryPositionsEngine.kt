@@ -175,6 +175,27 @@ object PlanetaryPositionsEngine {
         )
     }
 
+    /**
+     * Fast single-date sidereal planetary positions (skips the 12-month Gochar curve)
+     * ideal for multi-day Vedic ephemeris Muhurat scanning.
+     */
+    fun computeDailyPositions(
+        year: Int,
+        monthOneBased: Int,
+        day: Int,
+        hourIst: Double = 6.0,
+        language: IndianLanguage = IndianLanguageRegistry.byCode("en")
+    ): List<PlanetaryPosition> {
+        val safeYear = year.coerceIn(1900, 2100)
+        val safeMonth = monthOneBased.coerceIn(1, 12)
+        val safeDay = day.coerceIn(1, 31)
+        val jd = julianDayUtc(safeYear, safeMonth, safeDay, hourIst - 5.5)
+        val langCode = language.code.lowercase()
+        return Navagraha.entries.map { graha ->
+            computeSinglePosition(graha, jd, langCode)
+        }
+    }
+
     fun computeAnnualTransitSeries(year: Int): List<PlanetaryTransitSeries> {
         val trackedGrahas = listOf(
             Navagraha.SURYA,

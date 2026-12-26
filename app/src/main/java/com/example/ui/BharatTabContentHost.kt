@@ -47,6 +47,7 @@ internal fun BharatTabContentHost(
             onOpenSettings = onOpenSettings,
             onOpenPrimaryTab = onOpenPrimaryTab,
             onOpenChoghadiyaHora = onOpenChoghadiyaHora,
+            onOpenKundliMatching = onOpenKundliMatching,
             onShowOdiaCalendarsChange = onShowOdiaCalendarsChange,
             onTriggerLocationDetect = onTriggerLocationDetect,
             onRunWithNotificationPermission = onRunWithNotificationPermission,
@@ -125,6 +126,7 @@ private fun CalendarTabRoute(
     onOpenSettings: () -> Unit,
     onOpenPrimaryTab: (AppTab) -> Unit,
     onOpenChoghadiyaHora: () -> Unit,
+    onOpenKundliMatching: () -> Unit = {},
     onShowOdiaCalendarsChange: (Boolean) -> Unit,
     onTriggerLocationDetect: (Boolean) -> Unit,
     onRunWithNotificationPermission: (() -> Unit) -> Unit,
@@ -432,7 +434,8 @@ private fun CalendarTabRoute(
         onSyncFamilyEventToReminders = calendarViewModel::syncFamilyEventToPersonalReminder,
         personalizedDayScore = personalizedDayScore,
         smartFeaturesAutoState = smartFeaturesAutoState,
-        onOpenChoghadiyaHora = onOpenChoghadiyaHora
+        onOpenChoghadiyaHora = onOpenChoghadiyaHora,
+        onOpenKundliMatching = onOpenKundliMatching
     )
 }
 
@@ -1487,7 +1490,8 @@ private fun SettingsTabRoute(
         upcomingPanchangAlarms = upcomingPanchangAlarms,
         onUpdatePanchangAlarmPrefs = { updated ->
             val enablingAny = updated.dailyPanchangEnabled || updated.sunriseEnabled ||
-                updated.sunsetEnabled || updated.vratFastEnabled
+                updated.sunsetEnabled || updated.vratFastEnabled ||
+                updated.hasAnyVedicCustomReminderEnabled
             if (enablingAny) {
                 onRunWithNotificationPermission {
                     calendarViewModel.updatePanchangAlarmPreferences(updated)

@@ -63,6 +63,12 @@ class BharatFirebaseMessagingService : FirebaseMessagingService() {
         ) {
             return
         }
+        if ((route.channelId == FestivalNotificationHelper.AUSPICIOUS_MUHURAT_CHANNEL_ID ||
+                route.channelId == FestivalNotificationHelper.TIMED_AUSPICIOUS_PUSH_CHANNEL_ID) &&
+            !store.getMuhuratNotificationsEnabled()
+        ) {
+            return
+        }
 
         val incomingTitle = message.notification?.title ?: data["title"]
         val incomingBody = message.notification?.body ?: data["body"] ?: data["message"]
@@ -102,7 +108,13 @@ class BharatFirebaseMessagingService : FirebaseMessagingService() {
         val languageCode = store.getLanguageCode()
         val language = IndianLanguageRegistry.byCode(languageCode)
         val useNativeNumerals = store.getUseNativeNumerals()
-        val state = IndianState.fromCode(store.getStateCode())
+        val anchor = store.getSavedLocationAnchor()
+        var state = IndianState.fromCode(store.getStateCode())
+        if (state == IndianState.ALL_INDIA && anchor != null) {
+            IndianState.resolveFromIndianCoordinates(anchor.latitude, anchor.longitude)?.let {
+                state = it
+            }
+        }
 
         return when (channelId) {
             FestivalNotificationHelper.DAILY_PANCHANG_CHANNEL_ID -> {
@@ -110,7 +122,6 @@ class BharatFirebaseMessagingService : FirebaseMessagingService() {
                 val year = now.get(Calendar.YEAR)
                 val month = now.get(Calendar.MONTH) + 1
                 val day = now.get(Calendar.DAY_OF_MONTH)
-                val anchor = store.getSavedLocationAnchor()
                 val panchang = PanchangEngine.computeForDate(
                     year = year,
                     monthOneBased = month,
@@ -169,9 +180,35 @@ class BharatFirebaseMessagingService : FirebaseMessagingService() {
             }
 
             else -> {
-                (incomingTitle?.takeIf { it.isNotBlank() } ?: "✨ Auspicious Muhurat Alert") to
-                    (incomingBody?.takeIf { it.isNotBlank() }
-                        ?: "Open Bharat Calendar to view today's Abhijit Muhurat, Tithi, and festival timings.")
+                val now = Calendar.getInstance()
+                val year = now.get(Calendar.YEAR)
+                val month = now.get(Calendar.MONTH) + 1
+                val day = now.get(Calendar.DAY_OF_MONTH)
+                val locationLabel = anchor?.locality ?: state.displayName
+                val panchang = PanchangEngine.computeForDate(
+                    year = year,
+                    monthOneBased = month,
+                    day = day,
+                    language = language,
+                    state = state,
+                    latitude = anchor?.latitude,
+                    longitude = anchor?.longitude,
+                    locationLabel = locationLabel,
+                    isGpsLocation = anchor != null
+                )
+                onResolvedDateIso(panchang.dateIso)
+                val title = incomingTitle?.takeIf { it.isNotBlank() }
+                    ?: "✨ Auspicious Muhurat · $locationLabel"
+                val liveBody = buildString {
+                    append("Abhijit Muhurat: ${panchang.abhijitMuhurat}")
+                    if (panchang.amritKaal.isNotBlank()) append("\nAmrit Kaal: ${panchang.amritKaal}")
+                    append("\nTithi: ${panchang.tithiName} · Nakshatra: ${panchang.nakshatraName}")
+                    append("\nSunrise: ${panchang.sunriseTime} · Sunset: ${panchang.sunsetTime}")
+                    append("\nAvoid Rahu Kaal: ${panchang.rahuKaal}")
+                }
+                val finalBody = incomingBody?.takeIf { it.isNotBlank() }
+                    ?: language.formatDigitsInText(liveBody, useNativeNumerals)
+                title to finalBody
             }
         }
     }

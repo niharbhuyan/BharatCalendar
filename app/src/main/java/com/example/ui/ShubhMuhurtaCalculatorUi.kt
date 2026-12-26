@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -155,7 +156,7 @@ fun ShubhMuhurtaCalculatorCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Weddings, Housewarming & Business Openings · $almanacName",
+                        text = "Griha Pravesh, Vehicle Purchase & Marriage · $almanacName",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -663,8 +664,9 @@ private fun CeremonySelectorTile(
             Column {
                 Text(
                     text = when (ceremony) {
-                        MuhuratCeremony.VIVAH -> "Weddings"
-                        MuhuratCeremony.GRIHA_PRAVESH -> "Housewarming"
+                        MuhuratCeremony.GRIHA_PRAVESH -> "Griha Pravesh"
+                        MuhuratCeremony.VEHICLE_PURCHASE -> "Vehicle Buy"
+                        MuhuratCeremony.VIVAH -> "Marriage"
                         MuhuratCeremony.BUSINESS_LAUNCH -> "Business Open"
                         else -> ceremony.title
                     },
@@ -765,6 +767,46 @@ private fun MuhuratResultCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            if (result.ephemerisSummary.isNotBlank()) {
+                val hasCombustion = result.isGuruCombust || result.isShukraCombust
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (hasCombustion) {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("muhurat_ephemeris_strip_${result.dateIso}")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = if (hasCombustion) {
+                                "Vedic Ephemeris · Tara Asta Caution"
+                            } else {
+                                "Vedic Ephemeris · Nirayana Graha Shuddhi Clear"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (hasCombustion) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            }
+                        )
+                        Text(
+                            text = result.ephemerisSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
             result.personalAlignmentNote?.let { note ->
                 Surface(
@@ -1002,6 +1044,7 @@ private fun MuhuratResultCard(
 private fun ceremonyIcon(ceremony: MuhuratCeremony): ImageVector = when (ceremony) {
     MuhuratCeremony.VIVAH -> Icons.Rounded.Favorite
     MuhuratCeremony.GRIHA_PRAVESH -> Icons.Rounded.HomeWork
+    MuhuratCeremony.VEHICLE_PURCHASE -> Icons.Rounded.DirectionsCar
     MuhuratCeremony.BUSINESS_LAUNCH -> Icons.Rounded.Storefront
     else -> Icons.Rounded.Stars
 }

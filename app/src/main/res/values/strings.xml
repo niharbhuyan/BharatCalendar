@@ -60,7 +60,9 @@
     <string name="widget_preview_tithi_value" translatable="false">Dwadashi</string>
     <string name="widget_preview_paksha_value" translatable="false">Krishna Paksha</string>
     <string name="widget_preview_nakshatra_value" translatable="false">Swati</string>
-    <string name="widget_preview_sun_times" translatable="false">☀ 06:30 AM · 05:25 PM</string>
+    <string name="widget_preview_sun_times" translatable="false">☾ Waxing Gibbous · 82%</string>
+    <string name="widget_preview_sunrise" translatable="false">☀ Sunrise: 06:30 AM</string>
+    <string name="widget_preview_sunset" translatable="false">🌇 Sunset: 05:25 PM</string>
     <string name="widget_preview_abhijit" translatable="false">Abhijit: 11:45 AM – 12:33 PM</string>
     <string name="widget_preview_rahu_kaal" translatable="false">Rahu Kaal: 01:30 PM – 03:00 PM</string>
     <string name="widget_preview_yoga_karana" translatable="false">Yoga: Shobhana · Karana: Taitila</string>

@@ -154,7 +154,17 @@ class PanchangAppWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_paksha_value, snapshot.pakshaValue)
             views.setTextViewText(R.id.widget_nakshatra_label, snapshot.nakshatraLabel)
             views.setTextViewText(R.id.widget_nakshatra_value, snapshot.nakshatraValue)
-            views.setTextViewText(R.id.widget_sun_times, snapshot.sunTimesLine)
+            views.setTextViewText(
+                R.id.widget_sun_times,
+                snapshot.moonPhaseLine.ifBlank { snapshot.sunTimesLine }
+            )
+            if (snapshot.sunriseLine.isNotBlank() && snapshot.sunsetLine.isNotBlank()) {
+                views.setTextViewText(R.id.widget_sunrise_time, snapshot.sunriseLine)
+                views.setTextViewText(R.id.widget_sunset_time, snapshot.sunsetLine)
+                views.setViewVisibility(R.id.widget_sunrise_sunset_row, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_sunrise_sunset_row, View.GONE)
+            }
             views.setTextViewText(R.id.widget_yoga_karana, snapshot.yogaKaranaLine)
 
             if (layoutState.showTimingsRow) {

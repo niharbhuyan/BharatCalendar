@@ -217,7 +217,12 @@ object PanchangAlarmScheduler {
             sunriseEnabled = true,
             sunsetEnabled = true,
             vratFastEnabled = true,
-            vratEveningBeforeEnabled = true
+            vratEveningBeforeEnabled = true,
+            pratahSandhyaEnabled = true,
+            madhyahnaSandhyaEnabled = true,
+            sayamSandhyaEnabled = true,
+            ekadashiReminderEnabled = true,
+            pradoshamReminderEnabled = true
         )
         val computed = PanchangAlarmEngine.computeUpcomingAlarms(
             nowMillis = nowMillis,

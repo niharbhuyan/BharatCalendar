@@ -271,7 +271,15 @@ class GuestCalendarStore(context: Context) {
             sunLeadMinutes = prefs.getInt(KEY_ALARM_SUN_LEAD_MINUTES, 10).coerceIn(0, 60),
             vratFastEnabled = prefs.getBoolean(KEY_ALARM_VRAT_ENABLED, true),
             vratEveningBeforeEnabled = prefs.getBoolean(KEY_ALARM_VRAT_EVENING_BEFORE, true),
-            vratEveningHour = prefs.getInt(KEY_ALARM_VRAT_EVENING_HOUR, 20).coerceIn(17, 22)
+            vratEveningHour = prefs.getInt(KEY_ALARM_VRAT_EVENING_HOUR, 20).coerceIn(17, 22),
+            pratahSandhyaEnabled = prefs.getBoolean(KEY_ALARM_PRATAH_SANDHYA_ENABLED, false),
+            madhyahnaSandhyaEnabled = prefs.getBoolean(KEY_ALARM_MADHYAHNA_SANDHYA_ENABLED, false),
+            sayamSandhyaEnabled = prefs.getBoolean(KEY_ALARM_SAYAM_SANDHYA_ENABLED, false),
+            sandhyaLeadMinutes = prefs.getInt(KEY_ALARM_SANDHYA_LEAD_MINUTES, 24).coerceIn(0, 60),
+            ekadashiReminderEnabled = prefs.getBoolean(KEY_ALARM_EKADASHI_ENABLED, false),
+            ekadashiEveningBeforeEnabled = prefs.getBoolean(KEY_ALARM_EKADASHI_EVE_BEFORE, true),
+            pradoshamReminderEnabled = prefs.getBoolean(KEY_ALARM_PRADOSHAM_ENABLED, false),
+            pradoshamLeadMinutes = prefs.getInt(KEY_ALARM_PRADOSHAM_LEAD_MINUTES, 30).coerceIn(0, 120)
         )
 
     fun savePanchangAlarmPreferences(alarmPrefs: com.example.notifications.PanchangAlarmPreferences) {
@@ -285,6 +293,14 @@ class GuestCalendarStore(context: Context) {
             .putBoolean(KEY_ALARM_VRAT_ENABLED, alarmPrefs.vratFastEnabled)
             .putBoolean(KEY_ALARM_VRAT_EVENING_BEFORE, alarmPrefs.vratEveningBeforeEnabled)
             .putInt(KEY_ALARM_VRAT_EVENING_HOUR, alarmPrefs.vratEveningHour.coerceIn(17, 22))
+            .putBoolean(KEY_ALARM_PRATAH_SANDHYA_ENABLED, alarmPrefs.pratahSandhyaEnabled)
+            .putBoolean(KEY_ALARM_MADHYAHNA_SANDHYA_ENABLED, alarmPrefs.madhyahnaSandhyaEnabled)
+            .putBoolean(KEY_ALARM_SAYAM_SANDHYA_ENABLED, alarmPrefs.sayamSandhyaEnabled)
+            .putInt(KEY_ALARM_SANDHYA_LEAD_MINUTES, alarmPrefs.sandhyaLeadMinutes.coerceIn(0, 60))
+            .putBoolean(KEY_ALARM_EKADASHI_ENABLED, alarmPrefs.ekadashiReminderEnabled)
+            .putBoolean(KEY_ALARM_EKADASHI_EVE_BEFORE, alarmPrefs.ekadashiEveningBeforeEnabled)
+            .putBoolean(KEY_ALARM_PRADOSHAM_ENABLED, alarmPrefs.pradoshamReminderEnabled)
+            .putInt(KEY_ALARM_PRADOSHAM_LEAD_MINUTES, alarmPrefs.pradoshamLeadMinutes.coerceIn(0, 120))
             .apply()
     }
 
@@ -832,6 +848,14 @@ class GuestCalendarStore(context: Context) {
         private const val KEY_ALARM_VRAT_ENABLED = "alarm_vrat_enabled"
         private const val KEY_ALARM_VRAT_EVENING_BEFORE = "alarm_vrat_evening_before"
         private const val KEY_ALARM_VRAT_EVENING_HOUR = "alarm_vrat_evening_hour"
+        private const val KEY_ALARM_PRATAH_SANDHYA_ENABLED = "alarm_pratah_sandhya_enabled"
+        private const val KEY_ALARM_MADHYAHNA_SANDHYA_ENABLED = "alarm_madhyahna_sandhya_enabled"
+        private const val KEY_ALARM_SAYAM_SANDHYA_ENABLED = "alarm_sayam_sandhya_enabled"
+        private const val KEY_ALARM_SANDHYA_LEAD_MINUTES = "alarm_sandhya_lead_minutes"
+        private const val KEY_ALARM_EKADASHI_ENABLED = "alarm_ekadashi_enabled"
+        private const val KEY_ALARM_EKADASHI_EVE_BEFORE = "alarm_ekadashi_eve_before"
+        private const val KEY_ALARM_PRADOSHAM_ENABLED = "alarm_pradosham_enabled"
+        private const val KEY_ALARM_PRADOSHAM_LEAD_MINUTES = "alarm_pradosham_lead_minutes"
         private val DATE_ISO_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }

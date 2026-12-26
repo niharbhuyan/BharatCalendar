@@ -349,7 +349,8 @@ fun CalendarScreen(
     onSyncFamilyEventToReminders: (FamilySharedEvent) -> Unit = {},
     personalizedDayScore: PersonalizedDayScoreReport? = null,
     smartFeaturesAutoState: SmartFeaturesAutoState = SmartFeaturesAutoState(),
-    onOpenChoghadiyaHora: () -> Unit = {}
+    onOpenChoghadiyaHora: () -> Unit = {},
+    onOpenKundliMatching: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val strings = LocalCalendarStrings.current
@@ -803,6 +804,88 @@ fun CalendarScreen(
                         },
                         onExportPanchangPdf = exportTodayPanchangPdf,
                         onOpenChoghadiyaPlanner = onOpenChoghadiyaHora
+                    )
+                }
+                item(key = "home_daily_horoscope_card") {
+                    HomeDailyHoroscopeCard(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        report = horoscopeReport,
+                        autoState = horoscopeAutoState,
+                        onSelectRashi = onSelectHoroscopeRashi,
+                        onRefreshNow = onRefreshHoroscopeNow,
+                        onOpenFullHoroscope = {
+                            if (activeFocus != CalendarFocusMode.ALL) {
+                                activeFocus = CalendarFocusMode.ASTRO_TOOLS
+                            }
+                        },
+                        onOpenKundliMatching = onOpenKundliMatching
+                    )
+                }
+                item(key = "home_muhurat_and_reminders_card") {
+                    HomeMuhuratAndRemindersCard(
+                        selectedDate = selectedDate,
+                        selectedState = selectedState,
+                        panchang = panchang,
+                        language = language,
+                        almanacName = activeAlmanac.nativeName,
+                        userRashi = kundaliCompatibility.userRashi,
+                        userNakshatraIndex = kundaliCompatibility.userNakshatraIndex,
+                        muhuratConfig = muhuratCalculatorConfig,
+                        calculatedMuhurats = calculatedShubhMuhurats,
+                        onSelectMuhuratCeremony = onSelectMuhuratCeremony,
+                        onShiftMuhuratStartDateDays = onShiftMuhuratStartDateDays,
+                        onResetMuhuratStartDateToday = onResetMuhuratStartDateToday,
+                        onSelectMuhuratScanDays = onSelectMuhuratScanDays,
+                        onSelectMuhuratTimePreference = onSelectMuhuratTimePreference,
+                        onToggleMuhuratPersonalMatch = onToggleMuhuratPersonalMatch,
+                        onUpdateKundaliProfile = onUpdateKundaliProfile,
+                        onJumpToDateIso = { iso ->
+                            val parts = iso.split("-")
+                            val y = parts.getOrNull(0)?.toIntOrNull()
+                            val m = parts.getOrNull(1)?.toIntOrNull()
+                            val d = parts.getOrNull(2)?.toIntOrNull()
+                            if (y != null && m != null && d != null) {
+                                onSelectDate(CalendarDate(y, m, d))
+                            }
+                        },
+                        onSaveMuhuratReminder = { result ->
+                            val category = when (result.ceremony) {
+                                MuhuratCeremony.BUSINESS_LAUNCH -> com.example.data.firebase.EventCategory.WORK
+                                MuhuratCeremony.VIVAH, MuhuratCeremony.GRIHA_PRAVESH -> com.example.data.firebase.EventCategory.FAMILY
+                                else -> com.example.data.firebase.EventCategory.VRAT
+                            }
+                            val topSlot = result.auspiciousSlots.firstOrNull()?.timeRangeLabel ?: result.abhijitWindow
+                            onAddOrEditEvent(
+                                null,
+                                "${result.ceremony.title} Muhurat (${result.grade.label})",
+                                "${result.tithiSummary} · ${result.nakshatraSummary} · Best Window: $topSlot · Avoid Rahu Kaal ${result.avoidRahuKaal}",
+                                result.dateIso,
+                                topSlot,
+                                category,
+                                true,
+                                1
+                            )
+                        },
+                        onAskAboutMuhurat = { prompt ->
+                            onAskCulturalWisdom(prompt, com.example.data.ai.CulturalWisdomTopic.PANCHANG)
+                        }
+                    )
+                }
+                item(key = "smart_lifestyle_suite_host") {
+                    val userEventsList = (eventsState as? FirestoreUiState.Success)?.data.orEmpty()
+                    com.example.ui.features.SmartLifestyleSuiteHost(
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        selectedState = selectedState,
+                        selectedDate = selectedDate,
+                        panchang = panchang,
+                        horoscopeReport = horoscopeReport,
+                        todayHolidays = dayHolidays,
+                        upcomingHolidays = monthHolidays,
+                        upcomingMuhurats = upcomingShubhMuhurats,
+                        userEvents = userEventsList,
+                        lunarAnniversaries = lunarAnniversaries
                     )
                 }
             }

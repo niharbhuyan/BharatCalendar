@@ -860,7 +860,7 @@ private fun LuckyMetricPill(
     }
 }
 
-private fun parseSwatchColorOrFallback(hexString: String): Color {
+internal fun parseSwatchColorOrFallback(hexString: String): Color {
     val clean = hexString.trim().removePrefix("#")
     val parsed = if (clean.length == 6) clean.toLongOrNull(16) else null
     return if (parsed != null) Color(0xFF000000L or parsed) else Color(0xFFD97706L)

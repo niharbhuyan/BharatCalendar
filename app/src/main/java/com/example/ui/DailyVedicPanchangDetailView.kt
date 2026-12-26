@@ -1181,6 +1181,245 @@ private fun VedicTimingLedgerRow(
 }
 
 /**
+ * Compact, high-contrast summary card displaying Tithi, Nakshatra, Yoga, Karana, and Rahu Kaal
+ * for the selected date with Samapti end times and completion bars.
+ */
+@Composable
+fun VedicPanchangOverviewSummaryCard(
+    panchang: PanchangInfo,
+    detail: VedicPanchangDetailBundle,
+    language: IndianLanguage,
+    useNativeNumerals: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalCalendarStrings.current
+    val tradLabels = remember(language.code) {
+        TraditionalPanchangLocalization.labelsFor(language.code)
+    }
+    val ui = detail.uiLabels
+    val fmt: (String) -> String = remember(language.code, useNativeNumerals) {
+        { raw -> language.formatDigitsInText(raw, useNativeNumerals) }
+    }
+    val rahuTitle = remember(language.code) {
+        TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.RAHU_KAAL)
+    }
+
+    OutlinedCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("vedic_panchang_overview_summary_card"),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = ui.detailViewTitle,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column {
+                        Text(
+                            text = ui.detailViewTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${panchang.hinduMasaName} · ${panchang.pakshaName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = fmt(panchang.dateIso),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            VedicSummaryLimbRow(
+                label = strings.tithiLabel,
+                value = panchang.tithiName,
+                subtitle = "${tradLabels.uptoLabel} ${fmt(panchang.tithiEndTimeIst)} · ${detail.tithiDeityLabel}",
+                progressPercent = panchang.tithiProgressPercent,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                rowTestTag = "vedic_summary_tithi_row"
+            )
+            VedicSummaryLimbRow(
+                label = strings.nakshatraLabel,
+                value = "${panchang.nakshatraName} (${tradLabels.padaLabel} ${language.formatNumber(panchang.nakshatraPada, useNativeNumerals)})",
+                subtitle = "${tradLabels.uptoLabel} ${fmt(panchang.nakshatraEndTimeIst)} · ${detail.nakshatraRulerLabel}",
+                progressPercent = panchang.nakshatraProgressPercent,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                rowTestTag = "vedic_summary_nakshatra_row"
+            )
+            VedicSummaryLimbRow(
+                label = strings.yogaLabel,
+                value = panchang.yogaName,
+                subtitle = "${tradLabels.uptoLabel} ${fmt(panchang.yogaEndTimeIst)} · ${detail.yogaNatureLabel}",
+                progressPercent = panchang.yogaProgressPercent,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                rowTestTag = "vedic_summary_yoga_row"
+            )
+            VedicSummaryLimbRow(
+                label = strings.karanaLabel,
+                value = panchang.karanaName,
+                subtitle = "${tradLabels.uptoLabel} ${fmt(panchang.karanaEndTimeIst)} · ${detail.karanaTypeLabel}",
+                progressPercent = panchang.karanaProgressPercent,
+                language = language,
+                useNativeNumerals = useNativeNumerals,
+                rowTestTag = "vedic_summary_karana_row"
+            )
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("vedic_summary_rahu_kaal_row")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WarningAmber,
+                            contentDescription = rahuTitle,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = rahuTitle,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ) {
+                        Text(
+                            text = fmt(panchang.rahuKaal),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VedicSummaryLimbRow(
+    label: String,
+    value: String,
+    subtitle: String,
+    progressPercent: Int,
+    language: IndianLanguage,
+    useNativeNumerals: Boolean,
+    rowTestTag: String
+) {
+    val pctText = remember(progressPercent, language.code, useNativeNumerals) {
+        "${language.formatNumber(progressPercent.coerceIn(0, 100), useNativeNumerals)}%"
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(rowTestTag),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$label: $value",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = pctText,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        LinearProgressIndicator(
+            progress = { progressPercent.coerceIn(0, 100) / 100f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp)),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+        )
+    }
+}
+
+/**
  * Expandable inline Daily Vedic Panchang Detail Panel for embedding directly in
  * DailyPanchangCard on CalendarScreen so users can inspect Tithi, Nakshatra, Yoga, Karana
  * shastric details and the Rahu Kalam daylight spectrum for any selected date without leaving the calendar.
@@ -1191,6 +1430,7 @@ fun InlineDailyVedicPanchangDetailSection(
     language: IndianLanguage,
     useNativeNumerals: Boolean = true,
     initiallyExpanded: Boolean = true,
+    showSummaryBanner: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val detail = remember(panchang, language.code) {
@@ -1205,6 +1445,15 @@ fun InlineDailyVedicPanchangDetailSection(
             .testTag("inline_vedic_panchang_detail_section"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (showSummaryBanner) {
+            VedicPanchangOverviewSummaryCard(
+                panchang = panchang,
+                detail = detail,
+                language = language,
+                useNativeNumerals = useNativeNumerals
+            )
+        }
+
         // Always show Rahu Kalam & Daylight Auspicious/Inauspicious Spectrum Card
         RahuKalamAndDaylightSpectrumCard(
             panchang = panchang,

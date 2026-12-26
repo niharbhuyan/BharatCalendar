@@ -18,6 +18,8 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Card
@@ -225,6 +227,184 @@ fun PanchangAlarmManagerCard(
                 )
             }
 
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Sandhya Vandanam, Ekadashi & Pradosham",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Location & sunrise-calibrated daily Gayatri & vrat reminders",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                val allEnabled = alarmPrefs.pratahSandhyaEnabled &&
+                    alarmPrefs.madhyahnaSandhyaEnabled &&
+                    alarmPrefs.sayamSandhyaEnabled &&
+                    alarmPrefs.ekadashiReminderEnabled &&
+                    alarmPrefs.pradoshamReminderEnabled
+                FilterChip(
+                    selected = allEnabled,
+                    onClick = {
+                        val next = !allEnabled
+                        onUpdatePrefs(
+                            alarmPrefs.copy(
+                                pratahSandhyaEnabled = next,
+                                madhyahnaSandhyaEnabled = next,
+                                sayamSandhyaEnabled = next,
+                                ekadashiReminderEnabled = next,
+                                pradoshamReminderEnabled = next
+                            )
+                        )
+                    },
+                    label = { Text(if (allEnabled) "All On" else "Enable All") },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("alarm_enable_all_sandhya_vrat_chip")
+                )
+            }
+
+            AlarmToggleRow(
+                icon = Icons.Rounded.SelfImprovement,
+                iconDescription = "Pratah Sandhya Vandanam",
+                title = "Pratah Sandhya (Morning)",
+                subtitle = "Triggered relative to local sunrise (Suryodaya) for morning Gayatri Japa & Arghya",
+                checked = alarmPrefs.pratahSandhyaEnabled,
+                switchTestTag = "alarm_pratah_sandhya_switch",
+                onCheckedChange = { enabled ->
+                    onUpdatePrefs(alarmPrefs.copy(pratahSandhyaEnabled = enabled))
+                }
+            )
+
+            AlarmToggleRow(
+                icon = Icons.Rounded.WbSunny,
+                iconDescription = "Madhyahna Sandhya Vandanam",
+                title = "Madhyahna Sandhya (Midday)",
+                subtitle = "Anchored to local solar noon midpoint between sunrise & sunset",
+                checked = alarmPrefs.madhyahnaSandhyaEnabled,
+                switchTestTag = "alarm_madhyahna_sandhya_switch",
+                onCheckedChange = { enabled ->
+                    onUpdatePrefs(alarmPrefs.copy(madhyahnaSandhyaEnabled = enabled))
+                }
+            )
+
+            AlarmToggleRow(
+                icon = Icons.Rounded.WbTwilight,
+                iconDescription = "Sayam Sandhya Vandanam",
+                title = "Sayam Sandhya (Evening)",
+                subtitle = "Triggered relative to local sunset (Suryast) for evening Gayatri & Deepam",
+                checked = alarmPrefs.sayamSandhyaEnabled,
+                switchTestTag = "alarm_sayam_sandhya_switch",
+                onCheckedChange = { enabled ->
+                    onUpdatePrefs(alarmPrefs.copy(sayamSandhyaEnabled = enabled))
+                }
+            )
+
+            if (alarmPrefs.pratahSandhyaEnabled || alarmPrefs.madhyahnaSandhyaEnabled || alarmPrefs.sayamSandhyaEnabled) {
+                Text(
+                    text = "Sandhya Lead Time (1 Ghatika = 24 min)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    PanchangAlarmPreferences.ALLOWED_SANDHYA_LEAD_MINUTES.forEach { mins ->
+                        FilterChip(
+                            selected = alarmPrefs.sandhyaLeadMinutes == mins,
+                            onClick = { onUpdatePrefs(alarmPrefs.copy(sandhyaLeadMinutes = mins)) },
+                            label = {
+                                Text(if (mins == 0) "Exact" else "${mins}m before")
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("alarm_sandhya_lead_chip_$mins")
+                        )
+                    }
+                }
+            }
+
+            AlarmToggleRow(
+                icon = Icons.Rounded.Spa,
+                iconDescription = "Ekadashi Fast Reminder",
+                title = "Ekadashi Fast Reminder",
+                subtitle = "Dedicated alert for Shukla & Krishna Ekadashi with exact local Dwadashi Parana window",
+                checked = alarmPrefs.ekadashiReminderEnabled,
+                switchTestTag = "alarm_ekadashi_switch",
+                onCheckedChange = { enabled ->
+                    onUpdatePrefs(alarmPrefs.copy(ekadashiReminderEnabled = enabled))
+                }
+            )
+
+            if (alarmPrefs.ekadashiReminderEnabled) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FilterChip(
+                        selected = alarmPrefs.ekadashiEveningBeforeEnabled,
+                        onClick = { onUpdatePrefs(alarmPrefs.copy(ekadashiEveningBeforeEnabled = true)) },
+                        label = { Text("Eve Before (${PanchangAlarmEngine.formatHourMinuteLabel(alarmPrefs.vratEveningHour, 0)})") },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("alarm_ekadashi_eve_chip")
+                    )
+                    FilterChip(
+                        selected = !alarmPrefs.ekadashiEveningBeforeEnabled,
+                        onClick = { onUpdatePrefs(alarmPrefs.copy(ekadashiEveningBeforeEnabled = false)) },
+                        label = { Text("Morning Of (5:45 AM)") },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("alarm_ekadashi_morning_chip")
+                    )
+                }
+            }
+
+            AlarmToggleRow(
+                icon = Icons.Rounded.Bedtime,
+                iconDescription = "Pradosham Vrat Reminder",
+                title = "Pradosham Vrat & Shiva Puja",
+                subtitle = "Anchored to local Pradosh Kaal (sunset to ~2h 24m after sunset) on Trayodashi",
+                checked = alarmPrefs.pradoshamReminderEnabled,
+                switchTestTag = "alarm_pradosham_switch",
+                onCheckedChange = { enabled ->
+                    onUpdatePrefs(alarmPrefs.copy(pradoshamReminderEnabled = enabled))
+                }
+            )
+
+            if (alarmPrefs.pradoshamReminderEnabled) {
+                Text(
+                    text = "Pradosh Kaal Lead Time",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    PanchangAlarmPreferences.ALLOWED_PRADOSHAM_LEAD_MINUTES.forEach { mins ->
+                        FilterChip(
+                            selected = alarmPrefs.pradoshamLeadMinutes == mins,
+                            onClick = { onUpdatePrefs(alarmPrefs.copy(pradoshamLeadMinutes = mins)) },
+                            label = { Text(if (mins == 0) "At Sunset" else "${mins}m before") },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("alarm_pradosham_lead_chip_$mins")
+                        )
+                    }
+                }
+            }
+
             if (upcomingAlarms.isNotEmpty()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Text(
@@ -315,6 +495,36 @@ fun PanchangAlarmManagerCard(
                     Icon(Icons.Rounded.EventAvailable, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Test Vrat Fast")
+                }
+                FilledTonalButton(
+                    onClick = { onTestAlarm(PanchangAlarmType.PRATAH_SANDHYA) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("test_sandhya_alarm_button")
+                ) {
+                    Icon(Icons.Rounded.SelfImprovement, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Test Sandhya")
+                }
+                FilledTonalButton(
+                    onClick = { onTestAlarm(PanchangAlarmType.EKADASHI_VRAT) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("test_ekadashi_alarm_button")
+                ) {
+                    Icon(Icons.Rounded.Spa, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Test Ekadashi")
+                }
+                FilledTonalButton(
+                    onClick = { onTestAlarm(PanchangAlarmType.PRADOSHAM_VRAT) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("test_pradosham_alarm_button")
+                ) {
+                    Icon(Icons.Rounded.Bedtime, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Test Pradosham")
                 }
             }
         }

@@ -33,7 +33,10 @@ data class PanchangWidgetSnapshot(
     val abhijitMuhuratLine: String = "",
     val rahuKaalLine: String = "",
     val upcomingBannerLine: String? = null,
-    val isFestivalToday: Boolean = false
+    val isFestivalToday: Boolean = false,
+    val sunriseLine: String = "",
+    val sunsetLine: String = "",
+    val moonPhaseLine: String = ""
 )
 
 object PanchangWidgetData {
@@ -158,6 +161,22 @@ object PanchangWidgetData {
             code = language.code,
             kind = PanchangTimingKind.RAHU_KAAL
         )
+        val formattedSunriseLine = language.formatDigitsInText(
+            "☀ ${strings.sunriseLabel}: ${panchang.sunriseTime}",
+            useNativeNumerals
+        )
+        val formattedSunsetLine = language.formatDigitsInText(
+            "🌇 ${strings.sunsetLabel}: ${panchang.sunsetTime}",
+            useNativeNumerals
+        )
+        val formattedMoonPhaseLine = if (panchang.moonPhaseName.isNotBlank()) {
+            language.formatDigitsInText(
+                "☾ ${panchang.moonPhaseName} · ${panchang.moonIlluminationPercent}%",
+                useNativeNumerals
+            )
+        } else {
+            ""
+        }
         val formattedSunTimes = language.formatDigitsInText(
             "${panchang.sunriseTime} – ${panchang.sunsetTime}",
             useNativeNumerals
@@ -187,7 +206,10 @@ object PanchangWidgetData {
             abhijitMuhuratLine = formattedAbhijit,
             rahuKaalLine = formattedRahu,
             upcomingBannerLine = upcomingBanner,
-            isFestivalToday = festivalLine != null
+            isFestivalToday = festivalLine != null,
+            sunriseLine = formattedSunriseLine,
+            sunsetLine = formattedSunsetLine,
+            moonPhaseLine = formattedMoonPhaseLine
         )
     }
 }

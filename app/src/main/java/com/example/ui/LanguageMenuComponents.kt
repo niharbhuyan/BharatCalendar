@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,10 +79,35 @@ private enum class LanguageSheetFilter {
     RTL_SCRIPTS
 }
 
+internal fun filterSupportedLanguages(
+    query: String,
+    activeLanguage: IndianLanguage
+): List<IndianLanguage> {
+    val trimmed = query.trim().lowercase()
+    val matched = if (trimmed.isEmpty()) {
+        IndianLanguageRegistry.allLanguages
+    } else {
+        IndianLanguageRegistry.allLanguages.filter { lang ->
+            lang.englishName.lowercase().contains(trimmed) ||
+                lang.nativeName.lowercase().contains(trimmed) ||
+                lang.scriptName.lowercase().contains(trimmed) ||
+                lang.regionLabel.lowercase().contains(trimmed) ||
+                lang.code.lowercase().contains(trimmed)
+        }
+    }
+    return buildList {
+        val activeMatch = matched.firstOrNull { it.code.equals(activeLanguage.code, ignoreCase = true) }
+        if (activeMatch != null) add(activeMatch)
+        matched.forEach { lang ->
+            if (!lang.code.equals(activeLanguage.code, ignoreCase = true)) add(lang)
+        }
+    }
+}
+
 /**
  * Dropdown menu listing ALL 22 scheduled Indian languages + English (all 23 languages)
- * ordered with the active language at the top, followed by all remaining languages, plus
- * a quick button to open the full searchable Language Bottom Sheet with live translation preview.
+ * ordered with the active language at the top, with an inline live search box so users
+ * can instantly filter and switch languages directly in the main UI.
  */
 @Composable
 fun LanguageSwitcherDropdownMenu(
@@ -96,24 +123,30 @@ fun LanguageSwitcherDropdownMenu(
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
-    val allOrderedLanguages = remember(activeLanguage.code) {
-        buildList {
-            add(activeLanguage)
-            IndianLanguageRegistry.allLanguages.forEach { lang ->
-                if (lang.code != activeLanguage.code) add(lang)
-            }
+    var searchQuery by remember { mutableStateOf("") }
+
+    LaunchedEffect(expanded) {
+        if (!expanded) {
+            searchQuery = ""
         }
+    }
+
+    val allOrderedLanguages = remember(activeLanguage.code, searchQuery) {
+        filterSupportedLanguages(searchQuery, activeLanguage)
     }
 
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
         modifier = Modifier
-            .heightIn(max = 480.dp)
+            .widthIn(min = 290.dp, max = 340.dp)
+            .heightIn(max = 520.dp)
             .testTag("language_dropdown_menu")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -123,7 +156,7 @@ fun LanguageSwitcherDropdownMenu(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "${strings.switchLanguageLabel} (${dynamicStrings.all23BadgeLabel})",
                     style = MaterialTheme.typography.labelLarge,
@@ -136,7 +169,59 @@ fun LanguageSwitcherDropdownMenu(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(
+                    text = "${allOrderedLanguages.size}/${IndianLanguageRegistry.allLanguages.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
         }
+
+        // Inline live search across all 22 official Indian languages + English
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = {
+                Text(
+                    text = dynamicStrings.searchLanguagesPlaceholder,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            trailingIcon = if (searchQuery.isNotEmpty()) {
+                {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = strings.cancel,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .testTag("language_dropdown_search_input")
+        )
 
         DropdownMenuItem(
             text = {
@@ -168,6 +253,20 @@ fun LanguageSwitcherDropdownMenu(
         )
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+        if (allOrderedLanguages.isEmpty()) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "No matching language found",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = { searchQuery = "" },
+                modifier = Modifier.testTag("language_dropdown_empty_state")
+            )
+        }
 
         allOrderedLanguages.forEach { lang ->
             val isSelected = lang.code == activeLanguage.code

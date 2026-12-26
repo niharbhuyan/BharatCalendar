@@ -73,7 +73,11 @@ data class MuhuratCalculationResult(
     val ruleBreakdowns: List<MuhuratCriterionBreakdown>,
     val personalAlignmentNote: String?,
     val ceremonyGuidance: String,
-    val regionalAlmanacNote: String
+    val regionalAlmanacNote: String,
+    val ephemerisSummary: String = "",
+    val grahaHighlights: List<String> = emptyList(),
+    val isGuruCombust: Boolean = false,
+    val isShukraCombust: Boolean = false
 )
 
 /**
@@ -91,14 +95,15 @@ data class MuhuratCalculationResult(
 object ShubhMuhurtaCalculatorEngine {
 
     val PRIMARY_CEREMONIES: List<MuhuratCeremony> = listOf(
-        MuhuratCeremony.VIVAH,
         MuhuratCeremony.GRIHA_PRAVESH,
-        MuhuratCeremony.BUSINESS_LAUNCH
+        MuhuratCeremony.VEHICLE_PURCHASE,
+        MuhuratCeremony.VIVAH
     )
 
     // Classical Muhurta Chintamani Nakshatra suitability indices (0=Ashwini .. 26=Revati)
     private val VIVAH_TOP_NAKSHATRAS = setOf(3, 4, 11, 12, 14, 16, 20, 25, 26)
     private val GRIHA_PRAVESH_TOP_NAKSHATRAS = setOf(3, 4, 7, 11, 13, 16, 20, 22, 25, 26)
+    private val VEHICLE_PURCHASE_TOP_NAKSHATRAS = setOf(0, 3, 6, 7, 12, 13, 14, 16, 21, 22, 26)
     private val BUSINESS_TOP_NAKSHATRAS = setOf(0, 6, 7, 11, 12, 13, 14, 16, 20, 21, 22, 26)
 
     private val RIKTA_TITHI_NUMBERS = setOf(4, 9, 14)
@@ -342,8 +347,11 @@ object ShubhMuhurtaCalculatorEngine {
 
         // 3. Vara Shuddhi (Weekday)
         val varaFavored = dayOfWeek in ceremony.favoredWeekdays
-        val varaDisfavored = (ceremony == MuhuratCeremony.VIVAH || ceremony == MuhuratCeremony.GRIHA_PRAVESH) &&
-            dayOfWeek == Calendar.TUESDAY
+        val varaDisfavored = when (ceremony) {
+            MuhuratCeremony.VIVAH, MuhuratCeremony.GRIHA_PRAVESH -> dayOfWeek == Calendar.TUESDAY
+            MuhuratCeremony.VEHICLE_PURCHASE -> dayOfWeek == Calendar.TUESDAY || dayOfWeek == Calendar.SATURDAY
+            else -> false
+        }
         val varaDelta = when {
             varaDisfavored -> -10
             varaFavored -> 12
@@ -410,6 +418,81 @@ object ShubhMuhurtaCalculatorEngine {
                 )
             )
         }
+
+        // 5b. Vedic Ephemeris (Lahiri-Sidereal Planetary Positions & Guru/Shukra Combustion)
+        val dailyPositions = PlanetaryPositionsEngine.computeDailyPositions(
+            year = year,
+            monthOneBased = month,
+            day = day,
+            hourIst = 6.5,
+            language = language
+        )
+        val sunPos = dailyPositions.first { it.graha == Navagraha.SURYA }
+        val moonPos = dailyPositions.first { it.graha == Navagraha.CHANDRA }
+        val guruPos = dailyPositions.first { it.graha == Navagraha.GURU }
+        val shukraPos = dailyPositions.first { it.graha == Navagraha.SHUKRA }
+        val budhaPos = dailyPositions.first { it.graha == Navagraha.BUDHA }
+        val mangalaPos = dailyPositions.first { it.graha == Navagraha.MANGALA }
+
+        val guruElongation = angularSeparationDeg(sunPos.siderealLongitudeDeg, guruPos.siderealLongitudeDeg)
+        val shukraElongation = angularSeparationDeg(sunPos.siderealLongitudeDeg, shukraPos.siderealLongitudeDeg)
+        val guruCombust = guruElongation < 11.0
+        val shukraCombust = shukraElongation < 10.0
+
+        val ephemerisDelta = when (ceremony) {
+            MuhuratCeremony.VIVAH -> {
+                var d = 0
+                if (guruCombust) d -= 16 else if (guruPos.dignity == PlanetaryDignity.EXALTED || guruPos.dignity == PlanetaryDignity.OWN_SIGN) d += 6
+                if (shukraCombust) d -= 16 else if (shukraPos.dignity == PlanetaryDignity.EXALTED || shukraPos.dignity == PlanetaryDignity.OWN_SIGN) d += 6
+                if (moonPos.dignity == PlanetaryDignity.EXALTED || moonPos.dignity == PlanetaryDignity.OWN_SIGN) d += 4
+                if (!guruCombust && !shukraCombust && d == 0) d += 4
+                d
+            }
+            MuhuratCeremony.GRIHA_PRAVESH -> {
+                var d = 0
+                if (guruCombust) d -= 10
+                if (shukraCombust) d -= 8
+                if (guruPos.dignity == PlanetaryDignity.EXALTED || guruPos.dignity == PlanetaryDignity.OWN_SIGN) d += 5
+                if (mangalaPos.dignity == PlanetaryDignity.DEBILITATED) d -= 4
+                if (!guruCombust && !shukraCombust && d == 0) d += 4
+                d
+            }
+            MuhuratCeremony.VEHICLE_PURCHASE -> {
+                var d = 0
+                if (shukraCombust) d -= 6
+                if (shukraPos.dignity == PlanetaryDignity.EXALTED || shukraPos.dignity == PlanetaryDignity.OWN_SIGN) d += 6
+                if (budhaPos.dignity == PlanetaryDignity.EXALTED || budhaPos.dignity == PlanetaryDignity.OWN_SIGN) d += 4
+                if (moonPos.dignity == PlanetaryDignity.DEBILITATED) d -= 6
+                if (!shukraCombust && d == 0) d += 4
+                d
+            }
+            else -> {
+                if (guruPos.dignity == PlanetaryDignity.EXALTED || guruPos.dignity == PlanetaryDignity.OWN_SIGN) 5 else 2
+            }
+        }
+        score += ephemerisDelta
+
+        val grahaHighlights = buildList {
+            add("Su ${sunPos.rashi.sanskritName} ${sunPos.formattedDegree()}")
+            add("Mo ${moonPos.rashi.sanskritName} ${moonPos.formattedDegree()}")
+            add("Ju ${guruPos.rashi.sanskritName} ${guruPos.formattedDegree()}" + if (guruCombust) " (Asta)" else "")
+            add("Ve ${shukraPos.rashi.sanskritName} ${shukraPos.formattedDegree()}" + if (shukraCombust) " (Asta)" else "")
+        }
+        val ephemerisStatusNote = when {
+            guruCombust && shukraCombust -> "Guru Asta & Shukra Asta (both combust near Sun — avoid Vivah/Griha Pravesh)"
+            guruCombust -> "Guru Tara Asta (${"%.1f".format(guruElongation)}° from Sun) · caution for Vivah/Griha Pravesh"
+            shukraCombust -> "Shukra Tara Asta (${"%.1f".format(shukraElongation)}° from Sun) · caution for Vivah/Vehicle"
+            else -> "Guru & Shukra Udaya (Clear & uncombust) · Lahiri Nirayana ephemeris verified"
+        }
+        val ephemerisSummary = "${grahaHighlights.joinToString(" · ")}"
+        breakdowns.add(
+            MuhuratCriterionBreakdown(
+                criterion = "Vedic Ephemeris (Graha Shuddhi)",
+                detail = "$ephemerisStatusNote | $ephemerisSummary",
+                isFavorable = ephemerisDelta > 0,
+                scoreDelta = ephemerisDelta
+            )
+        )
 
         // 6. Optional Personal Tara Bala & Chandra Bala Match
         var personalNote: String? = null
@@ -480,7 +563,11 @@ object ShubhMuhurtaCalculatorEngine {
             ruleBreakdowns = breakdowns,
             personalAlignmentNote = personalNote,
             ceremonyGuidance = guidance,
-            regionalAlmanacNote = "$almanacName · ${panchang.locationLabel} (${panchang.coordinatesLabel})"
+            regionalAlmanacNote = "$almanacName · ${panchang.locationLabel} (${panchang.coordinatesLabel})",
+            ephemerisSummary = ephemerisSummary,
+            grahaHighlights = grahaHighlights,
+            isGuruCombust = guruCombust,
+            isShukraCombust = shukraCombust
         )
     }
 
@@ -700,8 +787,14 @@ object ShubhMuhurtaCalculatorEngine {
     private fun favoredNakshatrasFor(ceremony: MuhuratCeremony): Set<Int> = when (ceremony) {
         MuhuratCeremony.VIVAH -> VIVAH_TOP_NAKSHATRAS
         MuhuratCeremony.GRIHA_PRAVESH -> GRIHA_PRAVESH_TOP_NAKSHATRAS
+        MuhuratCeremony.VEHICLE_PURCHASE -> VEHICLE_PURCHASE_TOP_NAKSHATRAS
         MuhuratCeremony.BUSINESS_LAUNCH -> BUSINESS_TOP_NAKSHATRAS
         else -> ceremony.favoredNakshatraIndices
+    }
+
+    private fun angularSeparationDeg(lon1: Double, lon2: Double): Double {
+        val diff = kotlin.math.abs(lon1 - lon2) % 360.0
+        return if (diff > 180.0) 360.0 - diff else diff
     }
 
     private fun ceremonyLagnaHint(ceremony: MuhuratCeremony, bucket: MuhuratTimePreference): String {
@@ -719,6 +812,13 @@ object ShubhMuhurtaCalculatorEngine {
                 MuhuratTimePreference.EVENING -> "Godhuli · Deep Prajwalan & Griha Aarti"
                 MuhuratTimePreference.NIGHT -> "Vastu Shanti Parayana"
                 MuhuratTimePreference.ANY -> "Sthira (Fixed) Lagna preferred"
+            }
+            MuhuratCeremony.VEHICLE_PURCHASE -> when (bucket) {
+                MuhuratTimePreference.MORNING -> "Chara/Kshipra Lagna · Delivery, Swastika Tilak & Coconut"
+                MuhuratTimePreference.MIDDAY -> "Abhijit Muhurat · Key Handover & Vahan Puja"
+                MuhuratTimePreference.EVENING -> "Shubh / Labh · Evening Drive & Temple Blessing"
+                MuhuratTimePreference.NIGHT -> "Online Booking / Token Reservation"
+                MuhuratTimePreference.ANY -> "Chara (Movable) Lagna · Smooth & Safe Journeys"
             }
             MuhuratCeremony.BUSINESS_LAUNCH -> when (bucket) {
                 MuhuratTimePreference.MORNING -> "Budha/Guru Hora · Ribbon Cutting & Bahi-Khata Puja"
@@ -743,6 +843,8 @@ object ShubhMuhurtaCalculatorEngine {
                 "Best Lagna window: $primarySlot. Perform Ganesh Sthapana before Panigrahana; avoid Rahu Kaal (${panchang.rahuKaal})."
             MuhuratCeremony.GRIHA_PRAVESH ->
                 "Enter east/north-facing threshold during $primarySlot carrying Kalash & mango-leaf toran; avoid Rahu Kaal (${panchang.rahuKaal})."
+            MuhuratCeremony.VEHICLE_PURCHASE ->
+                "Take key delivery & perform Vahan Puja (swastika tilak, garland, lemon under wheels) during $primarySlot; avoid Rahu Kaal (${panchang.rahuKaal})."
             MuhuratCeremony.BUSINESS_LAUNCH ->
                 "Begin operations & Ganesh-Lakshmi Puja during $primarySlot; prioritize Labh/Amrit Choghadiya and avoid Rahu Kaal (${panchang.rahuKaal})."
             else ->
