@@ -938,7 +938,7 @@ object HolidayDatabase {
                 )
             }
         }
-        (primary + extended)
+        (primary + extended + ExtendedRegionalHolidays2028Catalog.records)
             .distinctBy { it.id }
             .sortedWith(compareBy({ it.year }, { it.month }, { it.day }, { it.defaultName }))
     }

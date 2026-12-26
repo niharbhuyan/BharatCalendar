@@ -309,7 +309,42 @@ fun CardStudioScreen(
                                     maxLines = 1
                                 )
                             },
-                            modifier = Modifier.testTag("quick_festival_chip_${fest.id}")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("quick_festival_chip_${fest.id}")
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Or Personal Occasion Presets",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FestivalGreetingCatalog.customOccasionPresets.forEachIndexed { idx, (occasionTitle, wishText) ->
+                        val isActive = greetingTitleText.equals(occasionTitle, ignoreCase = true)
+                        FilterChip(
+                            selected = isActive,
+                            onClick = {
+                                onGreetingTitleChange(occasionTitle)
+                                onGreetingMessageChange(wishText)
+                                onPromptChange(
+                                    FestivalGreetingCatalog.buildCustomOccasionPrompt(
+                                        occasionTitle = occasionTitle,
+                                        artStyle = artStyle
+                                    )
+                                )
+                            },
+                            label = { Text(occasionTitle, maxLines = 1) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("custom_occasion_chip_$idx")
                         )
                     }
                 }
@@ -676,7 +711,50 @@ fun CardStudioScreen(
                         FilterChip(
                             selected = artStyle == style,
                             onClick = { onArtStyleChange(style) },
-                            label = { Text(style) }
+                            label = { Text(style) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Quick Festive Motifs (Tap to Add)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FestivalGreetingCatalog.quickArtworkMotifs.forEachIndexed { idx, motif ->
+                        val included = prompt.contains(motif, ignoreCase = true)
+                        FilterChip(
+                            selected = included,
+                            onClick = {
+                                val next = if (included) {
+                                    prompt
+                                        .replace(", $motif", "", ignoreCase = true)
+                                        .replace("$motif, ", "", ignoreCase = true)
+                                        .replace(motif, "", ignoreCase = true)
+                                        .trim()
+                                } else {
+                                    val base = prompt.trim().trimEnd(',', ';')
+                                    if (base.isBlank()) {
+                                        FestivalGreetingCatalog.buildCustomOccasionPrompt(
+                                            occasionTitle = greetingTitleText.ifBlank { selectedFestival?.defaultName.orEmpty() },
+                                            artStyle = artStyle,
+                                            motifHint = motif
+                                        )
+                                    } else {
+                                        "$base, $motif"
+                                    }
+                                }
+                                onPromptChange(next)
+                            },
+                            label = { Text(motif, style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("card_motif_chip_$idx")
                         )
                     }
                 }

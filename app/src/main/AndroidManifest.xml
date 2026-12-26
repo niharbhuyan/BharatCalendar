@@ -160,6 +160,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name="com.example.notifications.PanchangAlarmReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

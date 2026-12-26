@@ -1293,6 +1293,8 @@ private fun SettingsTabRoute(
     val scheduledAuspiciousPushQueue by calendarViewModel.scheduledAuspiciousPushQueue.collectAsStateWithLifecycle()
     val isTestingAuspiciousPush by calendarViewModel.isTestingAuspiciousPush.collectAsStateWithLifecycle()
     val offlineRoomCacheStats by calendarViewModel.offlineRoomCacheStats.collectAsStateWithLifecycle()
+    val panchangAlarmPrefs by calendarViewModel.panchangAlarmPrefs.collectAsStateWithLifecycle()
+    val upcomingPanchangAlarms by calendarViewModel.upcomingPanchangAlarms.collectAsStateWithLifecycle()
 
     SettingsScreen(
         activeLanguage = language,
@@ -1480,6 +1482,24 @@ private fun SettingsTabRoute(
         },
         offlineRoomCacheStats = offlineRoomCacheStats,
         onWarmOfflineRoomCache = calendarViewModel::warmOfflineRoomDatabaseNow,
-        onClearOfflineRoomCache = calendarViewModel::clearOfflineRoomCacheNow
+        onClearOfflineRoomCache = calendarViewModel::clearOfflineRoomCacheNow,
+        panchangAlarmPrefs = panchangAlarmPrefs,
+        upcomingPanchangAlarms = upcomingPanchangAlarms,
+        onUpdatePanchangAlarmPrefs = { updated ->
+            val enablingAny = updated.dailyPanchangEnabled || updated.sunriseEnabled ||
+                updated.sunsetEnabled || updated.vratFastEnabled
+            if (enablingAny) {
+                onRunWithNotificationPermission {
+                    calendarViewModel.updatePanchangAlarmPreferences(updated)
+                }
+            } else {
+                calendarViewModel.updatePanchangAlarmPreferences(updated)
+            }
+        },
+        onTestPanchangAlarm = { type ->
+            onRunWithNotificationPermission {
+                calendarViewModel.triggerTestPanchangAlarm(type)
+            }
+        }
     )
 }

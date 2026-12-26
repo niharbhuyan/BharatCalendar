@@ -192,7 +192,11 @@ fun SettingsScreen(
     onTestFcmDailyPanchangChannel: () -> Unit = {},
     offlineRoomCacheStats: OfflineRoomCacheStats = OfflineRoomCacheStats(),
     onWarmOfflineRoomCache: () -> Unit = {},
-    onClearOfflineRoomCache: () -> Unit = {}
+    onClearOfflineRoomCache: () -> Unit = {},
+    panchangAlarmPrefs: com.example.notifications.PanchangAlarmPreferences = com.example.notifications.PanchangAlarmPreferences(),
+    upcomingPanchangAlarms: List<com.example.notifications.ScheduledPanchangAlarm> = emptyList(),
+    onUpdatePanchangAlarmPrefs: (com.example.notifications.PanchangAlarmPreferences) -> Unit = {},
+    onTestPanchangAlarm: (com.example.notifications.PanchangAlarmType) -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -951,6 +955,17 @@ fun SettingsScreen(
                         }
                         Text("Send Today's Panchang Notification Now")
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                    PanchangAlarmManagerCard(
+                        alarmPrefs = panchangAlarmPrefs,
+                        upcomingAlarms = upcomingPanchangAlarms,
+                        locationLabel = selectedState.displayName,
+                        languageNativeName = activeLanguage.nativeName,
+                        onUpdatePrefs = onUpdatePanchangAlarmPrefs,
+                        onTestAlarm = onTestPanchangAlarm
+                    )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 

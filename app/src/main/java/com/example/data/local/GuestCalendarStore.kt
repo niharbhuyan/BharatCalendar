@@ -261,6 +261,33 @@ class GuestCalendarStore(context: Context) {
             .apply()
     }
 
+    fun getPanchangAlarmPreferences(): com.example.notifications.PanchangAlarmPreferences =
+        com.example.notifications.PanchangAlarmPreferences(
+            dailyPanchangEnabled = prefs.getBoolean(KEY_ALARM_DAILY_PANCHANG_ENABLED, true),
+            dailyPanchangHour = prefs.getInt(KEY_ALARM_DAILY_PANCHANG_HOUR, 6).coerceIn(4, 21),
+            dailyPanchangMinute = prefs.getInt(KEY_ALARM_DAILY_PANCHANG_MINUTE, 30).coerceIn(0, 59),
+            sunriseEnabled = prefs.getBoolean(KEY_ALARM_SUNRISE_ENABLED, true),
+            sunsetEnabled = prefs.getBoolean(KEY_ALARM_SUNSET_ENABLED, true),
+            sunLeadMinutes = prefs.getInt(KEY_ALARM_SUN_LEAD_MINUTES, 10).coerceIn(0, 60),
+            vratFastEnabled = prefs.getBoolean(KEY_ALARM_VRAT_ENABLED, true),
+            vratEveningBeforeEnabled = prefs.getBoolean(KEY_ALARM_VRAT_EVENING_BEFORE, true),
+            vratEveningHour = prefs.getInt(KEY_ALARM_VRAT_EVENING_HOUR, 20).coerceIn(17, 22)
+        )
+
+    fun savePanchangAlarmPreferences(alarmPrefs: com.example.notifications.PanchangAlarmPreferences) {
+        prefs.edit()
+            .putBoolean(KEY_ALARM_DAILY_PANCHANG_ENABLED, alarmPrefs.dailyPanchangEnabled)
+            .putInt(KEY_ALARM_DAILY_PANCHANG_HOUR, alarmPrefs.dailyPanchangHour.coerceIn(4, 21))
+            .putInt(KEY_ALARM_DAILY_PANCHANG_MINUTE, alarmPrefs.dailyPanchangMinute.coerceIn(0, 59))
+            .putBoolean(KEY_ALARM_SUNRISE_ENABLED, alarmPrefs.sunriseEnabled)
+            .putBoolean(KEY_ALARM_SUNSET_ENABLED, alarmPrefs.sunsetEnabled)
+            .putInt(KEY_ALARM_SUN_LEAD_MINUTES, alarmPrefs.sunLeadMinutes.coerceIn(0, 60))
+            .putBoolean(KEY_ALARM_VRAT_ENABLED, alarmPrefs.vratFastEnabled)
+            .putBoolean(KEY_ALARM_VRAT_EVENING_BEFORE, alarmPrefs.vratEveningBeforeEnabled)
+            .putInt(KEY_ALARM_VRAT_EVENING_HOUR, alarmPrefs.vratEveningHour.coerceIn(17, 22))
+            .apply()
+    }
+
     fun getLastNotifiedPanchangDateIso(): String? =
         prefs.getString(KEY_LAST_NOTIFIED_PANCHANG_DATE_ISO, null)
 
@@ -796,6 +823,15 @@ class GuestCalendarStore(context: Context) {
         private const val KEY_NUMEROLOGY_DOB_MONTH = "numerology_dob_month"
         private const val KEY_NUMEROLOGY_DOB_DAY = "numerology_dob_day"
         private const val KEY_SAVED_KUNDLI_MATCHES_JSON = "saved_kundli_matches_json"
+        private const val KEY_ALARM_DAILY_PANCHANG_ENABLED = "alarm_daily_panchang_enabled"
+        private const val KEY_ALARM_DAILY_PANCHANG_HOUR = "alarm_daily_panchang_hour"
+        private const val KEY_ALARM_DAILY_PANCHANG_MINUTE = "alarm_daily_panchang_minute"
+        private const val KEY_ALARM_SUNRISE_ENABLED = "alarm_sunrise_enabled"
+        private const val KEY_ALARM_SUNSET_ENABLED = "alarm_sunset_enabled"
+        private const val KEY_ALARM_SUN_LEAD_MINUTES = "alarm_sun_lead_minutes"
+        private const val KEY_ALARM_VRAT_ENABLED = "alarm_vrat_enabled"
+        private const val KEY_ALARM_VRAT_EVENING_BEFORE = "alarm_vrat_evening_before"
+        private const val KEY_ALARM_VRAT_EVENING_HOUR = "alarm_vrat_evening_hour"
         private val DATE_ISO_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }

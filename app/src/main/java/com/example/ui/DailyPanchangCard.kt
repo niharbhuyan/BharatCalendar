@@ -822,6 +822,11 @@ fun DailyPanchangCard(
                 )
             }
 
+            MoonPhaseTelemetryStrip(
+                panchang = activePanchang,
+                formatText = formatText
+            )
+
             if (activePanchang.brahmaMuhurta.isNotBlank() || activePanchang.yamagandaKaal.isNotBlank()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

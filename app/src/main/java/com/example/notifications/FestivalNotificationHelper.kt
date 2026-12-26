@@ -76,6 +76,7 @@ object FestivalNotificationHelper {
     const val DAILY_PANCHANG_CHANNEL_ID = "bharat_daily_panchang_channel"
     const val AUSPICIOUS_MUHURAT_CHANNEL_ID = "bharat_auspicious_muhurat_channel"
     const val TIMED_AUSPICIOUS_PUSH_CHANNEL_ID = "bharat_timed_auspicious_push_channel"
+    const val SUNRISE_SUNSET_VRAT_CHANNEL_ID = "bharat_sunrise_sunset_vrat_channel"
     const val EXTRA_FESTIVAL_DATE_ISO = "extra_festival_date_iso"
     const val EXTRA_OPEN_TAB = "extra_open_tab"
     const val TAB_PANJIKA = "panjika"
@@ -88,7 +89,8 @@ object FestivalNotificationHelper {
         EVENT_CHANNEL_ID,
         DAILY_PANCHANG_CHANNEL_ID,
         AUSPICIOUS_MUHURAT_CHANNEL_ID,
-        TIMED_AUSPICIOUS_PUSH_CHANNEL_ID
+        TIMED_AUSPICIOUS_PUSH_CHANNEL_ID,
+        SUNRISE_SUNSET_VRAT_CHANNEL_ID
     )
 
     fun localizedChannelLabels(languageCode: String): LocalizedFcmChannelLabels {
@@ -305,11 +307,21 @@ object FestivalNotificationHelper {
                 group = FCM_CHANNEL_GROUP_ID
                 enableVibration(true)
             }
+            val alarmChannel = NotificationChannel(
+                SUNRISE_SUNSET_VRAT_CHANNEL_ID,
+                "Sunrise, Sunset & Vrat Alarms",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Exact local alarms for daily Vedic Panchang, Sunrise (Suryodaya), Sunset (Sandhya), and Festival Fasts (Ekadashi, Pradosh, Purnima, Amavasya)."
+                group = FCM_CHANNEL_GROUP_ID
+                enableVibration(true)
+            }
             manager.createNotificationChannel(festivalChannel)
             manager.createNotificationChannel(eventChannel)
             manager.createNotificationChannel(dailyPanchangChannel)
             manager.createNotificationChannel(muhuratChannel)
             manager.createNotificationChannel(timedPushChannel)
+            manager.createNotificationChannel(alarmChannel)
         }
     }
 
@@ -742,6 +754,59 @@ object FestivalNotificationHelper {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(resolvedPriority)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        return try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    fun postPanchangAlarmNotification(
+        context: Context,
+        alarmType: PanchangAlarmType,
+        title: String,
+        body: String,
+        bigTextBody: String,
+        dateIso: String? = null,
+        openTab: String = TAB_PANJIKA
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        createNotificationChannel(context)
+
+        val channelId = when (alarmType) {
+            PanchangAlarmType.DAILY_PANCHANG -> DAILY_PANCHANG_CHANNEL_ID
+            PanchangAlarmType.SUNRISE,
+            PanchangAlarmType.SUNSET,
+            PanchangAlarmType.FESTIVAL_FAST,
+            PanchangAlarmType.FESTIVAL_FAST_EVE -> SUNRISE_SUNSET_VRAT_CHANNEL_ID
+        }
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (!dateIso.isNullOrBlank()) putExtra(EXTRA_FESTIVAL_DATE_ISO, dateIso)
+            putExtra(EXTRA_OPEN_TAB, openTab)
+        }
+        val notificationId = 910_000 + alarmType.requestCodeBase
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val brandLargeIcon = decodeBrandLargeIcon(context)
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_notification_bharat)
+            .apply { if (brandLargeIcon != null) setLargeIcon(brandLargeIcon) }
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigTextBody))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()

@@ -232,6 +232,23 @@ object FestivalGreetingCatalog {
         "Enhance vibrant royal crimson and antique gold contrast"
     )
 
+    val quickArtworkMotifs: List<String> = listOf(
+        "Brass Diyas & Rangoli",
+        "Temple Bells & Lotus",
+        "Royal Gold Mandala",
+        "Marigold Toran Border",
+        "Starlit Festive Lanterns",
+        "Peacock & Jasmine Vines"
+    )
+
+    val customOccasionPresets: List<Pair<String, String>> = listOf(
+        "Birthday Blessing" to "Wishing you vibrant health, endless joy, and auspicious beginnings in the year ahead.",
+        "Wedding Wishes" to "May your sacred union be blessed with lifelong harmony, prosperity, and love.",
+        "Griha Pravesh" to "Congratulations on your new home! May warmth, peace, and abundance always dwell within.",
+        "Naming Ceremony" to "Warmest blessings to the little one for a radiant, healthy, and joyful life journey.",
+        "Thank You" to "Heartfelt gratitude for your kindness, support, and warm presence in our lives."
+    )
+
     fun uiLabelsFor(language: IndianLanguage): GreetingCardStudioUiLabels {
         val code = language.code.lowercase()
         val native = language.nativeName
@@ -632,5 +649,21 @@ object FestivalGreetingCatalog {
         }
 
         return "Vibrant Indian festival greeting card illustration for ${festival.defaultName} celebrating ${festival.tradition}, featuring $motifDescriptor, rendered in $styleDescriptor; leave clean, harmonious breathing space near the bottom for greeting card typography; strictly no text, letters, or watermarks embedded inside the artwork."
+    }
+
+    /**
+     * Builds a rich visual prompt for custom occasions (birthdays, weddings, Griha Pravesh, etc.)
+     * or user-chosen decorative motifs.
+     */
+    fun buildCustomOccasionPrompt(
+        occasionTitle: String,
+        artStyle: String,
+        motifHint: String = ""
+    ): String {
+        val cleanTitle = occasionTitle.trim().ifBlank { "Indian Celebration" }
+        val cleanMotif = motifHint.trim().ifBlank {
+            "glowing brass diyas, marigold garlands, sacred lotus blooms, and ornate golden festive borders"
+        }
+        return "Vibrant Indian celebratory greeting card illustration for $cleanTitle, featuring $cleanMotif, rendered in authentic $artStyle aesthetic; leave clean harmonious breathing space near the bottom for native language greeting text; strictly no text, letters, or watermarks embedded inside the artwork."
     }
 }

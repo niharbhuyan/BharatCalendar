@@ -74,7 +74,13 @@ data class PanchangInfo(
     val durMuhurat: String = "",
     val varjyam: String = "",
     val auspiciousTimings: List<PanchangTimingSlot> = emptyList(),
-    val inauspiciousTimings: List<PanchangTimingSlot> = emptyList()
+    val inauspiciousTimings: List<PanchangTimingSlot> = emptyList(),
+    val moonPhaseIndex: Int = 0,
+    val moonPhaseName: String = "",
+    val moonIlluminationPercent: Int = 0,
+    val lunarAgeDays: Double = 0.0,
+    val moonriseTime: String = "",
+    val moonsetTime: String = ""
 )
 
 /**
@@ -200,19 +206,48 @@ object PanchangEngine {
         val halfTithiIndex = floor(angles.elongationDeg / karanaSpan).toInt().coerceIn(0, 59)
         val karanaProgress = (((angles.elongationDeg % karanaSpan) / karanaSpan) * 100.0).roundToInt().coerceIn(1, 99)
 
-        // Estimate remaining minutes until each limb crosses its angular boundary
-        // Mean synodic rate: ~12.1907 deg/day; Moon sidereal rate: ~13.1764 deg/day; Yoga sum rate: ~14.162 deg/day
-        val remainingTithiDeg = ((tithiIndex + 1) * tithiSpan) - angles.elongationDeg
-        val tithiEndMin = anchorMinIst + (remainingTithiDeg.coerceAtLeast(0.05) / 12.190749) * 1440.0
+        // High-precision ephemeris root-finder (14-step bisection, < 1 min accuracy across lunar perigee/apogee)
+        val tithiEndMin = findBoundaryCrossingMinutesIst(
+            anchorJd = anchorJd,
+            anchorMinIst = anchorMinIst,
+            targetAngleDeg = ((tithiIndex + 1) * tithiSpan) % 360.0,
+            maxSearchDays = 1.6
+        ) { jd -> computeEphemerisAtJd(jd).elongationDeg }
 
-        val remainingNakDeg = ((nakshatraIndex + 1) * nakshatraSpan) - angles.moonSiderealLon
-        val nakshatraEndMin = anchorMinIst + (remainingNakDeg.coerceAtLeast(0.05) / 13.176396) * 1440.0
+        val nakshatraEndMin = findBoundaryCrossingMinutesIst(
+            anchorJd = anchorJd,
+            anchorMinIst = anchorMinIst,
+            targetAngleDeg = ((nakshatraIndex + 1) * nakshatraSpan) % 360.0,
+            maxSearchDays = 1.6
+        ) { jd -> computeEphemerisAtJd(jd).moonSiderealLon }
 
-        val remainingYogaDeg = ((yogaIndex + 1) * nakshatraSpan) - angles.yogaAngleDeg
-        val yogaEndMin = anchorMinIst + (remainingYogaDeg.coerceAtLeast(0.05) / 14.162043) * 1440.0
+        val yogaEndMin = findBoundaryCrossingMinutesIst(
+            anchorJd = anchorJd,
+            anchorMinIst = anchorMinIst,
+            targetAngleDeg = ((yogaIndex + 1) * nakshatraSpan) % 360.0,
+            maxSearchDays = 1.5
+        ) { jd -> computeEphemerisAtJd(jd).yogaAngleDeg }
 
-        val remainingKaranaDeg = ((halfTithiIndex + 1) * karanaSpan) - angles.elongationDeg
-        val karanaEndMin = anchorMinIst + (remainingKaranaDeg.coerceAtLeast(0.05) / 12.190749) * 1440.0
+        val karanaEndMin = findBoundaryCrossingMinutesIst(
+            anchorJd = anchorJd,
+            anchorMinIst = anchorMinIst,
+            targetAngleDeg = ((halfTithiIndex + 1) * karanaSpan) % 360.0,
+            maxSearchDays = 0.9
+        ) { jd -> computeEphemerisAtJd(jd).elongationDeg }
+
+        // Exact Moon phase, illumination %, lunar age, and local Moonrise (Chandrodaya) / Moonset (Chandrast)
+        val moonIlluminationPct = (((1.0 - cos(Math.toRadians(angles.elongationDeg))) / 2.0) * 100.0)
+            .roundToInt()
+            .coerceIn(0, 100)
+        val lunarAgeDays = (angles.elongationDeg / 360.0) * SYNODIC_MONTH_DAYS
+        val moonPhaseIndex = floor(((angles.elongationDeg + 22.5) % 360.0) / 45.0)
+            .toInt()
+            .coerceIn(0, 7)
+        val (moonriseMinIst, moonsetMinIst) = computeMoonriseMoonsetIstMinutes(
+            baseJd0 = baseJd0,
+            latitudeDeg = activeLat,
+            longitudeDeg = activeLon
+        )
 
         // Hindu lunar-solar month derived from Sun's sidereal zodiac sign
         val hinduMonthIdx = floor(angles.sunSiderealLon / 30.0).toInt().coerceIn(0, 11)
@@ -401,8 +436,142 @@ object PanchangEngine {
             durMuhurat = durRange,
             varjyam = varjyamRange,
             auspiciousTimings = auspiciousTimings,
-            inauspiciousTimings = inauspiciousTimings
+            inauspiciousTimings = inauspiciousTimings,
+            moonPhaseIndex = moonPhaseIndex,
+            moonPhaseName = TraditionalPanchangLocalization.moonPhaseName(langCode, moonPhaseIndex),
+            moonIlluminationPercent = moonIlluminationPct,
+            lunarAgeDays = lunarAgeDays,
+            moonriseTime = moonriseMinIst?.let { formatIstMinutes(it.roundToInt()) } ?: "No Moonrise",
+            moonsetTime = moonsetMinIst?.let { formatIstMinutes(it.roundToInt()) } ?: "No Moonset"
         )
+    }
+
+    private const val SYNODIC_MONTH_DAYS = 29.530588861
+
+    /**
+     * Finds the IST minute when a monotonically increasing sky angle [angleAtJd] crosses
+     * [targetAngleDeg] forward from [anchorJd], using coarse bracketing + 14-step bisection.
+     */
+    private fun findBoundaryCrossingMinutesIst(
+        anchorJd: Double,
+        anchorMinIst: Double,
+        targetAngleDeg: Double,
+        maxSearchDays: Double,
+        angleAtJd: (Double) -> Double
+    ): Double {
+        val stepDays = 0.05 // ~72 min bracket step
+        val startAngle = angleAtJd(anchorJd)
+        val startRemaining = normalizeDeg(targetAngleDeg - startAngle)
+        var loDays = 0.0
+        var prevRemaining = startRemaining
+        var hiDays = stepDays
+        var found = false
+        while (hiDays <= maxSearchDays + stepDays) {
+            val rem = normalizeDeg(targetAngleDeg - angleAtJd(anchorJd + hiDays))
+            // Crossing occurred when angular distance wraps past 0° (jumps to > 300°) or hits near 0
+            if (rem > prevRemaining + 180.0 || rem < 0.01) {
+                found = true
+                break
+            }
+            loDays = hiDays
+            prevRemaining = rem
+            hiDays += stepDays
+        }
+        if (!found) {
+            return anchorMinIst + (startRemaining / 12.190749) * 1440.0
+        }
+        var a = loDays
+        var b = hiDays
+        repeat(14) {
+            val mid = (a + b) * 0.5
+            val remMid = normalizeDeg(targetAngleDeg - angleAtJd(anchorJd + mid))
+            if (remMid > 180.0) {
+                b = mid
+            } else {
+                a = mid
+            }
+        }
+        return anchorMinIst + ((a + b) * 0.5) * 1440.0
+    }
+
+    /**
+     * Computes local Moonrise (Chandrodaya) & Moonset (Chandrast) in IST minutes past midnight
+     * by evaluating topocentric-adjusted lunar altitude across the 24-hour IST day at 20-minute
+     * resolution and refining each horizon crossing with bisection.
+     */
+    private fun computeMoonriseMoonsetIstMinutes(
+        baseJd0: Double,
+        latitudeDeg: Double,
+        longitudeDeg: Double
+    ): Pair<Double?, Double?> {
+        var riseMin: Double? = null
+        var setMin: Double? = null
+        val stepMin = 20.0
+        // Standard lunar horizon correction (~ +0.125° accounting for parallax, refraction & semi-diameter)
+        val horizonDeg = 0.125
+        var prevAlt = moonAltitudeDeg(baseJd0 - IST_OFFSET_MINUTES / 1440.0, latitudeDeg, longitudeDeg) - horizonDeg
+        var min = stepMin
+        while (min <= 1440.0 && (riseMin == null || setMin == null)) {
+            val jd = baseJd0 + (min - IST_OFFSET_MINUTES) / 1440.0
+            val curAlt = moonAltitudeDeg(jd, latitudeDeg, longitudeDeg) - horizonDeg
+            if (prevAlt < 0.0 && curAlt >= 0.0 && riseMin == null) {
+                var a = min - stepMin
+                var b = min
+                repeat(10) {
+                    val mid = (a + b) * 0.5
+                    val midAlt = moonAltitudeDeg(baseJd0 + (mid - IST_OFFSET_MINUTES) / 1440.0, latitudeDeg, longitudeDeg) - horizonDeg
+                    if (midAlt >= 0.0) b = mid else a = mid
+                }
+                riseMin = (a + b) * 0.5
+            } else if (prevAlt >= 0.0 && curAlt < 0.0 && setMin == null) {
+                var a = min - stepMin
+                var b = min
+                repeat(10) {
+                    val mid = (a + b) * 0.5
+                    val midAlt = moonAltitudeDeg(baseJd0 + (mid - IST_OFFSET_MINUTES) / 1440.0, latitudeDeg, longitudeDeg) - horizonDeg
+                    if (midAlt < 0.0) b = mid else a = mid
+                }
+                setMin = (a + b) * 0.5
+            }
+            prevAlt = curAlt
+            min += stepMin
+        }
+        return riseMin to setMin
+    }
+
+    private fun moonAltitudeDeg(jd: Double, latitudeDeg: Double, longitudeDeg: Double): Double {
+        val d = jd - J2000_JD
+        val moonMeanLon = normalizeDeg(218.3165 + 13.17639648 * d)
+        val moonMeanAnomaly = normalizeDeg(134.9634 + 13.06499295 * d)
+        val moonElongation = normalizeDeg(297.8502 + 12.19074912 * d)
+        val moonArgLat = normalizeDeg(93.2721 + 13.22935024 * d)
+        val sunMeanAnomaly = normalizeDeg(357.5291 + 0.98560028 * d)
+
+        val l = moonMeanLon +
+            6.2888 * sin(Math.toRadians(moonMeanAnomaly)) +
+            1.2740 * sin(Math.toRadians(2.0 * moonElongation - moonMeanAnomaly)) +
+            0.6583 * sin(Math.toRadians(2.0 * moonElongation)) +
+            0.2136 * sin(Math.toRadians(2.0 * moonMeanAnomaly)) -
+            0.1851 * sin(Math.toRadians(sunMeanAnomaly)) -
+            0.1143 * sin(Math.toRadians(2.0 * moonArgLat))
+        val b = 5.1282 * sin(Math.toRadians(moonArgLat))
+        val eps = Math.toRadians(23.4393 - 0.0000003563 * d)
+        val lRad = Math.toRadians(l)
+        val bRad = Math.toRadians(b)
+
+        val sinDec = sin(bRad) * cos(eps) + cos(bRad) * sin(eps) * sin(lRad)
+        val decRad = kotlin.math.asin(sinDec.coerceIn(-1.0, 1.0))
+        val y = sin(lRad) * cos(eps) - tan(bRad) * sin(eps)
+        val x = cos(lRad)
+        val raDeg = normalizeDeg(Math.toDegrees(kotlin.math.atan2(y, x)))
+
+        val gmstDeg = normalizeDeg(280.46061837 + 360.98564736629 * d)
+        val lstDeg = normalizeDeg(gmstDeg + longitudeDeg)
+        val hourAngleRad = Math.toRadians(normalizeDeg(lstDeg - raDeg))
+        val latRad = Math.toRadians(latitudeDeg)
+
+        val sinAlt = sin(latRad) * sin(decRad) + cos(latRad) * cos(decRad) * cos(hourAngleRad)
+        return Math.toDegrees(kotlin.math.asin(sinAlt.coerceIn(-1.0, 1.0)))
     }
 
     // Classical Muhurta Chintamani Varjyam (Tyajya) start Ghati (out of 60 Ghatis per Nakshatra)

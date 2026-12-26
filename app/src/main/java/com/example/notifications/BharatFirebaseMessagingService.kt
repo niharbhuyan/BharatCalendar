@@ -320,6 +320,7 @@ class PushRescheduleReceiver : BroadcastReceiver() {
             targetHourOfDay = store.getDailyPanchangNotificationHour()
         )
         AuspiciousTimingPushScheduler.syncAllTimedPushes(appContext)
+        PanchangAlarmScheduler.rescheduleAllAlarms(appContext)
         PushTopicSubscriptionManager.syncSubscriptions(appContext)
     }
 

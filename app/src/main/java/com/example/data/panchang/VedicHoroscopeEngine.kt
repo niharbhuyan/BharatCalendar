@@ -12,6 +12,14 @@ enum class HoroscopePeriod(val label: String, val badge: String) {
     YEARLY("Yearly", "Annual Gochar")
 }
 
+enum class RashiElementGroup(val label: String, val sanskritLabel: String) {
+    ALL("All 12", "All Rashis"),
+    FIRE("Fire", "Agni"),
+    EARTH("Earth", "Prithvi"),
+    AIR("Air", "Vayu"),
+    WATER("Water", "Jala")
+}
+
 data class HoroscopeDomainInsight(
     val title: String,
     val score: Int, // 40..98
@@ -39,7 +47,9 @@ data class VedicHoroscopeReport(
     val auspiciousWindowIst: String,
     val vedicRemedy: String,
     val dailyMantra: String,
-    val activeGocharNote: String
+    val activeGocharNote: String,
+    val elementGroup: RashiElementGroup = VedicHoroscopeEngine.elementGroupFor(rashi),
+    val luckyColorHex: String = VedicHoroscopeEngine.resolveLuckyColorHex(luckyColor)
 )
 
 /**
@@ -76,6 +86,80 @@ object VedicHoroscopeEngine {
     )
 
     fun odiaNameFor(rashi: VedicRashi): String = RASHI_META.getValue(rashi).odiaName
+
+    fun elementGroupFor(rashi: VedicRashi): RashiElementGroup = when (rashi) {
+        VedicRashi.MESHA, VedicRashi.SIMHA, VedicRashi.DHANU -> RashiElementGroup.FIRE
+        VedicRashi.VRISHABHA, VedicRashi.KANYA, VedicRashi.MAKARA -> RashiElementGroup.EARTH
+        VedicRashi.MITHUNA, VedicRashi.TULA, VedicRashi.KUMBHA -> RashiElementGroup.AIR
+        VedicRashi.KARKA, VedicRashi.VRISHCHIKA, VedicRashi.MEENA -> RashiElementGroup.WATER
+    }
+
+    private val LUCKY_COLOR_HEX_MAP: List<Pair<String, String>> = listOf(
+        "coral" to "#E85D4A",
+        "vermilion" to "#E34234",
+        "crimson" to "#B71C1C",
+        "ruby" to "#C62828",
+        "maroon" to "#7B1F2E",
+        "red" to "#D32F2F",
+        "saffron" to "#F57C00",
+        "amber" to "#FFB300",
+        "orange" to "#EF6C00",
+        "copper" to "#B86B43",
+        "turmeric" to "#E6A817",
+        "golden" to "#D4A017",
+        "gold" to "#D4A017",
+        "yellow" to "#E0B422",
+        "emerald" to "#1F8A5B",
+        "forest" to "#2E6F40",
+        "mint" to "#4DB69A",
+        "sea green" to "#2A9D8F",
+        "green" to "#2E7D32",
+        "teal" to "#006D77",
+        "electric blue" to "#1E6BD6",
+        "royal blue" to "#284B9A",
+        "sapphire" to "#1D4E89",
+        "indigo" to "#3949AB",
+        "sky blue" to "#4A90D9",
+        "sea blue" to "#2B7A9E",
+        "blue" to "#1E65A7",
+        "pink" to "#D96C94",
+        "lotus" to "#E07A9F",
+        "purple" to "#7E57C2",
+        "violet" to "#6C5CE7",
+        "sandalwood" to "#C8A97E",
+        "cream" to "#F2E6CE",
+        "ivory" to "#F5EFE0",
+        "silver" to "#B0BEC5",
+        "pearl" to "#ECEFF1",
+        "moonlight" to "#E3EBF3",
+        "white" to "#F4F1EA"
+    )
+
+    fun resolveLuckyColorHex(colorName: String): String {
+        val normalized = colorName.trim().lowercase()
+        if (normalized.isEmpty()) return "#D97706"
+        return LUCKY_COLOR_HEX_MAP.firstOrNull { (key, _) -> normalized.contains(key) }?.second
+            ?: "#D97706"
+    }
+
+    fun computeAllRashis(
+        period: HoroscopePeriod,
+        year: Int,
+        monthOneBased: Int,
+        day: Int,
+        language: IndianLanguage,
+        state: IndianState = IndianState.ALL_INDIA
+    ): List<VedicHoroscopeReport> = VedicRashi.entries.map { rashi ->
+        computeHoroscope(
+            rashi = rashi,
+            period = period,
+            year = year,
+            monthOneBased = monthOneBased,
+            day = day,
+            language = language,
+            state = state
+        )
+    }
 
     fun computeHoroscope(
         rashi: VedicRashi,

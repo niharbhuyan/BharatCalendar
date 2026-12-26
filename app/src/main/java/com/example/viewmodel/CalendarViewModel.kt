@@ -340,6 +340,14 @@ class CalendarViewModel(
     val isSendingDailyPanchangNotification: StateFlow<Boolean> =
         _isSendingDailyPanchangNotification.asStateFlow()
 
+    private val _panchangAlarmPrefs = MutableStateFlow(guestStore.getPanchangAlarmPreferences())
+    val panchangAlarmPrefs: StateFlow<com.example.notifications.PanchangAlarmPreferences> =
+        _panchangAlarmPrefs.asStateFlow()
+
+    private val _upcomingPanchangAlarms = MutableStateFlow<List<com.example.notifications.ScheduledPanchangAlarm>>(emptyList())
+    val upcomingPanchangAlarms: StateFlow<List<com.example.notifications.ScheduledPanchangAlarm>> =
+        _upcomingPanchangAlarms.asStateFlow()
+
     private val _muhuratNotificationsEnabled = MutableStateFlow(
         guestStore.getMuhuratNotificationsEnabled()
     )
@@ -2184,8 +2192,35 @@ class CalendarViewModel(
                 emptyList()
             }
             val topics = PushTopicSubscriptionManager.syncSubscriptions(appContext)
+            val scheduledAlarms = com.example.notifications.PanchangAlarmScheduler.rescheduleAllAlarms(appContext)
             _scheduledAuspiciousPushQueue.value = fallbackPreview
             _subscribedFcmTopics.value = topics
+            _upcomingPanchangAlarms.value = scheduledAlarms
+        }
+    }
+
+    fun updatePanchangAlarmPreferences(
+        updated: com.example.notifications.PanchangAlarmPreferences
+    ) {
+        _panchangAlarmPrefs.value = updated
+        guestStore.savePanchangAlarmPreferences(updated)
+        viewModelScope.launch(Dispatchers.IO) {
+            val scheduled = com.example.notifications.PanchangAlarmScheduler.rescheduleAllAlarms(appContext)
+            _upcomingPanchangAlarms.value = scheduled
+        }
+    }
+
+    fun triggerTestPanchangAlarm(type: com.example.notifications.PanchangAlarmType) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val posted = com.example.notifications.PanchangAlarmScheduler.sendTestAlarmNotification(
+                context = appContext,
+                type = type
+            )
+            _actionMessage.value = if (posted) {
+                "Sent preview alert for ${type.label}"
+            } else {
+                "Enable notification permission to preview ${type.label}"
+            }
         }
     }
 
@@ -3125,7 +3160,7 @@ class CalendarViewModel(
             return
         }
 
-        horoscopeAutoStore.setSyncing(true)
+        horoscopeAutoStore.setSyncing(true, rashiIndex = rashiIdx)
         val dailyReport = VedicHoroscopeEngine.computeHoroscope(
             rashi = VedicRashi.byIndex(rashiIdx),
             period = HoroscopePeriod.DAILY,
@@ -3135,29 +3170,45 @@ class CalendarViewModel(
             language = lang,
             state = state
         )
+        var lastEmittedChars = -1
         val result = horoscopeSyncService.fetchLiveHoroscopeSnapshot(
             report = dailyReport,
             language = lang,
-            isBackgroundAutoSync = !force
+            isBackgroundAutoSync = !force,
+            onStreamProgress = { chars ->
+                if (chars == 0 || chars - lastEmittedChars >= 48) {
+                    lastEmittedChars = chars
+                    val phase = when {
+                        chars < 160 -> "Reading Chandra Bala & Nakshatra…"
+                        chars < 420 -> "Selecting lucky color & timing…"
+                        else -> "Writing ${dailyReport.rashi.sanskritName} AI prediction…"
+                    }
+                    horoscopeAutoStore.setStreamingProgress(chars, phase)
+                }
+            }
         )
         result.fold(
             onSuccess = { snapshot ->
                 lastHoroscopeSyncFailureMs = 0L
-                val statusMsg = "Auto-updated (${dailyReport.rashi.sanskritName} · ${lang.nativeName} · $todayIso)"
+                val statusMsg = "AI updated (${dailyReport.rashi.sanskritName} · ${lang.nativeName} · $todayIso)"
                 horoscopeAutoStore.saveSnapshot(snapshot, statusMsg)
                 if (force) {
-                    _actionMessage.value = "Updated ${dailyReport.rashi.sanskritName} Horoscope for $todayIso"
+                    _actionMessage.value = "Updated ${dailyReport.rashi.sanskritName} AI Horoscope & Lucky Color"
                 }
             },
             onFailure = { err ->
                 lastHoroscopeSyncFailureMs = System.currentTimeMillis()
+                val errDetail = err.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Live AI prediction unavailable right now. Astronomical Rashifal remains active."
                 val fallbackMsg = if (force) {
-                    err.localizedMessage?.takeIf { it.isNotBlank() }
-                        ?: "Live sync paused; astronomical Vedic Rashifal active."
+                    errDetail
                 } else {
                     "Astronomical Vedic Rashifal active"
                 }
-                horoscopeAutoStore.recordSyncStatus(fallbackMsg)
+                horoscopeAutoStore.recordSyncStatus(
+                    message = fallbackMsg,
+                    errorMessage = if (force) errDetail else null
+                )
                 if (force) {
                     _actionMessage.value = fallbackMsg
                 }

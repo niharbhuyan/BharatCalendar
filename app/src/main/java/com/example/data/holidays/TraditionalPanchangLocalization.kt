@@ -964,4 +964,71 @@ object TraditionalPanchangLocalization {
             )
         }
     }
+
+    /**
+     * Returns a localized traditional Moon Phase name for phaseIndex 0..7:
+     * 0=New Moon (Amavasya), 1=Waxing Crescent, 2=First Quarter, 3=Waxing Gibbous,
+     * 4=Full Moon (Purnima), 5=Waning Gibbous, 6=Last Quarter, 7=Waning Crescent.
+     */
+    fun moonPhaseName(languageCode: String, phaseIndex: Int): String {
+        val idx = ((phaseIndex % 8) + 8) % 8
+        val code = languageCode.trim().lowercase().substringBefore('-').substringBefore('_')
+        return when (code) {
+            "hi", "mr", "sa", "mai", "ne" -> listOf(
+                "अमावस्या (New Moon)", "शुक्ल बालचंद्र", "शुक्ल अष्टमी (First Quarter)",
+                "शुक्ल वर्धमान चंद्र", "पूर्णिमा (Full Moon)", "कृष्ण क्षयमान चंद्र",
+                "कृष्ण अष्टमी (Last Quarter)", "कृष्ण बालचंद्र"
+            )[idx]
+            "bn", "as" -> listOf(
+                "অমাবস্যা", "শুক্ল দ্বিতীয়া-তৃতীয়া", "শুক্ল অষ্টমী",
+                "শুক্ল পক্ষের উজ্জ্বল চাঁদ", "পূর্ণিমা", "কৃষ্ণ পক্ষের চাঁদ",
+                "কৃষ্ণ অষ্টমী", "কৃষ্ণ ক্ষয়িষ্ণু চাঁদ"
+            )[idx]
+            "te" -> listOf(
+                "అమావాస్య", "శుక్ల పక్ష బాలచంద్రుడు", "శుక్ల అష్టమి",
+                "శుక్ల పక్ష చంద్రుడు", "పూర్ణిమ", "కృష్ణ పక్ష చంద్రుడు",
+                "కృష్ణ అష్టమి", "క్షీణ చంద్రుడు"
+            )[idx]
+            "ta" -> listOf(
+                "அமாவாசை", "வளர்பிறை பிறை", "வளர்பிறை அஷ்டமி",
+                "வளர்பிறை நிலவு", "பௌர்ணமி", "தேய்பிறை நிலவு",
+                "தேய்பிறை அஷ்டமி", "தேய்பிறை பிறை"
+            )[idx]
+            "gu" -> listOf(
+                "અમાસ", "શુક્લ પક્ષ બીજનો ચંદ્ર", "શુક્લ આઠમ",
+                "શુક્લ પક્ષ વધતો ચંદ્ર", "પૂનમ", "કૃષ્ણ પક્ષ ઘટતો ચંદ્ર",
+                "કૃષ્ણ આઠમ", "ક્ષીણ ચંદ્ર"
+            )[idx]
+            "kn" -> listOf(
+                "ಅಮಾವಾಸ್ಯೆ", "ಶುಕ್ಲ ಬಾಲಚಂದ್ರ", "ಶುಕ್ಲ ಅಷ್ಟಮಿ",
+                "ಶುಕ್ಲ ಪಕ್ಷ ಚಂದ್ರ", "ಹುಣ್ಣಿಮೆ", "ಕೃಷ್ಣ ಪಕ್ಷ ಚಂದ್ರ",
+                "ಕೃಷ್ಣ ಅಷ್ಟಮಿ", "ಕ್ಷೀಣ ಚಂದ್ರ"
+            )[idx]
+            "ml" -> listOf(
+                "അമാവാസി (കറുത്തവാവ്)", "വളരും ചന്ദ്രക്കല", "ശുക്ല അഷ്ടമി",
+                "വളരും പൂർണ്ണ ചന്ദ്രൻ", "പൗർണ്ണമി (വെളുത്തവാവ്)", "ക്ഷയിക്കും ചന്ദ്രൻ",
+                "കൃഷ്ണ അഷ്ടമി", "ക്ഷയിക്കും ചന്ദ്രക്കല"
+            )[idx]
+            "or" -> listOf(
+                "ଅମାବାସ୍ୟା", "ଶୁକ୍ଳ ବାଳଚନ୍ଦ୍ର", "ଶୁକ୍ଳ ଅଷ୍ଟମୀ",
+                "ଶୁକ୍ଳ ପକ୍ଷ ବର୍ଦ୍ଧମାନ ଚନ୍ଦ୍ର", "ପୂର୍ଣ୍ଣିମା", "କୃଷ୍ଣ ପକ୍ଷ ଚନ୍ଦ୍ର",
+                "କୃଷ୍ଣ ଅଷ୍ଟମୀ", "କ୍ଷୀଣ ଚନ୍ଦ୍ର"
+            )[idx]
+            "pa" -> listOf(
+                "ਮੱਸਿਆ (Amavasya)", "ਵਧਦਾ ਚੰਨ", "ਸ਼ੁਕਲ ਅਸ਼ਟਮੀ",
+                "ਵਧਦਾ ਗੋਲ ਚੰਨ", "ਪੂਰਨਮਾਸ਼ੀ (Purnima)", "ਘਟਦਾ ਚੰਨ",
+                "ਕ੍ਰਿਸ਼ਨ ਅਸ਼ਟਮੀ", "ਘਟਦਾ ਚੰਨ-ਤਾਰਾ"
+            )[idx]
+            else -> listOf(
+                "Amavasya (New Moon)",
+                "Waxing Crescent",
+                "First Quarter (Shukla Ashtami)",
+                "Waxing Gibbous",
+                "Purnima (Full Moon)",
+                "Waning Gibbous",
+                "Last Quarter (Krishna Ashtami)",
+                "Waning Crescent"
+            )[idx]
+        }
+    }
 }
