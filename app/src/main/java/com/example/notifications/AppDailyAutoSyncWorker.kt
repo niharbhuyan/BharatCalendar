@@ -191,11 +191,87 @@ class AppDailyAutoSyncWorker(
         val nextSummary = resolvedAnniversaries.firstOrNull()?.let {
             "${it.record.title} (${it.tithiLabel}) · ${it.nextDateIso}"
         }.orEmpty()
+
+        // Panchak, Bhadra & Gandmool daily auto-scan & notification
+        val cautionReport = com.example.data.panchang.PanchakBhadraGandmoolEngine.computeReport(
+            startYear = year,
+            startMonthOneBased = month,
+            startDay = day,
+            daysToScan = 14,
+            language = language,
+            state = state,
+            latitude = anchor?.latitude,
+            longitude = anchor?.longitude
+        )
+        val hasTodayCaution = cautionReport.todayPanchak != null ||
+            cautionReport.todayBhadra?.isPrithviLoka == true ||
+            cautionReport.todayGandmool != null
+        if (hasTodayCaution &&
+            guestStore.getPanchakBhadraAlertsEnabled() &&
+            !smartStore.wasCautionAlertDispatchedToday(todayIso) &&
+            guestStore.getNotificationsEnabled() &&
+            FestivalNotificationHelper.hasNotificationPermission(applicationContext)
+        ) {
+            val detail = listOfNotNull(
+                cautionReport.todayPanchak?.let { "${it.panchakType} (${it.nakshatraName})" },
+                cautionReport.todayBhadra?.let { "Bhadra ${it.bhadraStartIst}–${it.bhadraEndIst} (${it.lokaName})" },
+                cautionReport.todayGandmool?.let { "Gandmool ${it.nakshatraName} Pada ${it.pada}" }
+            ).joinToString(" · ")
+            FestivalNotificationHelper.postRemotePushNotification(
+                context = applicationContext,
+                title = "Panchak / Bhadra Caution ($todayIso)",
+                body = detail,
+                channelId = FestivalNotificationHelper.DAILY_PANCHANG_CHANNEL_ID,
+                dateIso = todayIso,
+                openTab = FestivalNotificationHelper.TAB_CALENDAR
+            )
+            smartStore.markCautionAlertDispatched(todayIso)
+        }
+
+        // Pitru Paksha / Sarva Pitru Amavasya auto-check & Shraddha reminder
+        val pitruSchedule = com.example.data.panchang.ShraddhaPitruPakshaEngine.computeScheduleForYear(
+            targetYear = year,
+            referenceYear = year,
+            referenceMonthOneBased = month,
+            referenceDay = day,
+            language = language,
+            state = state,
+            latitude = anchor?.latitude,
+            longitude = anchor?.longitude
+        )
+        val pitruSummary = if (pitruSchedule.isCurrentlyActive) {
+            val todayShraddha = pitruSchedule.mahalayaDays.firstOrNull { it.dateIso == todayIso }
+            "Pitru Paksha Active · ${todayShraddha?.specialObservanceTitle ?: "Tarpan & Aparahna Kaal"}"
+        } else {
+            "Pitru Paksha ${pitruSchedule.startDateIso} – ${pitruSchedule.endDateIso}"
+        }
+        if ((pitruSchedule.isCurrentlyActive || pitruSchedule.daysUntilStart in 0..3) &&
+            !smartStore.wasPitruAlertDispatchedToday(todayIso) &&
+            guestStore.getNotificationsEnabled() &&
+            FestivalNotificationHelper.hasNotificationPermission(applicationContext)
+        ) {
+            FestivalNotificationHelper.postRemotePushNotification(
+                context = applicationContext,
+                title = if (pitruSchedule.isCurrentlyActive) "Pitru Paksha Shraddha Today" else "Pitru Paksha Starts Soon",
+                body = pitruSummary,
+                channelId = FestivalNotificationHelper.EVENT_CHANNEL_ID,
+                dateIso = todayIso,
+                openTab = FestivalNotificationHelper.TAB_CALENDAR
+            )
+            smartStore.markPitruAlertDispatched(todayIso)
+        }
+
+        // Roll over daily quiz state for today's date automatically
+        guestStore.rolloverQuizDateIfNeeded(todayIso)
+
         smartStore.saveDailyAutoUpdate(
             dateIso = todayIso,
             personalScoreReport = personalScore,
             recommendedTrack = recommendedTrack,
-            nextLunarAlertSummary = nextSummary
+            nextLunarAlertSummary = nextSummary,
+            cautionHeadline = cautionReport.todayHeadlineBadge,
+            pitruPakshaSummary = pitruSummary,
+            dailyQuizSyncedIso = todayIso
         )
 
         val vratPrefs = com.example.data.local.VratTrackerStore(applicationContext).currentState()

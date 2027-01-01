@@ -3,6 +3,7 @@ package com.example.data.panchang
 import com.example.data.holidays.IndianState
 import com.example.data.holidays.PanchangEngine
 import com.example.data.holidays.PanchangInfo
+import com.example.data.holidays.TraditionalCalendarMath
 import com.example.localization.IndianLanguage
 import com.example.localization.IndianLanguageRegistry
 import java.util.Calendar
@@ -197,6 +198,10 @@ object MultiEraDateConverterEngine {
             longitude = longitude
         )
 
+        val lunarState = TraditionalCalendarMath.computeLunarCalendarState(safeYear, safeMonth, safeDay)
+        val meshaSankranti = TraditionalCalendarMath.findSolarSankrantiDate(safeYear, 0)
+        val simhaSankranti = TraditionalCalendarMath.findSolarSankrantiDate(safeYear, 4)
+
         val entries = listOf(
             ConvertedEraDate(
                 era = EraCalendarKind.GREGORIAN,
@@ -211,17 +216,17 @@ object MultiEraDateConverterEngine {
                 ),
                 eraDetails = "${weekdayNames[weekdayIdx]} · ISO %04d-%02d-%02d".format(safeYear, safeMonth, safeDay)
             ),
-            computeVikramSamvatEntry(safeYear, safeMonth, safeDay, panchang),
-            computeGujaratiVikramEntry(safeYear, safeMonth, safeDay, panchang),
-            computeSakaEntry(safeYear, safeMonth, safeDay),
+            computeVikramSamvatEntry(lunarState, panchang, language.code),
+            computeGujaratiVikramEntry(lunarState, panchang, language.code),
+            computeSakaEntry(safeYear, safeMonth, safeDay, lunarState),
             computeSolarOffsetEntry(
                 era = EraCalendarKind.BANGABDA,
                 gregYear = safeYear,
                 gregMonth = safeMonth,
                 gregDay = safeDay,
                 jdn = jdn,
-                newYearMonth = 4,
-                newYearDay = 14,
+                newYearMonth = meshaSankranti.monthOneBased,
+                newYearDay = meshaSankranti.day,
                 yearOffset = -593,
                 odiaAnkaExtra = null
             ),
@@ -231,8 +236,8 @@ object MultiEraDateConverterEngine {
                 gregMonth = safeMonth,
                 gregDay = safeDay,
                 jdn = jdn,
-                newYearMonth = 4,
-                newYearDay = 14,
+                newYearMonth = meshaSankranti.monthOneBased,
+                newYearDay = meshaSankranti.day,
                 yearOffset = 31,
                 odiaAnkaExtra = null
             ),
@@ -242,8 +247,8 @@ object MultiEraDateConverterEngine {
                 gregMonth = safeMonth,
                 gregDay = safeDay,
                 jdn = jdn,
-                newYearMonth = 4,
-                newYearDay = 14,
+                newYearMonth = meshaSankranti.monthOneBased,
+                newYearDay = meshaSankranti.day,
                 yearOffset = -592,
                 odiaAnkaExtra = true
             ),
@@ -253,8 +258,8 @@ object MultiEraDateConverterEngine {
                 gregMonth = safeMonth,
                 gregDay = safeDay,
                 jdn = jdn,
-                newYearMonth = 8,
-                newYearDay = 17,
+                newYearMonth = simhaSankranti.monthOneBased,
+                newYearDay = simhaSankranti.day,
                 yearOffset = -824,
                 odiaAnkaExtra = null
             ),
@@ -324,34 +329,42 @@ object MultiEraDateConverterEngine {
                 fromJulianDayNumber(toJulianDayNumber(gStartYear, 3, 14) + offset)
             }
             EraCalendarKind.BANGABDA -> {
-                solarOffsetToGregorian(eraYear - (-593), 4, 14, safeMonth, safeDay)
+                val startGregYear = (eraYear - (-593)).coerceIn(1900, 2100)
+                val mesha = TraditionalCalendarMath.findSolarSankrantiDate(startGregYear, 0)
+                solarOffsetToGregorian(startGregYear, mesha.monthOneBased, mesha.day, safeMonth, safeDay)
             }
             EraCalendarKind.TAMIL_SOLAR -> {
-                solarOffsetToGregorian(eraYear - 31, 4, 14, safeMonth, safeDay)
+                val startGregYear = (eraYear - 31).coerceIn(1900, 2100)
+                val mesha = TraditionalCalendarMath.findSolarSankrantiDate(startGregYear, 0)
+                solarOffsetToGregorian(startGregYear, mesha.monthOneBased, mesha.day, safeMonth, safeDay)
             }
             EraCalendarKind.ODIA_ANKA -> {
-                solarOffsetToGregorian(eraYear - (-592), 4, 14, safeMonth, safeDay)
+                val startGregYear = (eraYear - (-592)).coerceIn(1900, 2100)
+                val mesha = TraditionalCalendarMath.findSolarSankrantiDate(startGregYear, 0)
+                solarOffsetToGregorian(startGregYear, mesha.monthOneBased, mesha.day, safeMonth, safeDay)
             }
             EraCalendarKind.KOLLAVARSHAM -> {
-                solarOffsetToGregorian(eraYear - (-824), 8, 17, safeMonth, safeDay)
+                val startGregYear = (eraYear - (-824)).coerceIn(1900, 2100)
+                val simha = TraditionalCalendarMath.findSolarSankrantiDate(startGregYear, 4)
+                solarOffsetToGregorian(startGregYear, simha.monthOneBased, simha.day, safeMonth, safeDay)
             }
             EraCalendarKind.VIKRAM_SAMVAT -> {
-                lunarApproxToGregorian(
-                    approxStartGregYear = (eraYear - 57).coerceIn(1900, 2100),
-                    startGregMonth = 3,
-                    startGregDay = 25,
+                val resolved = TraditionalCalendarMath.resolveVikramDateToGregorian(
+                    vikramYear = eraYear.coerceIn(1957, 2157),
                     monthOneBased = safeMonth,
-                    day = safeDay
+                    dayOneBased = safeDay,
+                    isKartikadi = false
                 )
+                Triple(resolved.year, resolved.monthOneBased, resolved.day)
             }
             EraCalendarKind.GUJARATI_VIKRAM_SAMVAT -> {
-                lunarApproxToGregorian(
-                    approxStartGregYear = (eraYear - 56).coerceIn(1900, 2100),
-                    startGregMonth = 10,
-                    startGregDay = 25,
+                val resolved = TraditionalCalendarMath.resolveVikramDateToGregorian(
+                    vikramYear = eraYear.coerceIn(1957, 2157),
                     monthOneBased = safeMonth,
-                    day = safeDay
+                    dayOneBased = safeDay,
+                    isKartikadi = true
                 )
+                Triple(resolved.year, resolved.monthOneBased, resolved.day)
             }
         }
         return convertFromGregorian(
@@ -378,38 +391,43 @@ object MultiEraDateConverterEngine {
     }
 
     private fun computeVikramSamvatEntry(
-        year: Int,
-        month: Int,
-        day: Int,
-        panchang: PanchangInfo
+        lunarState: TraditionalCalendarMath.LunarCalendarState,
+        panchang: PanchangInfo,
+        languageCode: String
     ): ConvertedEraDate {
-        val masaIndex = hinduMasaIndexFromName(panchang.hinduMasaName, year, month)
-        val vsMonth = (masaIndex + 1).coerceIn(1, 12)
-        val monthName = EraCalendarKind.VIKRAM_SAMVAT.monthNames()[vsMonth - 1]
-        val formatted = "${panchang.vikramSamvat} VS · $monthName ${panchang.pakshaName} ${panchang.tithiName}"
+        val vsMonth = (lunarState.purnimantaMasaIndex + 1).coerceIn(1, 12)
+        val baseMonthName = EraCalendarKind.VIKRAM_SAMVAT.monthNames()[vsMonth - 1]
+        val monthName = if (lunarState.isAdhikaMasa) {
+            "${TraditionalCalendarMath.localizedAdhikaLabel(languageCode)} $baseMonthName"
+        } else {
+            baseMonthName
+        }
+        val vsYear = lunarState.chaitradiVikramSamvat
+        val formatted = "$vsYear VS · $monthName ${panchang.pakshaName} ${panchang.tithiName}"
         return ConvertedEraDate(
             era = EraCalendarKind.VIKRAM_SAMVAT,
-            year = panchang.vikramSamvat,
+            year = vsYear,
             monthOneBased = vsMonth,
             day = panchang.tithiNumber.coerceIn(1, 15),
             monthName = monthName,
             formattedDate = formatted,
-            eraDetails = "Tithi #${panchang.tithiNumber} (${panchang.pakshaName}) · ${panchang.nakshatraName}"
+            eraDetails = "Purnimanta · Shalivahana Shaka ${lunarState.shalivahanaShaka} · ${panchang.nakshatraName}"
         )
     }
 
     private fun computeGujaratiVikramEntry(
-        year: Int,
-        month: Int,
-        day: Int,
-        panchang: PanchangInfo
+        lunarState: TraditionalCalendarMath.LunarCalendarState,
+        panchang: PanchangInfo,
+        languageCode: String
     ): ConvertedEraDate {
-        val chaitradiIdx = hinduMasaIndexFromName(panchang.hinduMasaName, year, month) // 0=Chaitra..7=Kartik
-        val gujMonthOneBased = ((chaitradiIdx - 7 + 12) % 12) + 1 // 1=Kartak
-        // Kartikadi VS increments after Ashwin ends (around Oct/Nov)
-        val isBeforeKartik = month < 10 || (month == 10 && day < 25) || (chaitradiIdx in 0..6)
-        val gujVsYear = if (isBeforeKartik) year + 56 else year + 57
-        val monthName = EraCalendarKind.GUJARATI_VIKRAM_SAMVAT.monthNames()[gujMonthOneBased - 1]
+        val gujMonthOneBased = ((lunarState.amantaMasaIndex - 7 + 12) % 12) + 1 // 1=Kartak
+        val baseMonthName = EraCalendarKind.GUJARATI_VIKRAM_SAMVAT.monthNames()[gujMonthOneBased - 1]
+        val monthName = if (lunarState.isAdhikaMasa) {
+            "${TraditionalCalendarMath.localizedAdhikaLabel(languageCode)} $baseMonthName"
+        } else {
+            baseMonthName
+        }
+        val gujVsYear = lunarState.gujaratiVikramSamvat
         return ConvertedEraDate(
             era = EraCalendarKind.GUJARATI_VIKRAM_SAMVAT,
             year = gujVsYear,
@@ -417,14 +435,19 @@ object MultiEraDateConverterEngine {
             day = panchang.tithiNumber.coerceIn(1, 15),
             monthName = monthName,
             formattedDate = "$gujVsYear VS · $monthName ${panchang.pakshaName} ${panchang.tithiName}",
-            eraDetails = "Kartikadi Amanta · Gujarati New Year begins Kartak Sud 1"
+            eraDetails = "Kartikadi Amanta · New Year on Kartak Sud 1"
         )
     }
 
-    private fun computeSakaEntry(year: Int, month: Int, day: Int): ConvertedEraDate {
+    private fun computeSakaEntry(
+        year: Int,
+        month: Int,
+        day: Int,
+        lunarState: TraditionalCalendarMath.LunarCalendarState
+    ): ConvertedEraDate {
         val startDay = if (isGregorianLeapYear(year)) 21 else 22
         val onOrAfterChaitra1 = (month > 3) || (month == 3 && day >= startDay)
-        val sakaYear = if (onOrAfterChaitra1) year - 78 else year - 79
+        val sakaYear = lunarState.nationalSaka
         val chaitraYearGreg = if (onOrAfterChaitra1) year else year - 1
         val chaitraStartDay = if (isGregorianLeapYear(chaitraYearGreg + 1)) 21 else 22
         val chaitraLength = if (isGregorianLeapYear(chaitraYearGreg + 1)) 31 else 30
@@ -447,7 +470,7 @@ object MultiEraDateConverterEngine {
             day = sakaDay,
             monthName = monthName,
             formattedDate = "%02d %s %d Saka".format(sakaDay, monthName, sakaYear),
-            eraDetails = "Rashtriya Panchang (1957 Official Indian National Calendar)"
+            eraDetails = "Rashtriya Shakabda · Shalivahana Lunar Shaka ${lunarState.shalivahanaShaka}"
         )
     }
 

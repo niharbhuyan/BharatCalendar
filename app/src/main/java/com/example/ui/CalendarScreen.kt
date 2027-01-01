@@ -120,11 +120,15 @@ import com.example.data.holidays.VisibilityPreset
 import com.example.data.holidays.calendarSystem
 import com.example.data.holidays.mappedIndianLanguages
 import com.example.data.panchang.AppAutoSyncState
+import com.example.data.panchang.BudgetItemCategory
 import com.example.data.panchang.ChoghadiyaSlot
 import com.example.data.panchang.DailyDishaShoolInfo
+import com.example.data.panchang.DailyPanchangQuizSet
 import com.example.data.panchang.DailySankalpResult
+import com.example.data.panchang.FestivalPlanProject
 import com.example.data.panchang.FestivalRitualGuide
 import com.example.data.panchang.GrahanLiveStatus
+import com.example.data.panchang.GuestDietaryPref
 import com.example.data.panchang.HoroscopeAutoState
 import com.example.data.panchang.HoroscopePeriod
 import com.example.data.panchang.JapamalaState
@@ -135,17 +139,23 @@ import com.example.data.panchang.LunarAnniversaryType
 import com.example.data.panchang.MuhuratCalculationResult
 import com.example.data.panchang.MuhuratCeremony
 import com.example.data.panchang.MuhuratTimePreference
+import com.example.data.panchang.PanchakBhadraGandmoolEngine
+import com.example.data.panchang.PanchakBhadraGandmoolReport
 import com.example.data.panchang.PanchangLocationPreset
+import com.example.data.panchang.PanchangQuizEngine
 import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.PanjikaComparisonMode
 import com.example.data.panchang.PanjikaComparisonReport
 import com.example.data.panchang.PersonalizedDayScoreReport
+import com.example.data.panchang.PitruPakshaYearlySchedule
 import com.example.data.panchang.PlanetaryTransitEvent
+import com.example.data.panchang.QuizLearningProgress
 import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.data.panchang.ResolvedLunarAnniversary
 import com.example.data.panchang.SankalpProfile
+import com.example.data.panchang.ShraddhaPitruPakshaEngine
 import com.example.data.panchang.ShubhMuhuratWindow
 import com.example.data.panchang.SmartFeaturesAutoState
 import com.example.data.panchang.TrackedVratWindow
@@ -349,6 +359,48 @@ fun CalendarScreen(
     onSyncFamilyEventToReminders: (FamilySharedEvent) -> Unit = {},
     personalizedDayScore: PersonalizedDayScoreReport? = null,
     smartFeaturesAutoState: SmartFeaturesAutoState = SmartFeaturesAutoState(),
+    panchakBhadraReport: PanchakBhadraGandmoolReport = PanchakBhadraGandmoolEngine.computeReport(
+        startYear = selectedDate.year,
+        startMonthOneBased = selectedDate.month,
+        startDay = selectedDate.day,
+        daysToScan = 30,
+        language = language,
+        state = selectedState
+    ),
+    panchakBhadraAlertsEnabled: Boolean = true,
+    onTogglePanchakBhadraAlerts: (Boolean) -> Unit = {},
+    pitruScheduleYear: Int = selectedDate.year,
+    pitruPakshaSchedule: PitruPakshaYearlySchedule = ShraddhaPitruPakshaEngine.computeScheduleForYear(
+        targetYear = selectedDate.year,
+        referenceYear = selectedDate.year,
+        referenceMonthOneBased = selectedDate.month,
+        referenceDay = selectedDate.day,
+        language = language,
+        state = selectedState
+    ),
+    checkedTarpanStepIds: Set<String> = emptySet(),
+    onSelectPitruScheduleYear: (Int) -> Unit = {},
+    onToggleTarpanStep: (String) -> Unit = {},
+    festivalPlanProjects: List<FestivalPlanProject> = emptyList(),
+    onCreateFestivalPlan: (FestivalPlanProject) -> Unit = {},
+    onAddFestivalBudgetItem: (String, String, BudgetItemCategory, Int, String) -> Unit = { _, _, _, _, _ -> },
+    onToggleFestivalBudgetItem: (String, String) -> Unit = { _, _ -> },
+    onDeleteFestivalBudgetItem: (String, String) -> Unit = { _, _ -> },
+    onAddFestivalGuest: (String, String, Int, GuestDietaryPref, String) -> Unit = { _, _, _, _, _ -> },
+    onCycleFestivalGuestStatus: (String, String) -> Unit = { _, _ -> },
+    onDeleteFestivalGuest: (String, String) -> Unit = { _, _ -> },
+    dailyQuizSet: DailyPanchangQuizSet = PanchangQuizEngine.generateDailyQuiz(
+        year = selectedDate.year,
+        monthOneBased = selectedDate.month,
+        day = selectedDate.day,
+        panchang = currentDatePanchang,
+        upcomingHolidays = allStateHolidays,
+        state = selectedState,
+        language = language,
+        useNativeNumerals = useNativeNumerals
+    ),
+    quizProgress: QuizLearningProgress = QuizLearningProgress(),
+    onSubmitQuizAnswer: (Int, Int, Int, Boolean) -> Unit = { _, _, _, _ -> },
     onOpenChoghadiyaHora: () -> Unit = {},
     onOpenKundliMatching: () -> Unit = {}
 ) {
@@ -785,6 +837,15 @@ fun CalendarScreen(
 
         val detailItems: LazyListScope.() -> Unit = {
             if (activeFocus == CalendarFocusMode.OVERVIEW || activeFocus == CalendarFocusMode.ALL) {
+                item(key = "home_choghadiya_brahma_countdown_widget") {
+                    HomeChoghadiyaBrahmaCountdownWidget(
+                        selectedState = selectedState,
+                        panchang = panchang,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        onOpenChoghadiyaPlanner = onOpenChoghadiyaHora
+                    )
+                }
                 item(key = "morning_routine_hub_card") {
                     MorningRoutineHubCard(
                         language = language,
@@ -872,6 +933,35 @@ fun CalendarScreen(
                         }
                     )
                 }
+                item(key = "vrat_fasting_diet_guide_card") {
+                    VratFastingDietGuideCard(
+                        selectedDate = selectedDate,
+                        panchang = panchang,
+                        vratWindows = vratWindows,
+                        checkedIngredientIds = checkedRecipeIngredientIds,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        onToggleIngredient = onToggleRecipeIngredient,
+                        onJumpToDate = onSelectDate
+                    )
+                }
+                item(key = "vedic_mantra_stotra_player_card") {
+                    VedicMantraStotraPlayerCard(
+                        selectedDate = selectedDate,
+                        panchang = panchang,
+                        todayHolidays = dayHolidays,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals
+                    )
+                }
+                item(key = "temple_heritage_locator_card") {
+                    TempleHeritageLocatorCard(
+                        panchang = panchang,
+                        selectedState = selectedState,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals
+                    )
+                }
                 item(key = "smart_lifestyle_suite_host") {
                     val userEventsList = (eventsState as? FirestoreUiState.Success)?.data.orEmpty()
                     com.example.ui.features.SmartLifestyleSuiteHost(
@@ -886,6 +976,15 @@ fun CalendarScreen(
                         upcomingMuhurats = upcomingShubhMuhurats,
                         userEvents = userEventsList,
                         lunarAnniversaries = lunarAnniversaries
+                    )
+                }
+                item(key = "panchang_quiz_card_item") {
+                    PanchangQuizCard(
+                        quizSet = dailyQuizSet,
+                        progress = quizProgress,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        onSubmitAnswer = onSubmitQuizAnswer
                     )
                 }
             }
@@ -1038,8 +1137,36 @@ fun CalendarScreen(
                 }
             }
 
+            // Panchak, Bhadra & Gandmool Alert Tracker (shown on Overview, Astro, Puja, and All)
+            if (activeFocus == CalendarFocusMode.OVERVIEW ||
+                activeFocus == CalendarFocusMode.ASTRO_TOOLS ||
+                activeFocus == CalendarFocusMode.PUJA_VRAT ||
+                activeFocus == CalendarFocusMode.ALL
+            ) {
+                item(key = "panchak_bhadra_gandmool_card_item") {
+                    PanchakBhadraGandmoolCard(
+                        report = panchakBhadraReport,
+                        autoAlertsEnabled = panchakBhadraAlertsEnabled,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        onToggleAutoAlerts = onTogglePanchakBhadraAlerts,
+                        onJumpToDate = onSelectDate
+                    )
+                }
+            }
+
             // D3-Scale Moon Phase & Synodic Lunar Month Calendar Visualizer
             if (activeFocus == CalendarFocusMode.ASTRO_TOOLS || activeFocus == CalendarFocusMode.ALL) {
+                item(key = "celestial_sky_compass_card_item") {
+                    CelestialSkyCompassCard(
+                        selectedDate = selectedDate,
+                        latitude = panchang.latitude,
+                        longitude = panchang.longitude,
+                        locationLabel = panchang.locationLabel,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals
+                    )
+                }
                 item {
                     LunarPhaseCycleComponent(
                         selectedDate = selectedDate,
@@ -1171,6 +1298,37 @@ fun CalendarScreen(
                         onJumpToDate = onSelectDate
                     )
                 }
+                if (activeFocus == CalendarFocusMode.PUJA_VRAT) {
+                    item(key = "vrat_fasting_diet_guide_card") {
+                        VratFastingDietGuideCard(
+                            selectedDate = selectedDate,
+                            panchang = panchang,
+                            vratWindows = vratWindows,
+                            checkedIngredientIds = checkedRecipeIngredientIds,
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            onToggleIngredient = onToggleRecipeIngredient,
+                            onJumpToDate = onSelectDate
+                        )
+                    }
+                    item(key = "vedic_mantra_stotra_player_card") {
+                        VedicMantraStotraPlayerCard(
+                            selectedDate = selectedDate,
+                            panchang = panchang,
+                            todayHolidays = dayHolidays,
+                            language = language,
+                            useNativeNumerals = useNativeNumerals
+                        )
+                    }
+                    item(key = "temple_heritage_locator_card") {
+                        TempleHeritageLocatorCard(
+                            panchang = panchang,
+                            selectedState = selectedState,
+                            language = language,
+                            useNativeNumerals = useNativeNumerals
+                        )
+                    }
+                }
             }
 
             // Family Circle & Shared Puja Planner (Cloud-synced when signed in, offline Guest store otherwise)
@@ -1192,6 +1350,55 @@ fun CalendarScreen(
                         onLeaveOrDeleteCircle = onLeaveOrDeleteFamilyCircle,
                         onSyncToPersonalReminders = onSyncFamilyEventToReminders,
                         onSignInWithGoogle = onGoogleSignIn
+                    )
+                }
+                item(key = "festival_budget_rsvp_card_item") {
+                    FestivalBudgetRsvpCard(
+                        projects = festivalPlanProjects,
+                        upcomingHolidays = allStateHolidays,
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        onCreateProject = onCreateFestivalPlan,
+                        onAddBudgetItem = onAddFestivalBudgetItem,
+                        onToggleBudgetPurchased = onToggleFestivalBudgetItem,
+                        onDeleteBudgetItem = onDeleteFestivalBudgetItem,
+                        onAddGuest = onAddFestivalGuest,
+                        onCycleGuestStatus = onCycleFestivalGuestStatus,
+                        onDeleteGuest = onDeleteFestivalGuest
+                    )
+                }
+            }
+
+            if (activeFocus == CalendarFocusMode.PUJA_VRAT ||
+                activeFocus == CalendarFocusMode.FAMILY_EVENTS ||
+                activeFocus == CalendarFocusMode.ALL
+            ) {
+                item(key = "shraddha_pitru_paksha_card_item") {
+                    ShraddhaPitruPakshaCard(
+                        selectedYear = pitruScheduleYear,
+                        referenceDate = selectedDate,
+                        schedule = pitruPakshaSchedule,
+                        checkedTarpanStepIds = checkedTarpanStepIds,
+                        savedShraddhaRecords = lunarAnniversaries.filter {
+                            it.record.type == LunarAnniversaryType.SHRADDHA_BARSHIKA
+                        },
+                        language = language,
+                        useNativeNumerals = useNativeNumerals,
+                        selectedState = selectedState,
+                        onSelectScheduleYear = onSelectPitruScheduleYear,
+                        onToggleTarpanStep = onToggleTarpanStep,
+                        onAddFamilyShraddhaTithi = { title, person, masaIdx, isShukla, tithiNum, notes ->
+                            onAddLunarAnniversary(
+                                title,
+                                person,
+                                LunarAnniversaryType.SHRADDHA_BARSHIKA,
+                                masaIdx,
+                                isShukla,
+                                tithiNum,
+                                notes
+                            )
+                        },
+                        onJumpToDate = onSelectDate
                     )
                 }
             }

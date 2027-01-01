@@ -249,15 +249,32 @@ object PanchangEngine {
             longitudeDeg = activeLon
         )
 
-        // Hindu lunar-solar month derived from Sun's sidereal zodiac sign
-        val hinduMonthIdx = floor(angles.sunSiderealLon / 30.0).toInt().coerceIn(0, 11)
+        // Exact lunar-solar calendar state (Vikram Samvat, Shalivahana Shaka, Rashtriya Saka, Amanta/Purnimanta Masa, Adhika Masa)
+        val lunarState = TraditionalCalendarMath.computeLunarCalendarState(
+            year = year,
+            monthOneBased = monthOneBased,
+            day = day,
+            observationJdUt = anchorJd
+        )
+        val langCode = language.code.lowercase()
+        val isPurnimantaTradition = langCode in setOf("hi", "or", "ne", "mai", "doi", "pa", "sa", "brx")
+        val hinduMonthIdx = if (isPurnimantaTradition) {
+            lunarState.purnimantaMasaIndex
+        } else {
+            lunarState.amantaMasaIndex
+        }
         val moonRashiIdx = floor(angles.moonSiderealLon / 30.0).toInt().coerceIn(0, 11)
-        val masaName = language.hinduMonths.getOrElse(hinduMonthIdx) {
+        val sunRashiIdx = floor(angles.sunSiderealLon / 30.0).toInt().coerceIn(0, 11)
+        val baseMasaName = language.hinduMonths.getOrElse(hinduMonthIdx) {
             IndianLanguage.DEFAULT_HINDU_MONTHS[hinduMonthIdx]
         }
-        val langCode = language.code.lowercase()
+        val masaName = if (lunarState.isAdhikaMasa) {
+            "${TraditionalCalendarMath.localizedAdhikaLabel(langCode)} $baseMasaName"
+        } else {
+            baseMasaName
+        }
         val moonRashiName = PanchangLocalization.rashiName(langCode, moonRashiIdx)
-        val sunRashiName = PanchangLocalization.rashiName(langCode, hinduMonthIdx)
+        val sunRashiName = PanchangLocalization.rashiName(langCode, sunRashiIdx)
         val tithiName = PanchangLocalization.tithiName(langCode, tithiIndex)
         val nextTithiName = PanchangLocalization.tithiName(langCode, (tithiIndex + 1) % 30)
         val pakshaName = PanchangLocalization.pakshaName(langCode, isShukla)
@@ -268,8 +285,12 @@ object PanchangEngine {
         val karanaName = PanchangLocalization.karanaName(langCode, halfTithiIndex)
         val nextKaranaName = PanchangLocalization.karanaName(langCode, (halfTithiIndex + 1) % 60)
 
-        val vikramSamvat = if (monthOneBased >= 4) year + 57 else year + 56
-        val sakaSamvat = if (monthOneBased > 3 || (monthOneBased == 3 && day >= 22)) year - 78 else year - 79
+        val vikramSamvat = if (langCode == "gu") lunarState.gujaratiVikramSamvat else lunarState.chaitradiVikramSamvat
+        val sakaSamvat = if (langCode in setOf("mr", "kn", "te", "kok")) {
+            lunarState.shalivahanaShaka
+        } else {
+            lunarState.nationalSaka
+        }
         val profile = RegionalPanjikaCatalog.forLanguage(langCode)
 
         val dayLenTotalMin = daytimeDuration.roundToInt()
@@ -418,7 +439,12 @@ object PanchangEngine {
             brahmaMuhurta = brahmaRange,
             yamagandaKaal = yamaRange,
             gulikaKaal = gulikaRange,
-            dayLengthLabel = "${dayLenHours}h ${dayLenRemMin}m",
+            dayLengthLabel = TraditionalPanchangLocalization.formatLocalizedDayLength(
+                hours = dayLenHours,
+                minutes = dayLenRemMin,
+                languageCode = langCode,
+                useNativeDigits = false
+            ),
             coordinatesLabel = coordsFormatted,
             elongationDeg = angles.elongationDeg,
             moonSiderealLonDeg = angles.moonSiderealLon,
@@ -441,8 +467,10 @@ object PanchangEngine {
             moonPhaseName = TraditionalPanchangLocalization.moonPhaseName(langCode, moonPhaseIndex),
             moonIlluminationPercent = moonIlluminationPct,
             lunarAgeDays = lunarAgeDays,
-            moonriseTime = moonriseMinIst?.let { formatIstMinutes(it.roundToInt()) } ?: "No Moonrise",
-            moonsetTime = moonsetMinIst?.let { formatIstMinutes(it.roundToInt()) } ?: "No Moonset"
+            moonriseTime = moonriseMinIst?.let { formatIstMinutes(it.roundToInt()) }
+                ?: TraditionalPanchangLocalization.noMoonriseLabel(langCode),
+            moonsetTime = moonsetMinIst?.let { formatIstMinutes(it.roundToInt()) }
+                ?: TraditionalPanchangLocalization.noMoonsetLabel(langCode)
         )
     }
 

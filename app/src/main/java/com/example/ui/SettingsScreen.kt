@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -65,7 +67,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.holidays.CulturalSignificance
 import com.example.data.holidays.HolidayDatabase
+import com.example.data.holidays.HolidayLocalizationCatalog
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
 import com.example.data.holidays.HolidayVisibilityPreferences
@@ -112,6 +116,10 @@ fun SettingsScreen(
     notificationLeadDays: Int,
     regionalOnlyAlerts: Boolean,
     notificationReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet(),
+    notificationHour: Int = 7,
+    notificationMinute: Int = 30,
+    notificationSignificances: Set<CulturalSignificance> = CulturalSignificance.entries.toSet(),
+    mutedHolidaysCount: Int = 0,
     isCheckingAlerts: Boolean,
     nextUpcomingFestival: HolidayDatabase.UpcomingHoliday?,
     isSignedIn: Boolean,
@@ -128,9 +136,13 @@ fun SettingsScreen(
     onDetectLocation: (autoSuggestLanguage: Boolean) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
     onSelectNotificationLeadDays: (Int) -> Unit,
+    onSelectNotificationTime: (Int, Int) -> Unit = { _, _ -> },
     onToggleRegionalOnlyAlerts: (Boolean) -> Unit,
     onToggleNotificationReligion: (HolidayReligion) -> Unit = {},
     onSetNotificationReligions: (Set<HolidayReligion>) -> Unit = {},
+    onToggleNotificationSignificance: (CulturalSignificance) -> Unit = {},
+    onSetNotificationSignificances: (Set<CulturalSignificance>) -> Unit = {},
+    onUnmuteAllHolidayAlerts: () -> Unit = {},
     onCheckAlertsNow: () -> Unit,
     onSignInWithGoogle: () -> Unit,
     onSignOut: () -> Unit,
@@ -749,16 +761,74 @@ fun SettingsScreen(
                         listOf(
                             0 to "Same Day",
                             1 to "1 Day Before",
+                            2 to "2 Days Before",
                             3 to "3 Days Before",
-                            7 to "7 Days Before"
+                            7 to "7 Days Before",
+                            14 to "14 Days Before"
                         ).forEach { (days, label) ->
                             FilterChip(
                                 selected = notificationLeadDays == days,
                                 onClick = { onSelectNotificationLeadDays(days) },
                                 label = { Text(label) },
-                                modifier = Modifier.testTag("lead_days_chip_$days")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("lead_days_chip_$days")
                             )
                         }
+                    }
+
+                    Text(
+                        text = "Daily Festival Alert Time",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val formattedAlertTime = remember(notificationHour, notificationMinute, activeLanguage.code, useNativeNumerals) {
+                        formatNotificationTimeLocalized(notificationHour, notificationMinute, activeLanguage, useNativeNumerals)
+                    }
+                    val alertTimePresets = remember {
+                        listOf(6 to 0, 7 to 30, 9 to 0, 18 to 0, 20 to 0)
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        alertTimePresets.forEach { (hour, min) ->
+                            FilterChip(
+                                selected = notificationHour == hour && notificationMinute == min,
+                                onClick = { onSelectNotificationTime(hour, min) },
+                                label = {
+                                    Text(formatNotificationTimeLocalized(hour, min, activeLanguage, useNativeNumerals))
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("festival_alert_time_chip_${hour}_$min")
+                            )
+                        }
+                        FilterChip(
+                            selected = alertTimePresets.none { it.first == notificationHour && it.second == notificationMinute },
+                            onClick = {
+                                TimePickerDialog(
+                                    context,
+                                    { _, pickedHour, pickedMinute ->
+                                        onSelectNotificationTime(pickedHour.coerceIn(4, 21), pickedMinute)
+                                    },
+                                    notificationHour,
+                                    notificationMinute,
+                                    false
+                                ).show()
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.AccessTime,
+                                    contentDescription = "Pick custom festival alert time",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("Custom ($formattedAlertTime)") },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("festival_alert_custom_time_chip")
+                        )
                     }
 
                     Row(
@@ -830,8 +900,74 @@ fun SettingsScreen(
                                 selected = selected,
                                 onClick = { onToggleNotificationReligion(religion) },
                                 label = { Text(religion.localizedLabel(activeLanguage.code)) },
-                                modifier = Modifier.testTag("notification_religion_chip_${religion.name.lowercase()}")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("notification_religion_chip_${religion.name.lowercase()}")
                             )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Festival Categories (National, Regional, Religious)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (notificationSignificances.size < CulturalSignificance.entries.size) {
+                            TextButton(
+                                onClick = { onSetNotificationSignificances(CulturalSignificance.entries.toSet()) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("notification_significances_all_button")
+                            ) {
+                                Text("All")
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CulturalSignificance.entries.forEach { sig ->
+                            FilterChip(
+                                selected = sig in notificationSignificances,
+                                onClick = { onToggleNotificationSignificance(sig) },
+                                label = {
+                                    Text(HolidayLocalizationCatalog.localizedSignificanceLabel(sig, activeLanguage.code))
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("notification_significance_chip_${sig.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    if (mutedHolidaysCount > 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${activeLanguage.formatNumber(mutedHolidaysCount, useNativeNumerals)} holidays individually muted",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(
+                                onClick = onUnmuteAllHolidayAlerts,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_unmute_all_holidays_button")
+                            ) {
+                                Text("Unmute all")
+                            }
                         }
                     }
 

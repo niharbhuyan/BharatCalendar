@@ -136,7 +136,14 @@ fun TraditionalPanchangView(
     val audioSpeaker = rememberPanchangAudioSpeaker()
 
     val formatText: (String) -> String = remember(language.code, useNativeNumerals) {
-        { raw -> language.formatDigitsInText(raw, useNativeNumerals) }
+        { raw ->
+            TraditionalPanchangLocalization.localizeTimeText(
+                rawTime = raw,
+                languageCode = language.code,
+                useNativeDigits = useNativeNumerals,
+                digitsFormatter = language::formatDigitsInText
+            )
+        }
     }
 
     val dayStr = language.formatNumber(selectedDate.day, useNativeNumerals)
@@ -172,12 +179,20 @@ fun TraditionalPanchangView(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // 1. Sacred Atmospheric Panchang Patra Banner with Custom Celestial Canvas
+            val lunarState = remember(selectedDate.year, selectedDate.month, selectedDate.day) {
+                com.example.data.holidays.TraditionalCalendarMath.computeLunarCalendarState(
+                    year = selectedDate.year,
+                    monthOneBased = selectedDate.month,
+                    day = selectedDate.day
+                )
+            }
+            val shalivahanaStr = language.formatNumber(lunarState.shalivahanaShaka, useNativeNumerals)
             TraditionalPatraHeaderBanner(
                 panchang = panchang,
                 labels = labels,
                 dateLine = "$dayStr $monthStr $yearStr · ${panchang.varaName}",
                 eraLine = "${regionalProfile.nativeEraName} $regionalYearStr · ${strings.vikramSamvatLabel} $vikramStr · ${strings.sakaLabel} $sakaStr",
-                almanacLine = "${activeAlmanac.nativeName} · ${panchang.hinduMasaName} · ${panchang.pakshaName}",
+                almanacLine = "${activeAlmanac.nativeName} · ${panchang.hinduMasaName} · ${panchang.pakshaName} · Shaka $shalivahanaStr",
                 isSpeakingAudio = audioSpeaker.isSpeakingAudio,
                 onToggleAudio = {
                     val speechText = PanchangSuiteEngine.buildAudioPanchangBriefingText(

@@ -4,10 +4,18 @@ import android.content.Context
 import com.example.data.firebase.CalendarEvent
 import com.example.data.firebase.EventCategory
 import com.example.data.holidays.HolidayReligion
+import com.example.data.panchang.BudgetItemCategory
+import com.example.data.panchang.BudgetLineItem
+import com.example.data.panchang.FestivalBudgetRsvpEngine
+import com.example.data.panchang.FestivalPlanProject
+import com.example.data.panchang.GuestDietaryPref
+import com.example.data.panchang.GuestRsvpEntry
 import com.example.data.panchang.JapamalaState
 import com.example.data.panchang.LunarAnniversaryRecord
 import com.example.data.panchang.LunarAnniversaryType
 import com.example.data.panchang.MuhuratCeremony
+import com.example.data.panchang.QuizLearningProgress
+import com.example.data.panchang.RsvpStatus
 import com.example.data.panchang.SankalpProfile
 import com.example.data.panchang.SavedKundliMatchRecord
 import com.example.data.panchang.SavedKundliMatchSerializer
@@ -18,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.UUID
 
 data class SavedLocationAnchor(
@@ -47,6 +56,18 @@ class GuestCalendarStore(context: Context) {
 
     private val _savedKundliMatchesFlow = MutableStateFlow(loadSavedKundliMatchesFromPrefs())
     val savedKundliMatchesFlow: StateFlow<List<SavedKundliMatchRecord>> = _savedKundliMatchesFlow.asStateFlow()
+
+    private val _panchakBhadraAlertsEnabledFlow = MutableStateFlow(getPanchakBhadraAlertsEnabled())
+    val panchakBhadraAlertsEnabledFlow: StateFlow<Boolean> = _panchakBhadraAlertsEnabledFlow.asStateFlow()
+
+    private val _checkedTarpanStepIdsFlow = MutableStateFlow(getCheckedTarpanStepIds())
+    val checkedTarpanStepIdsFlow: StateFlow<Set<String>> = _checkedTarpanStepIdsFlow.asStateFlow()
+
+    private val _festivalPlanProjectsFlow = MutableStateFlow(loadFestivalPlanProjectsFromPrefs())
+    val festivalPlanProjectsFlow: StateFlow<List<FestivalPlanProject>> = _festivalPlanProjectsFlow.asStateFlow()
+
+    private val _quizProgressFlow = MutableStateFlow(loadQuizProgressFromPrefs())
+    val quizProgressFlow: StateFlow<QuizLearningProgress> = _quizProgressFlow.asStateFlow()
 
     fun hasSelectedLanguage(): Boolean = prefs.getBoolean(KEY_HAS_SELECTED_LANGUAGE, false)
 
@@ -242,6 +263,40 @@ class GuestCalendarStore(context: Context) {
     fun saveNotificationReligions(religions: Set<HolidayReligion>) {
         prefs.edit()
             .putStringSet(KEY_NOTIFICATION_RELIGIONS, religions.map { it.name }.toSet())
+            .apply()
+    }
+
+    fun getNotificationHour(): Int = prefs.getInt(KEY_NOTIFICATION_HOUR, 7).coerceIn(4, 21)
+
+    fun getNotificationMinute(): Int = prefs.getInt(KEY_NOTIFICATION_MINUTE, 30).coerceIn(0, 59)
+
+    fun saveNotificationTime(hourOfDay: Int, minute: Int) {
+        prefs.edit()
+            .putInt(KEY_NOTIFICATION_HOUR, hourOfDay.coerceIn(4, 21))
+            .putInt(KEY_NOTIFICATION_MINUTE, minute.coerceIn(0, 59))
+            .apply()
+    }
+
+    fun getNotificationSignificances(): Set<com.example.data.holidays.CulturalSignificance> {
+        val raw = prefs.getStringSet(KEY_NOTIFICATION_SIGNIFICANCES, null)
+            ?: return com.example.data.holidays.CulturalSignificance.entries.toSet()
+        return raw.mapNotNull { name ->
+            runCatching { com.example.data.holidays.CulturalSignificance.valueOf(name) }.getOrNull()
+        }.toSet()
+    }
+
+    fun saveNotificationSignificances(significances: Set<com.example.data.holidays.CulturalSignificance>) {
+        prefs.edit()
+            .putStringSet(KEY_NOTIFICATION_SIGNIFICANCES, significances.map { it.name }.toSet())
+            .apply()
+    }
+
+    fun getMutedHolidayAlertKeys(): Set<String> =
+        prefs.getStringSet(KEY_MUTED_HOLIDAY_ALERT_KEYS, emptySet())?.toSet().orEmpty()
+
+    fun saveMutedHolidayAlertKeys(keys: Set<String>) {
+        prefs.edit()
+            .putStringSet(KEY_MUTED_HOLIDAY_ALERT_KEYS, keys)
             .apply()
     }
 
@@ -773,6 +828,274 @@ class GuestCalendarStore(context: Context) {
     private fun loadSavedKundliMatchesFromPrefs(): List<SavedKundliMatchRecord> =
         SavedKundliMatchSerializer.fromJsonArrayString(prefs.getString(KEY_SAVED_KUNDLI_MATCHES_JSON, null))
 
+    // --- Panchak, Bhadra & Gandmool Auto-Alert Preference ---
+
+    fun getPanchakBhadraAlertsEnabled(): Boolean =
+        prefs.getBoolean(KEY_PANCHAK_BHADRA_ALERTS_ENABLED, true)
+
+    fun setPanchakBhadraAlertsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PANCHAK_BHADRA_ALERTS_ENABLED, enabled).apply()
+        _panchakBhadraAlertsEnabledFlow.value = enabled
+    }
+
+    // --- Shraddha & Tarpan Vidhi Checklist ---
+
+    fun getCheckedTarpanStepIds(): Set<String> =
+        prefs.getStringSet(KEY_CHECKED_TARPAN_STEP_IDS, emptySet())?.toSet() ?: emptySet()
+
+    fun toggleTarpanStepChecked(stepId: String): Set<String> {
+        val current = getCheckedTarpanStepIds().toMutableSet()
+        if (!current.add(stepId)) current.remove(stepId)
+        prefs.edit().putStringSet(KEY_CHECKED_TARPAN_STEP_IDS, current).apply()
+        _checkedTarpanStepIdsFlow.value = current
+        return current
+    }
+
+    fun clearTarpanChecklist() {
+        prefs.edit().remove(KEY_CHECKED_TARPAN_STEP_IDS).apply()
+        _checkedTarpanStepIdsFlow.value = emptySet()
+    }
+
+    // --- Festival & Samagri Budget + Guest RSVP Organizer ---
+
+    fun seedFestivalPlansIfEmpty(seeded: List<FestivalPlanProject>) {
+        if (_festivalPlanProjectsFlow.value.isEmpty() && seeded.isNotEmpty()) {
+            persistFestivalPlans(seeded)
+        }
+    }
+
+    fun addOrUpdateFestivalPlan(project: FestivalPlanProject) {
+        val list = _festivalPlanProjectsFlow.value.toMutableList()
+        val idx = list.indexOfFirst { it.id == project.id }
+        if (idx >= 0) list[idx] = project else list.add(0, project)
+        persistFestivalPlans(list)
+    }
+
+    fun deleteFestivalPlan(projectId: String) {
+        persistFestivalPlans(_festivalPlanProjectsFlow.value.filterNot { it.id == projectId })
+    }
+
+    fun addBudgetLineItem(
+        projectId: String,
+        name: String,
+        category: BudgetItemCategory,
+        plannedInr: Int,
+        assignedTo: String
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return
+        val updated = _festivalPlanProjectsFlow.value.map { p ->
+            if (p.id != projectId) p
+            else p.copy(
+                budgetItems = p.budgetItems + BudgetLineItem(
+                    id = "bi_${UUID.randomUUID().toString().take(8)}",
+                    name = cleanName,
+                    category = category,
+                    plannedInr = plannedInr.coerceAtLeast(0),
+                    spentInr = 0,
+                    assignedTo = assignedTo.trim().ifBlank { "Family" },
+                    isPurchased = false
+                )
+            )
+        }
+        persistFestivalPlans(updated)
+    }
+
+    fun toggleBudgetItemPurchased(projectId: String, itemId: String) {
+        val updated = _festivalPlanProjectsFlow.value.map { p ->
+            if (p.id != projectId) p
+            else p.copy(
+                budgetItems = p.budgetItems.map { item ->
+                    if (item.id != itemId) item
+                    else {
+                        val nextChecked = !item.isPurchased
+                        item.copy(
+                            isPurchased = nextChecked,
+                            spentInr = if (nextChecked && item.spentInr == 0) item.plannedInr else if (!nextChecked) 0 else item.spentInr
+                        )
+                    }
+                }
+            )
+        }
+        persistFestivalPlans(updated)
+    }
+
+    fun deleteBudgetItem(projectId: String, itemId: String) {
+        val updated = _festivalPlanProjectsFlow.value.map { p ->
+            if (p.id != projectId) p
+            else p.copy(budgetItems = p.budgetItems.filterNot { it.id == itemId })
+        }
+        persistFestivalPlans(updated)
+    }
+
+    fun addGuestRsvp(
+        projectId: String,
+        name: String,
+        guestCount: Int,
+        dietaryPref: GuestDietaryPref,
+        note: String = ""
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return
+        val updated = _festivalPlanProjectsFlow.value.map { p ->
+            if (p.id != projectId) p
+            else p.copy(
+                guests = p.guests + GuestRsvpEntry(
+                    id = "guest_${UUID.randomUUID().toString().take(8)}",
+                    name = cleanName,
+                    contactNote = note.trim(),
+                    guestCount = guestCount.coerceIn(1, 50),
+                    status = RsvpStatus.INVITED,
+                    dietaryPref = dietaryPref
+                )
+            )
+        }
+        persistFestivalPlans(updated)
+    }
+
+    fun cycleGuestRsvpStatus(projectId: String, guestId: String) {
+        val updated = _festivalPlanProjectsFlow.value.map { p ->
+            if (p.id != projectId) p
+            else p.copy(
+                guests = p.guests.map { g ->
+                    if (g.id == guestId) g.copy(status = g.status.next()) else g
+                }
+            )
+        }
+        persistFestivalPlans(updated)
+    }
+
+    fun deleteGuestRsvp(projectId: String, guestId: String) {
+        val updated = _festivalPlanProjectsFlow.value.map { p ->
+            if (p.id != projectId) p
+            else p.copy(guests = p.guests.filterNot { it.id == guestId })
+        }
+        persistFestivalPlans(updated)
+    }
+
+    private fun persistFestivalPlans(projects: List<FestivalPlanProject>) {
+        prefs.edit()
+            .putString(KEY_FESTIVAL_PLANS_JSON, FestivalBudgetRsvpEngine.toJsonArrayString(projects))
+            .apply()
+        _festivalPlanProjectsFlow.value = projects
+    }
+
+    private fun loadFestivalPlanProjectsFromPrefs(): List<FestivalPlanProject> =
+        FestivalBudgetRsvpEngine.fromJsonArrayString(prefs.getString(KEY_FESTIVAL_PLANS_JSON, null))
+
+    // --- Interactive Daily Panchang Quiz & Learning Streak ---
+
+    fun rolloverQuizDateIfNeeded(todayIso: String) {
+        val current = _quizProgressFlow.value
+        if (current.activeDateIso != todayIso) {
+            val resetAnswers = current.copy(
+                activeDateIso = todayIso,
+                todaySelectedAnswers = emptyMap()
+            )
+            persistQuizProgress(resetAnswers)
+        }
+    }
+
+    fun submitQuizAnswer(
+        todayIso: String,
+        questionIndex: Int,
+        optionIndex: Int,
+        totalQuestions: Int,
+        isCorrect: Boolean
+    ) {
+        val base = if (_quizProgressFlow.value.activeDateIso == todayIso) {
+            _quizProgressFlow.value
+        } else {
+            _quizProgressFlow.value.copy(activeDateIso = todayIso, todaySelectedAnswers = emptyMap())
+        }
+        if (base.todaySelectedAnswers.containsKey(questionIndex)) return
+
+        val nextSelected = base.todaySelectedAnswers + (questionIndex to optionIndex)
+        val xpEarned = if (isCorrect) 15 else 5
+        val finishedDayNow = nextSelected.size >= totalQuestions && base.lastCompletedDateIso != todayIso
+        val nextStreak = if (finishedDayNow) {
+            val isConsecutive = isPreviousDayIso(base.lastCompletedDateIso, todayIso)
+            if (isConsecutive) base.currentStreak + 1 else 1
+        } else {
+            base.currentStreak
+        }
+        val nextBest = maxOf(base.bestStreak, nextStreak)
+        val updated = base.copy(
+            currentStreak = nextStreak,
+            bestStreak = nextBest,
+            totalXp = base.totalXp + xpEarned + if (finishedDayNow) 20 else 0,
+            totalQuestionsAnswered = base.totalQuestionsAnswered + 1,
+            totalCorrectAnswers = base.totalCorrectAnswers + if (isCorrect) 1 else 0,
+            lastCompletedDateIso = if (finishedDayNow) todayIso else base.lastCompletedDateIso,
+            activeDateIso = todayIso,
+            todaySelectedAnswers = nextSelected
+        )
+        persistQuizProgress(updated)
+    }
+
+    private fun isPreviousDayIso(prevIso: String, todayIso: String): Boolean {
+        if (!DATE_ISO_REGEX.matches(prevIso) || !DATE_ISO_REGEX.matches(todayIso)) return false
+        return runCatching {
+            val pParts = prevIso.split("-").map { it.toInt() }
+            val tParts = todayIso.split("-").map { it.toInt() }
+            val pCal = Calendar.getInstance().apply {
+                set(pParts[0], pParts[1] - 1, pParts[2], 0, 0, 0)
+                set(Calendar.MILLISECOND, 0)
+                add(Calendar.DAY_OF_MONTH, 1)
+            }
+            val expected = "%04d-%02d-%02d".format(
+                pCal.get(Calendar.YEAR),
+                pCal.get(Calendar.MONTH) + 1,
+                pCal.get(Calendar.DAY_OF_MONTH)
+            )
+            expected == "%04d-%02d-%02d".format(tParts[0], tParts[1], tParts[2])
+        }.getOrDefault(false)
+    }
+
+    private fun persistQuizProgress(state: QuizLearningProgress) {
+        val ansObj = JSONObject()
+        state.todaySelectedAnswers.forEach { (qIdx, optIdx) -> ansObj.put(qIdx.toString(), optIdx) }
+        prefs.edit()
+            .putInt(KEY_QUIZ_CURRENT_STREAK, state.currentStreak)
+            .putInt(KEY_QUIZ_BEST_STREAK, state.bestStreak)
+            .putInt(KEY_QUIZ_TOTAL_XP, state.totalXp)
+            .putInt(KEY_QUIZ_TOTAL_Q, state.totalQuestionsAnswered)
+            .putInt(KEY_QUIZ_TOTAL_CORRECT, state.totalCorrectAnswers)
+            .putString(KEY_QUIZ_LAST_COMPLETED_ISO, state.lastCompletedDateIso)
+            .putString(KEY_QUIZ_ACTIVE_ISO, state.activeDateIso)
+            .putString(KEY_QUIZ_TODAY_ANSWERS_JSON, ansObj.toString())
+            .apply()
+        _quizProgressFlow.value = state
+    }
+
+    private fun loadQuizProgressFromPrefs(): QuizLearningProgress {
+        val rawAns = prefs.getString(KEY_QUIZ_TODAY_ANSWERS_JSON, null)
+        val parsedAns = if (!rawAns.isNullOrBlank()) {
+            runCatching {
+                val obj = JSONObject(rawAns)
+                buildMap<Int, Int> {
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        k.toIntOrNull()?.let { q -> put(q, obj.optInt(k, 0)) }
+                    }
+                }
+            }.getOrDefault(emptyMap())
+        } else {
+            emptyMap()
+        }
+        return QuizLearningProgress(
+            currentStreak = prefs.getInt(KEY_QUIZ_CURRENT_STREAK, 0).coerceAtLeast(0),
+            bestStreak = prefs.getInt(KEY_QUIZ_BEST_STREAK, 0).coerceAtLeast(0),
+            totalXp = prefs.getInt(KEY_QUIZ_TOTAL_XP, 0).coerceAtLeast(0),
+            totalQuestionsAnswered = prefs.getInt(KEY_QUIZ_TOTAL_Q, 0).coerceAtLeast(0),
+            totalCorrectAnswers = prefs.getInt(KEY_QUIZ_TOTAL_CORRECT, 0).coerceAtLeast(0),
+            lastCompletedDateIso = prefs.getString(KEY_QUIZ_LAST_COMPLETED_ISO, "") ?: "",
+            activeDateIso = prefs.getString(KEY_QUIZ_ACTIVE_ISO, "") ?: "",
+            todaySelectedAnswers = parsedAns
+        )
+    }
+
     companion object {
         const val PREFS_NAME = "bharat_calendar_guest_prefs"
         private const val KEY_LANGUAGE = "preferred_language_code"
@@ -802,6 +1125,10 @@ class GuestCalendarStore(context: Context) {
         private const val KEY_NOTIFICATION_LEAD_DAYS = "festival_notification_lead_days"
         private const val KEY_REGIONAL_ONLY_ALERTS = "festival_regional_only_alerts"
         private const val KEY_NOTIFICATION_RELIGIONS = "festival_notification_religions"
+        private const val KEY_NOTIFICATION_HOUR = "festival_notification_hour"
+        private const val KEY_NOTIFICATION_MINUTE = "festival_notification_minute"
+        private const val KEY_NOTIFICATION_SIGNIFICANCES = "festival_notification_significances"
+        private const val KEY_MUTED_HOLIDAY_ALERT_KEYS = "festival_muted_alert_keys"
         private const val KEY_NOTIFIED_FESTIVAL_KEYS = "notified_festival_keys"
         private const val KEY_NOTIFIED_EVENT_KEYS = "notified_personal_event_keys"
         private const val KEY_EVENTS_JSON = "guest_events_json"
@@ -856,6 +1183,17 @@ class GuestCalendarStore(context: Context) {
         private const val KEY_ALARM_EKADASHI_EVE_BEFORE = "alarm_ekadashi_eve_before"
         private const val KEY_ALARM_PRADOSHAM_ENABLED = "alarm_pradosham_enabled"
         private const val KEY_ALARM_PRADOSHAM_LEAD_MINUTES = "alarm_pradosham_lead_minutes"
+        private const val KEY_PANCHAK_BHADRA_ALERTS_ENABLED = "panchak_bhadra_alerts_enabled"
+        private const val KEY_CHECKED_TARPAN_STEP_IDS = "checked_tarpan_step_ids"
+        private const val KEY_FESTIVAL_PLANS_JSON = "festival_budget_rsvp_plans_json"
+        private const val KEY_QUIZ_CURRENT_STREAK = "panchang_quiz_current_streak"
+        private const val KEY_QUIZ_BEST_STREAK = "panchang_quiz_best_streak"
+        private const val KEY_QUIZ_TOTAL_XP = "panchang_quiz_total_xp"
+        private const val KEY_QUIZ_TOTAL_Q = "panchang_quiz_total_q"
+        private const val KEY_QUIZ_TOTAL_CORRECT = "panchang_quiz_total_correct"
+        private const val KEY_QUIZ_LAST_COMPLETED_ISO = "panchang_quiz_last_completed_iso"
+        private const val KEY_QUIZ_ACTIVE_ISO = "panchang_quiz_active_iso"
+        private const val KEY_QUIZ_TODAY_ANSWERS_JSON = "panchang_quiz_today_answers_json"
         private val DATE_ISO_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }

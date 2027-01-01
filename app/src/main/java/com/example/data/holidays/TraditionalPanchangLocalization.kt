@@ -974,10 +974,25 @@ object TraditionalPanchangLocalization {
         val idx = ((phaseIndex % 8) + 8) % 8
         val code = languageCode.trim().lowercase().substringBefore('-').substringBefore('_')
         return when (code) {
-            "hi", "mr", "sa", "mai", "ne" -> listOf(
-                "अमावस्या (New Moon)", "शुक्ल बालचंद्र", "शुक्ल अष्टमी (First Quarter)",
-                "शुक्ल वर्धमान चंद्र", "पूर्णिमा (Full Moon)", "कृष्ण क्षयमान चंद्र",
-                "कृष्ण अष्टमी (Last Quarter)", "कृष्ण बालचंद्र"
+            "hi", "mr", "sa", "mai", "ne", "kok", "doi", "brx" -> listOf(
+                "अमावस्या", "शुक्ल बालचंद्र", "शुक्ल अष्टमी",
+                "शुक्ल वर्धमान चंद्र", "पूर्णिमा", "कृष्ण क्षयमान चंद्र",
+                "कृष्ण अष्टमी", "कृष्ण बालचंद्र"
+            )[idx]
+            "ur", "ks", "sd" -> listOf(
+                "اماوسیا (نیا چاند)", "ہلال (بڑھتا چاند)", "پہلی تہائی (شکل اشٹمی)",
+                "بڑھتا ہوا چاند", "پورنماشی (پورا چاند)", "گھٹتا ہوا چاند",
+                "آخری تہائی (کرشن اشٹمی)", "باریک ہلال (گھٹتا چاند)"
+            )[idx]
+            "sat" -> listOf(
+                "ᱟᱢᱟᱵᱟᱥᱭᱟ (ᱱᱟᱣᱟ ᱪᱟᱸᱫᱚ)", "ᱥᱩᱠᱞᱚ ᱦᱟᱨᱟᱜ ᱪᱟᱸᱫᱚ", "ᱯᱩᱭᱞᱩ ᱟᱫᱷᱟ ᱪᱟᱸᱫᱚ",
+                "ᱥᱩᱠᱞᱚ ᱯᱚᱠᱷᱭᱚ ᱪᱟᱸᱫᱚ", "ᱠᱩᱱᱟᱹᱢᱤ (ᱯᱩᱨᱟᱹ ᱪᱟᱸᱫᱚ)", "ᱠᱨᱤᱥᱱᱚ ᱯᱚᱠᱷᱭᱚ ᱪᱟᱸᱫᱚ",
+                "ᱢᱩᱪᱟᱹᱫ ᱟᱫᱷᱟ ᱪᱟᱸᱫᱚ", "ᱠᱚᱢᱚᱜ ᱪᱟᱸᱫᱚ"
+            )[idx]
+            "mni" -> listOf(
+                "ꯑꯃꯥꯕꯁ꯭ꯌꯥ (ꯑꯅꯧꯕ ꯊꯥ)", "ꯁꯨꯛꯂ ꯍꯦꯟꯒꯠꯂꯛꯄ ꯊꯥ", "ꯑꯍꯥꯟꯕ ꯇꯪꯈꯥꯏ ꯊꯥ",
+                "ꯁꯨꯛꯂ ꯄꯛꯁ ꯊꯥ", "ꯄꯨꯔꯅꯤꯃꯥ (ꯃꯄꯨꯡ ꯊꯥ)", "ꯀ꯭ꯔꯤꯁ꯭ꯅ ꯄꯛꯁ ꯊꯥ",
+                "ꯑꯔꯣꯏꯕ ꯇꯪꯈꯥꯏ ꯊꯥ", "ꯍꯟꯊꯔꯛꯄ ꯊꯥ"
             )[idx]
             "bn", "as" -> listOf(
                 "অমাবস্যা", "শুক্ল দ্বিতীয়া-তৃতীয়া", "শুক্ল অষ্টমী",
@@ -1030,5 +1045,97 @@ object TraditionalPanchangLocalization {
                 "Waning Crescent"
             )[idx]
         }
+    }
+
+    /**
+     * Localizes "AM", "PM", and "(+1d)" carry suffixes inside formatted Panchang timing strings
+     * across all 23 supported Indian languages (English + all 22 Scheduled Languages).
+     */
+    fun localizeTimeText(
+        rawTime: String,
+        languageCode: String,
+        useNativeDigits: Boolean,
+        digitsFormatter: (String, Boolean) -> String = { text, _ -> text }
+    ): String {
+        val code = languageCode.trim().lowercase().substringBefore('-').substringBefore('_')
+        val (amToken, pmToken, nextDayToken) = when (code) {
+            "hi", "mr", "sa", "ne", "mai", "kok", "doi", "brx" -> Triple("प्रातः", "अप./रात्रि", "(अगला दिन)")
+            "bn", "as" -> Triple("পূর্বাহ্ণ", "অপরাহ্ণ", "(পরদিন)")
+            "te" -> Triple("ఉ.", "మ./రా.", "(తరువాతి రోజు)")
+            "ta" -> Triple("கா.", "மா./இர.", "(அடுத்த நாள்)")
+            "kn" -> Triple("ಬೆ.", "ಮ./ರಾ.", "(ಮರುದಿನ)")
+            "ml" -> Triple("രാ.", "വൈ./രാ.", "(അടുത്ത ദിവസം)")
+            "gu" -> Triple("સ.", "બ./રા.", "(બીજો દિવસ)")
+            "or" -> Triple("ପ୍ରା.", "ଅପ./ରା.", "(ପରଦିନ)")
+            "pa" -> Triple("ਸਵੇ.", "ਸ਼ਾਮ/ਰਾ.", "(ਅਗਲਾ ਦਿਨ)")
+            "ur", "ks", "sd" -> Triple("صبح", "شام/رات", "(اگلا دن)")
+            "sat" -> Triple("ᱥᱮ.", "ᱟ.", "(ᱫᱚᱥᱟᱨ ᱢᱟᱦᱟ)")
+            "mni" -> Triple("ꯑ.", "ꯅꯨ.", "(ꯃꯊꯪꯒꯤ ꯅꯨꯃꯤꯠ)")
+            else -> Triple("AM", "PM", "(+1d)")
+        }
+        val replaced = rawTime
+            .replace("(+1d)", nextDayToken)
+            .replace(Regex("\\bAM\\b"), amToken)
+            .replace(Regex("\\bPM\\b"), pmToken)
+        return digitsFormatter(replaced, useNativeDigits)
+    }
+
+    fun formatLocalizedDayLength(
+        hours: Int,
+        minutes: Int,
+        languageCode: String,
+        useNativeDigits: Boolean,
+        digitsFormatter: (String, Boolean) -> String = { text, _ -> text }
+    ): String {
+        val code = languageCode.trim().lowercase().substringBefore('-').substringBefore('_')
+        val (hUnit, mUnit) = when (code) {
+            "hi", "mr", "sa", "ne", "mai", "kok", "doi", "brx" -> "घं" to "मि"
+            "bn", "as" -> "ঘ." to "মি."
+            "te" -> "గం." to "ని."
+            "ta" -> "மணி" to "நிமி"
+            "kn" -> "ಗಂ." to "ನಿ."
+            "ml" -> "മ." to "മി."
+            "gu" -> "ક." to "મિ."
+            "or" -> "ଘ." to "ମି."
+            "pa" -> "ਘੰ." to "ਮਿੰ."
+            "ur", "ks", "sd" -> "گھنٹے" to "منٹ"
+            "sat" -> "ᱴᱟ." to "ᱴᱤ."
+            "mni" -> "ꯄꯨ." to "ꯃꯤ."
+            else -> "h" to "m"
+        }
+        val raw = "$hours$hUnit $minutes$mUnit"
+        return digitsFormatter(raw, useNativeDigits)
+    }
+
+    fun noMoonriseLabel(languageCode: String): String = when (languageCode.trim().lowercase()) {
+        "hi", "mr", "sa", "ne", "mai", "kok", "doi", "brx" -> "चंद्रोदय नहीं"
+        "bn", "as" -> "চন্দ্রোদয় নেই"
+        "te" -> "చంద్రోదయం లేదు"
+        "ta" -> "சந்திர உதயம் இல்லை"
+        "kn" -> "ಚಂದ್ರೋದಯ ಇಲ್ಲ"
+        "ml" -> "ചന്ദ്രോദയമില്ല"
+        "gu" -> "ચંદ્રોદય નથી"
+        "or" -> "ଚନ୍ଦ୍ରୋଦୟ ନାହିଁ"
+        "pa" -> "ਚੰਦਰਮਾ ਚੜ੍ਹਨਾ ਨਹੀਂ"
+        "ur", "ks", "sd" -> "طلوعِ ماہتاب نہیں"
+        "sat" -> "ᱪᱟᱸᱫᱚ ᱨᱟᱠᱟᱵ ᱵᱟᱹᱱᱩᱜᱼᱟ"
+        "mni" -> "ꯊꯥ ꯊꯣꯛꯄ ꯂꯩꯇꯦ"
+        else -> "No Moonrise"
+    }
+
+    fun noMoonsetLabel(languageCode: String): String = when (languageCode.trim().lowercase()) {
+        "hi", "mr", "sa", "ne", "mai", "kok", "doi", "brx" -> "चंद्रास्त नहीं"
+        "bn", "as" -> "চন্দ্রাস্ত নেই"
+        "te" -> "చంద్రాస్తమయం లేదు"
+        "ta" -> "சந்திர அஸ்தமனம் இல்லை"
+        "kn" -> "ಚಂದ್ರಾಸ್ತ ಇಲ್ಲ"
+        "ml" -> "ചന്ദ്രാസ്തമയമില്ല"
+        "gu" -> "ચંદ્રાસ્ત નથી"
+        "or" -> "ଚନ୍ଦ୍ରାସ୍ତ ନାହିଁ"
+        "pa" -> "ਚੰਦਰਮਾ ਡੁੱਬਣਾ ਨਹੀਂ"
+        "ur", "ks", "sd" -> "غروبِ ماہتاب نہیں"
+        "sat" -> "ᱪᱟᱸᱫᱚ ᱦᱟᱹᱥᱩᱨ ᱵᱟᱹᱱᱩᱜᱼᱟ"
+        "mni" -> "ꯊꯥ ꯇꯥꯕ ꯂꯩꯇꯦ"
+        else -> "No Moonset"
     }
 }

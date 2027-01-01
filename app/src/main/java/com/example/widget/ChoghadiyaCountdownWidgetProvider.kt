@@ -121,6 +121,12 @@ class ChoghadiyaCountdownWidgetProvider : AppWidgetProvider() {
                     R.id.chog_widget_window,
                     "${activeChog.timeWindowLabel} · ${activeHora.planet.sanskritName} Hora"
                 )
+                views.setProgressBar(
+                    R.id.chog_widget_progress,
+                    100,
+                    (activeChog.activeProgressFraction * 100f).toInt().coerceIn(4, 100),
+                    false
+                )
                 views.setTextViewText(R.id.chog_widget_next_peak, nextPeakText)
                 views.setTextViewText(R.id.chog_widget_rahu, "Rahu: ${report.rahuKaalLabel}")
 

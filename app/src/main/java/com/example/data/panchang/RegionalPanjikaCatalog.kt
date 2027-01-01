@@ -31,38 +31,38 @@ data class RegionalPanjikaProfile(
 
 object RegionalPanjikaCatalog {
 
-    private fun vikramYear(year: Int, month: Int, startMonth: Int = 4, startDay: Int = 1): Int =
-        if (month > startMonth || (month == startMonth && startDay <= 15)) year + 57 else year + 56
+    private fun vikramYear(year: Int, month: Int, @Suppress("UNUSED_PARAMETER") startMonth: Int = 4, day: Int = 1): Int =
+        com.example.data.holidays.TraditionalCalendarMath.computeLunarCalendarState(year, month, day).chaitradiVikramSamvat
 
     private fun gujaratiVikramYear(year: Int, month: Int, day: Int): Int =
-        if (month >= 11 || (month == 10 && day >= 25)) year + 57 else year + 56
+        com.example.data.holidays.TraditionalCalendarMath.computeLunarCalendarState(year, month, day).gujaratiVikramSamvat
 
     private fun sakaYear(year: Int, month: Int, day: Int): Int =
-        if (month > 3 || (month == 3 && day >= 22)) year - 78 else year - 79
+        com.example.data.holidays.TraditionalCalendarMath.computeNationalSakaYear(year, month, day)
 
     private fun bangabdaYear(year: Int, month: Int, day: Int): Int =
-        if (month > 4 || (month == 4 && day >= 14)) year - 593 else year - 594
+        com.example.data.holidays.TraditionalCalendarMath.computeBangabdaYear(year, month, day)
 
     private fun kollavarshamYear(year: Int, month: Int, day: Int): Int =
-        if (month > 8 || (month == 8 && day >= 17)) year - 824 else year - 825
+        com.example.data.holidays.TraditionalCalendarMath.computeKollavarshamYear(year, month, day)
 
     private fun nanakshahiYear(year: Int, month: Int, day: Int): Int =
         if (month > 3 || (month == 3 && day >= 14)) year - 1468 else year - 1469
 
     private fun tiruvalluvarYear(year: Int, month: Int, day: Int): Int =
-        if (month > 1 || (month == 1 && day >= 15)) year + 31 else year + 30
+        com.example.data.holidays.TraditionalCalendarMath.computeTiruvalluvarYear(year, month, day)
 
     private fun bhaskarabdaYear(year: Int, month: Int, day: Int): Int =
-        if (month > 4 || (month == 4 && day >= 15)) year - 593 else year - 594
+        com.example.data.holidays.TraditionalCalendarMath.computeBhaskarabdaYear(year, month, day)
 
-    private fun saptarishiYear(year: Int, month: Int): Int =
-        if (month >= 4) year + 3076 else year + 3075
+    private fun saptarishiYear(year: Int, month: Int, day: Int = 15): Int =
+        com.example.data.holidays.TraditionalCalendarMath.computeLunarCalendarState(year, month, day).chaitradiVikramSamvat + 3019
 
-    private fun hijriApproxYear(year: Int, month: Int): Int =
-        ((year - 622) * 33 / 32) + if (month >= 7) 1 else 0
+    private fun hijriApproxYear(year: Int, month: Int, day: Int = 15): Int =
+        com.example.data.holidays.TraditionalCalendarMath.computeHijriYear(year, month, day)
 
-    private fun mariyaphamYear(year: Int, month: Int): Int =
-        if (month >= 4) year + 1397 else year + 1396
+    private fun mariyaphamYear(year: Int, month: Int, day: Int = 15): Int =
+        com.example.data.holidays.TraditionalCalendarMath.computeLunarCalendarState(year, month, day).chaitradiVikramSamvat + 1340
 
     val profilesByLanguage: Map<String, RegionalPanjikaProfile> = mapOf(
         "en" to RegionalPanjikaProfile(
@@ -186,7 +186,7 @@ object RegionalPanjikaCatalog {
             ),
             signatureObservances = listOf("عید الفطر", "عید الاضحیٰ", "رمضان المبارک", "یومِ عاشورہ", "شبِ برات"),
             overviewNote = "ہجری قمری تاریخوں، رمضان و عیدین کے اوقات کے ساتھ ہندوستان کے بکرمی موسم اور قومی تعطیلات کی ہم آہنگ جنتری۔",
-            eraYearForDate = { y, m, _ -> hijriApproxYear(y, m) }
+            eraYearForDate = { y, m, d -> hijriApproxYear(y, m, d) }
         ),
         "gu" to RegionalPanjikaProfile(
             languageCode = "gu",
@@ -310,7 +310,7 @@ object RegionalPanjikaCatalog {
             ),
             signatureObservances = listOf("نَو رؠہ", "ہیرَتھ (مہا شوراتری)", "زؠٹھ اشتھمی", "عید", "شاہِ ہمدان عرس"),
             overviewNote = "کٲشُر سپتَرِشی سموت تہٕ ہِجری تقویمس سٟتؠ نَو رؠہ، ہیرَتھ، کھیٖر بھوانی میلہٕ تہٕ روزانہ پنچانگ۔",
-            eraYearForDate = { y, m, _ -> saptarishiYear(y, m) }
+            eraYearForDate = { y, m, d -> saptarishiYear(y, m, d) }
         ),
         "mai" to RegionalPanjikaProfile(
             languageCode = "mai",
@@ -422,7 +422,7 @@ object RegionalPanjikaCatalog {
             ),
             signatureObservances = listOf("ꯁꯖꯤꯕꯨ ꯆꯩꯔꯥꯑꯣꯕ", "ꯌꯥꯑꯣꯁꯪ", "ꯀꯥꯡ", "ꯅꯤꯡꯉꯣꯜ ꯆꯥꯀꯧꯕ", "ꯃꯦꯔꯥ ꯆꯥꯑꯣꯔꯦꯜ ꯍꯧꯕ"),
             overviewNote = "ꯁꯖꯤꯕꯨꯗꯒꯤ ꯂꯝꯇꯥ ꯐꯥꯎꯕꯒꯤ ꯃꯩꯇꯩ ꯊꯥꯁꯤꯡ, ꯃꯂꯤꯌꯥꯐꯝ ꯄꯥꯜꯆꯥ ꯀꯨꯝꯁꯤꯡ, ꯆꯩꯔꯥꯑꯣꯕ ꯑꯃꯁꯨꯡ ꯅꯤꯡꯉꯣꯜ ꯆꯥꯀꯧꯕ ꯃꯇꯝꯁꯤꯡ।",
-            eraYearForDate = { y, m, _ -> mariyaphamYear(y, m) }
+            eraYearForDate = { y, m, d -> mariyaphamYear(y, m, d) }
         ),
         "brx" to RegionalPanjikaProfile(
             languageCode = "brx",

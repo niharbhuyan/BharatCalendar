@@ -90,7 +90,12 @@ fun RahuKalamAndDaylightSpectrumCard(
     val rahuSlot = detail.rahuKaalSlot
         ?: panchang.inauspiciousTimings.firstOrNull { it.kind == PanchangTimingKind.RAHU_KAAL }
     val localizedRahuTime = remember(panchang.rahuKaal, language.code, useNativeNumerals) {
-        language.formatDigitsInText(panchang.rahuKaal, useNativeNumerals)
+        TraditionalPanchangLocalization.localizeTimeText(
+            rawTime = panchang.rahuKaal,
+            languageCode = language.code,
+            useNativeDigits = useNativeNumerals,
+            digitsFormatter = language::formatDigitsInText
+        )
     }
     val rahuDurationMins = detail.rahuKaalInterval?.durationMinutes ?: 90
     val durationBadge = remember(rahuDurationMins, language.code, useNativeNumerals, ui.durationLabel, ui.minutesUnit) {
@@ -272,13 +277,28 @@ private fun DaylightMuhuratSpectrumBar(
     val markerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
 
     val sunriseTimeText = remember(panchang.sunriseTime, language.code, useNativeNumerals) {
-        language.formatDigitsInText(panchang.sunriseTime, useNativeNumerals)
+        TraditionalPanchangLocalization.localizeTimeText(
+            rawTime = panchang.sunriseTime,
+            languageCode = language.code,
+            useNativeDigits = useNativeNumerals,
+            digitsFormatter = language::formatDigitsInText
+        )
     }
     val solarNoonText = remember(panchang.solarNoonTime, language.code, useNativeNumerals) {
-        language.formatDigitsInText(panchang.solarNoonTime, useNativeNumerals)
+        TraditionalPanchangLocalization.localizeTimeText(
+            rawTime = panchang.solarNoonTime,
+            languageCode = language.code,
+            useNativeDigits = useNativeNumerals,
+            digitsFormatter = language::formatDigitsInText
+        )
     }
     val sunsetTimeText = remember(panchang.sunsetTime, language.code, useNativeNumerals) {
-        language.formatDigitsInText(panchang.sunsetTime, useNativeNumerals)
+        TraditionalPanchangLocalization.localizeTimeText(
+            rawTime = panchang.sunsetTime,
+            languageCode = language.code,
+            useNativeDigits = useNativeNumerals,
+            digitsFormatter = language::formatDigitsInText
+        )
     }
 
     Column(
@@ -632,7 +652,12 @@ fun VedicFourLimbsDetailSection(
                 primaryName = panchang.tithiName,
                 numberChip = "${panchang.pakshaName} • #$tithiNumFormatted",
                 endTimeText = "${tradLabels.uptoLabel} ${
-                    language.formatDigitsInText(panchang.tithiEndTimeIst, useNativeNumerals)
+                    TraditionalPanchangLocalization.localizeTimeText(
+                        rawTime = panchang.tithiEndTimeIst,
+                        languageCode = language.code,
+                        useNativeDigits = useNativeNumerals,
+                        digitsFormatter = language::formatDigitsInText
+                    )
                 }",
                 nextLimbText = "→ ${panchang.nextTithiName}",
                 progressPercent = panchang.tithiProgressPercent,
@@ -656,7 +681,12 @@ fun VedicFourLimbsDetailSection(
                 primaryName = panchang.nakshatraName,
                 numberChip = "${tradLabels.padaLabel} $padaFormatted • ${tradLabels.moonSignLabel}: ${panchang.moonRashiName}",
                 endTimeText = "${tradLabels.uptoLabel} ${
-                    language.formatDigitsInText(panchang.nakshatraEndTimeIst, useNativeNumerals)
+                    TraditionalPanchangLocalization.localizeTimeText(
+                        rawTime = panchang.nakshatraEndTimeIst,
+                        languageCode = language.code,
+                        useNativeDigits = useNativeNumerals,
+                        digitsFormatter = language::formatDigitsInText
+                    )
                 }",
                 nextLimbText = "→ ${panchang.nextNakshatraName}",
                 progressPercent = panchang.nakshatraProgressPercent,
@@ -680,7 +710,12 @@ fun VedicFourLimbsDetailSection(
                 primaryName = panchang.yogaName,
                 numberChip = "#$yogaNumFormatted • ${tradLabels.sunSignLabel}: ${panchang.sunRashiName}",
                 endTimeText = "${tradLabels.uptoLabel} ${
-                    language.formatDigitsInText(panchang.yogaEndTimeIst, useNativeNumerals)
+                    TraditionalPanchangLocalization.localizeTimeText(
+                        rawTime = panchang.yogaEndTimeIst,
+                        languageCode = language.code,
+                        useNativeDigits = useNativeNumerals,
+                        digitsFormatter = language::formatDigitsInText
+                    )
                 }",
                 nextLimbText = "→ ${panchang.nextYogaName}",
                 progressPercent = panchang.yogaProgressPercent,
@@ -709,7 +744,12 @@ fun VedicFourLimbsDetailSection(
                 primaryName = panchang.karanaName,
                 numberChip = "#$karanaNumFormatted • ${strings.tithiLabel}: ${panchang.tithiName}",
                 endTimeText = "${tradLabels.uptoLabel} ${
-                    language.formatDigitsInText(panchang.karanaEndTimeIst, useNativeNumerals)
+                    TraditionalPanchangLocalization.localizeTimeText(
+                        rawTime = panchang.karanaEndTimeIst,
+                        languageCode = language.code,
+                        useNativeDigits = useNativeNumerals,
+                        digitsFormatter = language::formatDigitsInText
+                    )
                 }",
                 nextLimbText = "→ ${panchang.nextKaranaName}",
                 progressPercent = panchang.karanaProgressPercent,
@@ -1088,7 +1128,12 @@ private fun VedicTimingLedgerRow(
         "$num $minutesUnit"
     }
     val formattedRange = remember(slot.timeRange, language.code, useNativeNumerals) {
-        language.formatDigitsInText(slot.timeRange, useNativeNumerals)
+        TraditionalPanchangLocalization.localizeTimeText(
+            rawTime = slot.timeRange,
+            languageCode = language.code,
+            useNativeDigits = useNativeNumerals,
+            digitsFormatter = language::formatDigitsInText
+        )
     }
 
     Surface(
@@ -1198,7 +1243,14 @@ fun VedicPanchangOverviewSummaryCard(
     }
     val ui = detail.uiLabels
     val fmt: (String) -> String = remember(language.code, useNativeNumerals) {
-        { raw -> language.formatDigitsInText(raw, useNativeNumerals) }
+        { raw ->
+            TraditionalPanchangLocalization.localizeTimeText(
+                rawTime = raw,
+                languageCode = language.code,
+                useNativeDigits = useNativeNumerals,
+                digitsFormatter = language::formatDigitsInText
+            )
+        }
     }
     val rahuTitle = remember(language.code) {
         TraditionalPanchangLocalization.timingTitle(language.code, PanchangTimingKind.RAHU_KAAL)

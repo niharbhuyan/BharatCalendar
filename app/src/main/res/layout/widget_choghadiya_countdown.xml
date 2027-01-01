@@ -108,6 +108,16 @@
             android:textColor="@color/widget_secondary"
             android:textSize="11sp"
             android:textStyle="bold" />
+
+        <ProgressBar
+            android:id="@+id/chog_widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="5dp"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:progress="50"
+            android:progressDrawable="@drawable/widget_progress_bar" />
     </LinearLayout>
 
     <LinearLayout

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
@@ -78,6 +81,7 @@ import com.example.data.holidays.CommunityAuspiciousDatesCatalog
 import com.example.data.holidays.CommunityCalendarBundle
 import com.example.data.holidays.CommunityCalendarFetchState
 import com.example.data.holidays.CulturalSignificance
+import com.example.data.holidays.HolidayDatabase
 import com.example.data.holidays.HolidayLocalizationCatalog
 import com.example.data.holidays.HolidayRecord
 import com.example.data.holidays.HolidayReligion
@@ -226,7 +230,28 @@ fun FestivalsScreen(
     onToggleNativeNumerals: (Boolean) -> Unit = {},
     onSaveDatabaseReminder: (title: String, notes: String, dateIso: String) -> Unit = { _, _, _ -> },
     lunarAnniversaries: List<com.example.data.panchang.ResolvedLunarAnniversary> = emptyList(),
-    personalEvents: List<com.example.data.firebase.CalendarEvent> = emptyList()
+    personalEvents: List<com.example.data.firebase.CalendarEvent> = emptyList(),
+    notificationsEnabled: Boolean = true,
+    notificationLeadDays: Int = 2,
+    notificationHour: Int = 7,
+    notificationMinute: Int = 30,
+    regionalOnlyAlerts: Boolean = false,
+    notificationReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet(),
+    notificationSignificances: Set<CulturalSignificance> = CulturalSignificance.entries.toSet(),
+    mutedHolidayAlertKeys: Set<String> = emptySet(),
+    isCheckingAlerts: Boolean = false,
+    nextUpcomingFestival: HolidayDatabase.UpcomingHoliday? = null,
+    onToggleNotifications: (Boolean) -> Unit = {},
+    onSelectNotificationLeadDays: (Int) -> Unit = {},
+    onSelectNotificationTime: (Int, Int) -> Unit = { _, _ -> },
+    onToggleRegionalOnlyAlerts: (Boolean) -> Unit = {},
+    onToggleNotificationReligion: (HolidayReligion) -> Unit = {},
+    onSetNotificationReligions: (Set<HolidayReligion>) -> Unit = {},
+    onToggleNotificationSignificance: (CulturalSignificance) -> Unit = {},
+    onSetNotificationSignificances: (Set<CulturalSignificance>) -> Unit = {},
+    onToggleMutedHolidayAlert: (HolidayRecord) -> Unit = {},
+    onUnmuteAllHolidayAlerts: () -> Unit = {},
+    onCheckAlertsNow: () -> Unit = {}
 ) {
     val strings = LocalCalendarStrings.current
     val dynamicStrings = LocalDynamicAppStrings.current
@@ -335,9 +360,43 @@ fun FestivalsScreen(
                                 selected = workspaceMode == mode,
                                 onClick = { workspaceMode = mode },
                                 label = { Text(mode.label, maxLines = 1) },
-                                modifier = Modifier.testTag("festivals_workspace_${mode.name.lowercase()}")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("festivals_workspace_${mode.name.lowercase()}")
                             )
                         }
+                    }
+
+                    if (workspaceMode == FestivalsWorkspaceMode.FEED ||
+                        workspaceMode == FestivalsWorkspaceMode.COMMUNITY_STATE ||
+                        workspaceMode == FestivalsWorkspaceMode.ALL
+                    ) {
+                        UpcomingHolidayAlertsCard(
+                            language = language,
+                            useNativeNumerals = useNativeNumerals,
+                            selectedState = selectedState,
+                            notificationsEnabled = notificationsEnabled,
+                            notificationLeadDays = notificationLeadDays,
+                            notificationHour = notificationHour,
+                            notificationMinute = notificationMinute,
+                            regionalOnlyAlerts = regionalOnlyAlerts,
+                            notificationReligions = notificationReligions,
+                            notificationSignificances = notificationSignificances,
+                            mutedHolidaysCount = mutedHolidayAlertKeys.size,
+                            isCheckingAlerts = isCheckingAlerts,
+                            nextUpcomingFestival = nextUpcomingFestival,
+                            onToggleNotifications = onToggleNotifications,
+                            onSelectLeadDays = onSelectNotificationLeadDays,
+                            onSelectTime = onSelectNotificationTime,
+                            onToggleRegionalOnly = onToggleRegionalOnlyAlerts,
+                            onToggleReligion = onToggleNotificationReligion,
+                            onSetReligions = onSetNotificationReligions,
+                            onToggleSignificance = onToggleNotificationSignificance,
+                            onSetSignificances = onSetNotificationSignificances,
+                            onUnmuteAll = onUnmuteAllHolidayAlerts,
+                            onCheckAlertsNow = onCheckAlertsNow,
+                            initiallyExpanded = false
+                        )
                     }
 
                     if (workspaceMode == FestivalsWorkspaceMode.COMMUNITY_STATE ||
@@ -562,11 +621,14 @@ fun FestivalsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(2025, 2026, 2027).forEach { yr ->
+                    listOf(2025, 2026, 2027, 2028).forEach { yr ->
                         FilterChip(
                             selected = displayedYear == yr,
                             onClick = { onYearChange(yr) },
-                            label = { Text(language.formatNumber(yr, useNativeNumerals)) }
+                            label = { Text(language.formatNumber(yr, useNativeNumerals)) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("festivals_year_chip_$yr")
                         )
                     }
                     FilledTonalButton(
@@ -608,6 +670,66 @@ fun FestivalsScreen(
                         .testTag("holiday_search_input")
                 )
 
+                // Quick National / Regional / Religious festival count summary strip
+                val nationalCount = remember(allStateHolidays) {
+                    allStateHolidays.count { it.significance == CulturalSignificance.NATIONAL }
+                }
+                val regionalCount = remember(allStateHolidays) {
+                    allStateHolidays.count { it.significance == CulturalSignificance.REGIONAL_STATE }
+                }
+                val religiousCount = remember(allStateHolidays) {
+                    allStateHolidays.count { it.significance == CulturalSignificance.RELIGIOUS }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("festivals_significance_summary_strip"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        Triple(CulturalSignificance.NATIONAL, nationalCount, NationalHolidayGold),
+                        Triple(CulturalSignificance.REGIONAL_STATE, regionalCount, RegionalHolidayTeal),
+                        Triple(CulturalSignificance.RELIGIOUS, religiousCount, MaterialTheme.colorScheme.primary)
+                    ).forEach { (sig, count, tint) ->
+                        val isSelected = significanceFilter == sig
+                        Surface(
+                            onClick = {
+                                onSignificanceChange(if (isSelected) null else sig)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) tint.copy(alpha = 0.22f) else tint.copy(alpha = 0.10f),
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = tint.copy(alpha = if (isSelected) 0.7f else 0.28f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("festivals_summary_${sig.name.lowercase()}")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = language.formatNumber(count, useNativeNumerals),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tint
+                                )
+                                Text(
+                                    text = HolidayLocalizationCatalog.localizedSignificanceLabel(sig, language.code),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Cultural Significance Filter Chips
                 Row(
                     modifier = Modifier
@@ -618,7 +740,8 @@ fun FestivalsScreen(
                     FilterChip(
                         selected = significanceFilter == null,
                         onClick = { onSignificanceChange(null) },
-                        label = { Text(dynamicStrings.allSignificanceLabel) }
+                        label = { Text(dynamicStrings.allSignificanceLabel) },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                     CulturalSignificance.entries.forEach { sig ->
                         FilterChip(
@@ -626,7 +749,8 @@ fun FestivalsScreen(
                             onClick = {
                                 onSignificanceChange(if (significanceFilter == sig) null else sig)
                             },
-                            label = { Text(HolidayLocalizationCatalog.localizedSignificanceLabel(sig, language.code)) }
+                            label = { Text(HolidayLocalizationCatalog.localizedSignificanceLabel(sig, language.code)) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -923,6 +1047,29 @@ fun FestivalsScreen(
                                 },
                                 modifier = Modifier.testTag("festivals_holiday_card_chip_${holiday.id}")
                             )
+                            val isAlertMuted = holiday.canonicalPreferenceKey() in mutedHolidayAlertKeys
+                            AssistChip(
+                                onClick = { onToggleMutedHolidayAlert(holiday) },
+                                label = { Text(if (isAlertMuted) "Muted" else "Alert") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isAlertMuted) {
+                                            Icons.Rounded.NotificationsOff
+                                        } else {
+                                            Icons.Rounded.NotificationsActive
+                                        },
+                                        contentDescription = if (isAlertMuted) {
+                                            "Unmute push alert for ${holiday.localizedTitle(language.code)}"
+                                        } else {
+                                            "Mute push alert for ${holiday.localizedTitle(language.code)}"
+                                        },
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("festivals_holiday_alert_chip_${holiday.id}")
+                            )
                             val isPinned = holiday.canonicalPreferenceKey() in holidayVisibilityPrefs.pinnedHolidayKeys
                             AssistChip(
                                 onClick = { onTogglePinHoliday(holiday) },
@@ -934,7 +1081,9 @@ fun FestivalsScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
-                                modifier = Modifier.testTag("festivals_holiday_pin_chip_${holiday.id}")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("festivals_holiday_pin_chip_${holiday.id}")
                             )
                             AssistChip(
                                 onClick = { onSetIndividualHolidayVisible(holiday, false) },
@@ -942,7 +1091,9 @@ fun FestivalsScreen(
                                 leadingIcon = {
                                     Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
-                                modifier = Modifier.testTag("festivals_holiday_hide_chip_${holiday.id}")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("festivals_holiday_hide_chip_${holiday.id}")
                             )
                         }
                     }

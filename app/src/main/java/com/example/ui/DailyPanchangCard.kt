@@ -153,8 +153,15 @@ fun DailyPanchangCard(
     val traditionalLabels = remember(language.code) {
         TraditionalPanchangLocalization.labelsFor(language.code)
     }
-    val formatText: (String) -> String = { raw ->
-        language.formatDigitsInText(raw, useNativeNumerals)
+    val formatText: (String) -> String = remember(language.code, useNativeNumerals) {
+        { raw ->
+            TraditionalPanchangLocalization.localizeTimeText(
+                rawTime = raw,
+                languageCode = language.code,
+                useNativeDigits = useNativeNumerals,
+                digitsFormatter = language::formatDigitsInText
+            )
+        }
     }
     val audioSpeaker = rememberPanchangAudioSpeaker()
 

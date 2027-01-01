@@ -62,13 +62,18 @@ import com.example.data.odia.OdiaPanjikaEdition
 import com.example.data.odia.OdiaYearMetadata
 import com.example.data.panchang.AppAutoSyncState
 import com.example.data.panchang.AppAutoSyncStore
+import com.example.data.panchang.BudgetItemCategory
 import com.example.data.panchang.ChoghadiyaSlot
 import com.example.data.panchang.ConvertedEraDate
 import com.example.data.panchang.DailyDishaShoolInfo
+import com.example.data.panchang.DailyPanchangQuizSet
 import com.example.data.panchang.DailySankalpResult
 import com.example.data.panchang.EraCalendarKind
+import com.example.data.panchang.FestivalBudgetRsvpEngine
+import com.example.data.panchang.FestivalPlanProject
 import com.example.data.panchang.GrahanGocharEngine
 import com.example.data.panchang.GrahanLiveStatus
+import com.example.data.panchang.GuestDietaryPref
 import com.example.data.panchang.HoroscopeAutoState
 import com.example.data.panchang.HoroscopeAutoStore
 import com.example.data.panchang.HoroscopeLiveSyncService
@@ -85,20 +90,26 @@ import com.example.data.panchang.MuhuratCeremony
 import com.example.data.panchang.MuhuratTimePreference
 import com.example.data.panchang.MultiEraConversionSnapshot
 import com.example.data.panchang.MultiEraDateConverterEngine
+import com.example.data.panchang.PanchakBhadraGandmoolEngine
+import com.example.data.panchang.PanchakBhadraGandmoolReport
 import com.example.data.panchang.PanchangLocationPreset
+import com.example.data.panchang.PanchangQuizEngine
 import com.example.data.panchang.PanchangSuiteEngine
 import com.example.data.panchang.PanjikaComparisonEngine
 import com.example.data.panchang.PanjikaComparisonMode
 import com.example.data.panchang.PanjikaComparisonReport
 import com.example.data.panchang.PersonalizedDayScoreEngine
 import com.example.data.panchang.PersonalizedDayScoreReport
+import com.example.data.panchang.PitruPakshaYearlySchedule
 import com.example.data.panchang.PlanetaryTransitEvent
+import com.example.data.panchang.QuizLearningProgress
 import com.example.data.panchang.RegionalAlmanacEdition
 import com.example.data.panchang.RegionalPanjikaCatalog
 import com.example.data.panchang.RegionalPanjikaProfile
 import com.example.data.panchang.ResolvedLunarAnniversary
 import com.example.data.panchang.SankalpAndJapamalaEngine
 import com.example.data.panchang.SankalpProfile
+import com.example.data.panchang.ShraddhaPitruPakshaEngine
 import com.example.data.panchang.ShubhMuhuratWindow
 import com.example.data.panchang.SmartFeaturesAutoState
 import com.example.data.panchang.SmartFeaturesAutoStore
@@ -321,6 +332,18 @@ class CalendarViewModel(
     private val _notificationReligions = MutableStateFlow(guestStore.getNotificationReligions())
     val notificationReligions: StateFlow<Set<HolidayReligion>> = _notificationReligions.asStateFlow()
 
+    private val _notificationHour = MutableStateFlow(guestStore.getNotificationHour())
+    val notificationHour: StateFlow<Int> = _notificationHour.asStateFlow()
+
+    private val _notificationMinute = MutableStateFlow(guestStore.getNotificationMinute())
+    val notificationMinute: StateFlow<Int> = _notificationMinute.asStateFlow()
+
+    private val _notificationSignificances = MutableStateFlow(guestStore.getNotificationSignificances())
+    val notificationSignificances: StateFlow<Set<CulturalSignificance>> = _notificationSignificances.asStateFlow()
+
+    private val _mutedHolidayAlertKeys = MutableStateFlow(guestStore.getMutedHolidayAlertKeys())
+    val mutedHolidayAlertKeys: StateFlow<Set<String>> = _mutedHolidayAlertKeys.asStateFlow()
+
     private val _isCheckingAlerts = MutableStateFlow(false)
     val isCheckingAlerts: StateFlow<Boolean> = _isCheckingAlerts.asStateFlow()
 
@@ -451,15 +474,20 @@ class CalendarViewModel(
         combine(
             _selectedState,
             _regionalOnlyAlerts,
-            _notificationReligions,
+            combine(_notificationReligions, _notificationSignificances) { religions, sigs ->
+                religions to sigs
+            },
+            _mutedHolidayAlertKeys,
             holidayVisibilityPrefs
-        ) { state, regionalOnly, enabledReligions, prefs ->
+        ) { state, regionalOnly, (enabledReligions, enabledSignificances), mutedKeys, prefs ->
             HolidayDatabase.upcomingHolidaysWithinDays(
                 fromCalendar = Calendar.getInstance(),
                 withinDays = 365,
                 state = state,
                 regionalOnly = regionalOnly,
-                enabledReligions = enabledReligions
+                enabledReligions = enabledReligions,
+                enabledSignificances = enabledSignificances,
+                mutedHolidayKeys = mutedKeys
             ).firstOrNull {
                 it.holiday.canonicalPreferenceKey() !in prefs.hiddenHolidayKeys
             }
@@ -1458,6 +1486,128 @@ class CalendarViewModel(
                 )
             )
 
+    // 6. Panchak, Bhadra & Gandmool Alert Tracker
+    val panchakBhadraAlertsEnabled: StateFlow<Boolean> = guestStore.panchakBhadraAlertsEnabledFlow
+
+    val panchakBhadraReport: StateFlow<PanchakBhadraGandmoolReport> =
+        combine(
+            _selectedDate,
+            selectedLanguage,
+            _selectedState,
+            _locationAnchor
+        ) { date, lang, state, anchor ->
+            PanchakBhadraGandmoolEngine.computeReport(
+                startYear = date.year,
+                startMonthOneBased = date.month,
+                startDay = date.day,
+                daysToScan = 30,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                PanchakBhadraGandmoolEngine.computeReport(
+                    startYear = today.year,
+                    startMonthOneBased = today.month,
+                    startDay = today.day,
+                    daysToScan = 30,
+                    language = initialLanguage,
+                    state = initialState
+                )
+            )
+
+    // 7. Shraddha, Pitru Paksha & Tarpan Vidhi Planner
+    private val _pitruScheduleYear = MutableStateFlow(today.year)
+    val pitruScheduleYear: StateFlow<Int> = _pitruScheduleYear.asStateFlow()
+    val checkedTarpanStepIds: StateFlow<Set<String>> = guestStore.checkedTarpanStepIdsFlow
+
+    val pitruPakshaSchedule: StateFlow<PitruPakshaYearlySchedule> =
+        combine(
+            _pitruScheduleYear,
+            _systemDateTick,
+            selectedLanguage,
+            _selectedState,
+            _locationAnchor
+        ) { targetYear, refDate, lang, state, anchor ->
+            ShraddhaPitruPakshaEngine.computeScheduleForYear(
+                targetYear = targetYear,
+                referenceYear = refDate.year,
+                referenceMonthOneBased = refDate.month,
+                referenceDay = refDate.day,
+                language = lang,
+                state = state,
+                latitude = anchor.latitude,
+                longitude = anchor.longitude
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                ShraddhaPitruPakshaEngine.computeScheduleForYear(
+                    targetYear = today.year,
+                    referenceYear = today.year,
+                    referenceMonthOneBased = today.month,
+                    referenceDay = today.day,
+                    language = initialLanguage,
+                    state = initialState
+                )
+            )
+
+    // 8. Festival & Samagri Budget + Guest RSVP Organizer
+    val festivalPlanProjects: StateFlow<List<FestivalPlanProject>> = guestStore.festivalPlanProjectsFlow
+
+    // 9. Interactive Daily Sankalp & Panchang Quiz
+    val quizProgress: StateFlow<QuizLearningProgress> = guestStore.quizProgressFlow
+
+    val dailyQuizSet: StateFlow<DailyPanchangQuizSet> =
+        combine(
+            _systemDateTick,
+            currentDatePanchang,
+            allStateHolidaysForYear,
+            _selectedState,
+            selectedLanguage,
+            _useNativeNumerals
+        ) { args ->
+            val refDate = args[0] as CalendarDate
+            val curPanchang = args[1] as PanchangInfo
+            @Suppress("UNCHECKED_CAST")
+            val stateHolidays = args[2] as List<HolidayRecord>
+            val state = args[3] as IndianState
+            val lang = args[4] as IndianLanguage
+            val nativeNum = args[5] as Boolean
+            PanchangQuizEngine.generateDailyQuiz(
+                year = refDate.year,
+                monthOneBased = refDate.month,
+                day = refDate.day,
+                panchang = curPanchang,
+                upcomingHolidays = stateHolidays,
+                state = state,
+                language = lang,
+                useNativeNumerals = nativeNum
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                PanchangQuizEngine.generateDailyQuiz(
+                    year = today.year,
+                    monthOneBased = today.month,
+                    day = today.day,
+                    panchang = initialTodayPanchang,
+                    upcomingHolidays = HolidayDatabase.forStateAndYear(initialState, today.year),
+                    state = initialState,
+                    language = initialLanguage,
+                    useNativeNumerals = guestStore.getUseNativeNumerals()
+                )
+            )
+
     private var aiPanchangJob: Job? = null
     private var startupAutoSyncJob: Job? = null
     private var lastAiPanchangKey: String? = null
@@ -1495,7 +1645,16 @@ class CalendarViewModel(
         val odiaEnabled = odiaStore.currentState().autoUpdateEnabled && autoSyncCfg.autoUpdateEnabled
         val appAutoUpdate = autoSyncCfg.autoUpdateEnabled
 
+        guestStore.rolloverQuizDateIfNeeded(today.toIso())
         viewModelScope.launch(Dispatchers.IO) {
+            val upcomingForSeed = HolidayDatabase.upcomingHolidaysWithinDays(
+                fromCalendar = Calendar.getInstance(),
+                withinDays = 120,
+                state = initialState
+            ).map { it.holiday }
+            guestStore.seedFestivalPlansIfEmpty(
+                FestivalBudgetRsvpEngine.createSeededDefaults(upcomingForSeed, initialLanguage)
+            )
             FestivalNotificationHelper.createNotificationChannel(appContext)
             FestivalAlertScheduler.syncPeriodicSchedule(appContext, alertsEnabled)
             MuhuratAlertScheduler.syncPeriodicSchedule(appContext, muhuratAlertsEnabled)
@@ -1902,8 +2061,72 @@ class CalendarViewModel(
             leadDays = _notificationLeadDays.value,
             regionalOnly = _regionalOnlyAlerts.value
         )
-        FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
+        FestivalAlertScheduler.syncPeriodicSchedule(
+            context = appContext,
+            enabled = _notificationsEnabled.value,
+            targetHourOfDay = _notificationHour.value,
+            targetMinute = _notificationMinute.value
+        )
         syncTimedAuspiciousPushesAndTopics()
+    }
+
+    fun setNotificationTime(hourOfDay: Int, minute: Int) {
+        val safeHour = hourOfDay.coerceIn(4, 21)
+        val safeMinute = minute.coerceIn(0, 59)
+        _notificationHour.value = safeHour
+        _notificationMinute.value = safeMinute
+        guestStore.saveNotificationTime(safeHour, safeMinute)
+        FestivalAlertScheduler.syncPeriodicSchedule(
+            context = appContext,
+            enabled = _notificationsEnabled.value,
+            targetHourOfDay = safeHour,
+            targetMinute = safeMinute
+        )
+    }
+
+    fun toggleNotificationSignificance(significance: CulturalSignificance) {
+        val updated = _notificationSignificances.value.toMutableSet().apply {
+            if (!add(significance)) remove(significance)
+        }
+        setNotificationSignificances(updated)
+    }
+
+    fun setNotificationSignificances(significances: Set<CulturalSignificance>) {
+        val nonEmpty = if (significances.isEmpty()) CulturalSignificance.entries.toSet() else significances
+        _notificationSignificances.value = nonEmpty
+        guestStore.saveNotificationSignificances(nonEmpty)
+        FestivalAlertScheduler.syncPeriodicSchedule(
+            context = appContext,
+            enabled = _notificationsEnabled.value,
+            targetHourOfDay = _notificationHour.value,
+            targetMinute = _notificationMinute.value
+        )
+    }
+
+    fun toggleMutedHolidayAlert(holiday: HolidayRecord) {
+        val key = holiday.canonicalPreferenceKey()
+        val updated = _mutedHolidayAlertKeys.value.toMutableSet().apply {
+            if (!add(key)) remove(key)
+        }
+        _mutedHolidayAlertKeys.value = updated
+        guestStore.saveMutedHolidayAlertKeys(updated)
+        FestivalAlertScheduler.syncPeriodicSchedule(
+            context = appContext,
+            enabled = _notificationsEnabled.value,
+            targetHourOfDay = _notificationHour.value,
+            targetMinute = _notificationMinute.value
+        )
+    }
+
+    fun unmuteAllHolidayAlerts() {
+        _mutedHolidayAlertKeys.value = emptySet()
+        guestStore.saveMutedHolidayAlertKeys(emptySet())
+        FestivalAlertScheduler.syncPeriodicSchedule(
+            context = appContext,
+            enabled = _notificationsEnabled.value,
+            targetHourOfDay = _notificationHour.value,
+            targetMinute = _notificationMinute.value
+        )
     }
 
     fun toggleNotificationReligion(religion: HolidayReligion) {
@@ -1916,7 +2139,12 @@ class CalendarViewModel(
     fun setNotificationReligions(religions: Set<HolidayReligion>) {
         _notificationReligions.value = religions
         guestStore.saveNotificationReligions(religions)
-        FestivalAlertScheduler.syncPeriodicSchedule(appContext, _notificationsEnabled.value)
+        FestivalAlertScheduler.syncPeriodicSchedule(
+            context = appContext,
+            enabled = _notificationsEnabled.value,
+            targetHourOfDay = _notificationHour.value,
+            targetMinute = _notificationMinute.value
+        )
     }
 
     fun triggerImmediateFestivalAlertCheck() {
@@ -3013,6 +3241,7 @@ class CalendarViewModel(
             it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE)
         }
         guestStore.rolloverJapamalaDateIfNeeded(nowIso)
+        guestStore.rolloverQuizDateIfNeeded(nowIso)
 
         syncSmartFeaturesSnapshotNow(force = false)
 
@@ -3773,6 +4002,89 @@ class CalendarViewModel(
                 longitude = anchor.longitude
             )
         }
+    }
+
+    // --- Panchak, Bhadra & Gandmool Alert Actions ---
+
+    fun togglePanchakBhadraAlerts(enabled: Boolean) {
+        guestStore.setPanchakBhadraAlertsEnabled(enabled)
+        PanchangAppWidgetProvider.refreshAllWidgets(appContext)
+        _actionMessage.value = if (enabled) {
+            "Panchak, Bhadra & Gandmool caution auto-alerts enabled"
+        } else {
+            "Panchak & Bhadra caution notifications paused"
+        }
+    }
+
+    // --- Shraddha & Pitru Paksha Actions ---
+
+    fun selectPitruScheduleYear(year: Int) {
+        _pitruScheduleYear.value = year.coerceIn(2024, 2030)
+    }
+
+    fun toggleTarpanStepChecked(stepId: String) {
+        guestStore.toggleTarpanStepChecked(stepId)
+    }
+
+    // --- Festival & Samagri Budget + Guest RSVP Actions ---
+
+    fun createOrUpdateFestivalPlan(project: FestivalPlanProject) {
+        guestStore.addOrUpdateFestivalPlan(project)
+        _actionMessage.value = "Saved festival plan: ${project.title}"
+    }
+
+    fun addFestivalBudgetItem(
+        projectId: String,
+        name: String,
+        category: BudgetItemCategory,
+        plannedInr: Int,
+        assignedTo: String
+    ) {
+        guestStore.addBudgetLineItem(projectId, name, category, plannedInr, assignedTo)
+    }
+
+    fun toggleFestivalBudgetItemPurchased(projectId: String, itemId: String) {
+        guestStore.toggleBudgetItemPurchased(projectId, itemId)
+    }
+
+    fun deleteFestivalBudgetItem(projectId: String, itemId: String) {
+        guestStore.deleteBudgetItem(projectId, itemId)
+    }
+
+    fun addFestivalGuestRsvp(
+        projectId: String,
+        name: String,
+        guestCount: Int,
+        dietaryPref: GuestDietaryPref,
+        note: String = ""
+    ) {
+        guestStore.addGuestRsvp(projectId, name, guestCount, dietaryPref, note)
+    }
+
+    fun cycleFestivalGuestRsvpStatus(projectId: String, guestId: String) {
+        guestStore.cycleGuestRsvpStatus(projectId, guestId)
+    }
+
+    fun deleteFestivalGuestRsvp(projectId: String, guestId: String) {
+        guestStore.deleteGuestRsvp(projectId, guestId)
+    }
+
+    // --- Interactive Daily Panchang Quiz Actions ---
+
+    fun submitDailyQuizAnswer(
+        questionIndex: Int,
+        optionIndex: Int,
+        totalQuestions: Int,
+        isCorrect: Boolean
+    ) {
+        val todayIso = CalendarDate.today().toIso()
+        guestStore.submitQuizAnswer(
+            todayIso = todayIso,
+            questionIndex = questionIndex,
+            optionIndex = optionIndex,
+            totalQuestions = totalQuestions,
+            isCorrect = isCorrect
+        )
     }
 
     /**

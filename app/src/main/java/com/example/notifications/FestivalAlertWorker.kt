@@ -59,6 +59,8 @@ class FestivalAlertWorker(
         val leadDays = store.getNotificationLeadDays()
         val regionalOnly = store.getRegionalOnlyAlerts()
         val enabledReligions = store.getNotificationReligions()
+        val enabledSignificances = store.getNotificationSignificances()
+        val mutedHolidayKeys = store.getMutedHolidayAlertKeys()
         val hiddenKeys = HolidayVisibilityStore(applicationContext).stateFlow.value.hiddenHolidayKeys
         val now = Calendar.getInstance()
 
@@ -107,7 +109,9 @@ class FestivalAlertWorker(
             withinDays = leadDays,
             state = activeState,
             regionalOnly = regionalOnly,
-            enabledReligions = enabledReligions
+            enabledReligions = enabledReligions,
+            enabledSignificances = enabledSignificances,
+            mutedHolidayKeys = mutedHolidayKeys
         ).filterNot { it.holiday.canonicalPreferenceKey() in hiddenKeys }
 
         val candidates = if (upcomingInWindow.isNotEmpty()) {
@@ -119,7 +123,9 @@ class FestivalAlertWorker(
                     withinDays = 365,
                     state = activeState,
                     regionalOnly = regionalOnly,
-                    enabledReligions = enabledReligions
+                    enabledReligions = enabledReligions,
+                    enabledSignificances = enabledSignificances,
+                    mutedHolidayKeys = mutedHolidayKeys
                 ).firstOrNull { it.holiday.canonicalPreferenceKey() !in hiddenKeys }
             )
         } else {

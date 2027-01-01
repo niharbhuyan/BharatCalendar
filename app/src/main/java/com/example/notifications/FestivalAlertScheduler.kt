@@ -19,17 +19,26 @@ object FestivalAlertScheduler {
     const val UNIQUE_PERIODIC_WORK_NAME = "bharat_festival_alerts_periodic"
     const val UNIQUE_IMMEDIATE_WORK_NAME = "bharat_festival_alerts_immediate"
 
-    fun syncPeriodicSchedule(context: Context, enabled: Boolean) {
+    fun syncPeriodicSchedule(
+        context: Context,
+        enabled: Boolean,
+        targetHourOfDay: Int? = null,
+        targetMinute: Int? = null
+    ) {
         val workManager = WorkManager.getInstance(context.applicationContext)
         if (!enabled || !FestivalNotificationHelper.hasNotificationPermission(context)) {
             workManager.cancelUniqueWork(UNIQUE_PERIODIC_WORK_NAME)
             return
         }
 
+        val store = com.example.data.local.GuestCalendarStore(context.applicationContext)
+        val hour = (targetHourOfDay ?: store.getNotificationHour()).coerceIn(4, 21)
+        val minute = (targetMinute ?: store.getNotificationMinute()).coerceIn(0, 59)
+
         val initialDelayMs = DailyPanchangNotificationScheduler.computeInitialDelayMillis(
             now = java.util.Calendar.getInstance(),
-            targetHourOfDay = 7,
-            targetMinute = 30
+            targetHourOfDay = hour,
+            targetMinute = minute
         )
 
         val constraints = Constraints.Builder()

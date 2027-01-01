@@ -62,6 +62,7 @@ internal fun BharatTabContentHost(
             onShowOdiaCalendarsChange = onShowOdiaCalendarsChange,
             onOpenPrimaryTab = onOpenPrimaryTab,
             onTriggerLocationDetect = onTriggerLocationDetect,
+            onRunWithNotificationPermission = onRunWithNotificationPermission,
             onOpenOtherLanguages = onOpenOtherLanguages,
             onOpenAllLanguagesPanjikas = onOpenAllLanguagesPanjikas
         )
@@ -196,6 +197,14 @@ private fun CalendarTabRoute(
     val isTestingAuspiciousPush by calendarViewModel.isTestingAuspiciousPush.collectAsStateWithLifecycle()
     val personalizedDayScore by calendarViewModel.personalizedDayScore.collectAsStateWithLifecycle()
     val smartFeaturesAutoState by calendarViewModel.smartFeaturesAutoState.collectAsStateWithLifecycle()
+    val panchakBhadraReport by calendarViewModel.panchakBhadraReport.collectAsStateWithLifecycle()
+    val panchakBhadraAlertsEnabled by calendarViewModel.panchakBhadraAlertsEnabled.collectAsStateWithLifecycle()
+    val pitruScheduleYear by calendarViewModel.pitruScheduleYear.collectAsStateWithLifecycle()
+    val pitruPakshaSchedule by calendarViewModel.pitruPakshaSchedule.collectAsStateWithLifecycle()
+    val checkedTarpanStepIds by calendarViewModel.checkedTarpanStepIds.collectAsStateWithLifecycle()
+    val festivalPlanProjects by calendarViewModel.festivalPlanProjects.collectAsStateWithLifecycle()
+    val dailyQuizSet by calendarViewModel.dailyQuizSet.collectAsStateWithLifecycle()
+    val quizProgress by calendarViewModel.quizProgress.collectAsStateWithLifecycle()
     val abhijitPushEnabled = com.example.notifications.AuspiciousPushWindow.ABHIJIT_MUHURAT in enabledAuspiciousPushWindows
 
     CalendarScreen(
@@ -434,6 +443,33 @@ private fun CalendarTabRoute(
         onSyncFamilyEventToReminders = calendarViewModel::syncFamilyEventToPersonalReminder,
         personalizedDayScore = personalizedDayScore,
         smartFeaturesAutoState = smartFeaturesAutoState,
+        panchakBhadraReport = panchakBhadraReport,
+        panchakBhadraAlertsEnabled = panchakBhadraAlertsEnabled,
+        onTogglePanchakBhadraAlerts = { enabled ->
+            if (enabled) {
+                onRunWithNotificationPermission {
+                    calendarViewModel.togglePanchakBhadraAlerts(true)
+                }
+            } else {
+                calendarViewModel.togglePanchakBhadraAlerts(false)
+            }
+        },
+        pitruScheduleYear = pitruScheduleYear,
+        pitruPakshaSchedule = pitruPakshaSchedule,
+        checkedTarpanStepIds = checkedTarpanStepIds,
+        onSelectPitruScheduleYear = calendarViewModel::selectPitruScheduleYear,
+        onToggleTarpanStep = calendarViewModel::toggleTarpanStepChecked,
+        festivalPlanProjects = festivalPlanProjects,
+        onCreateFestivalPlan = calendarViewModel::createOrUpdateFestivalPlan,
+        onAddFestivalBudgetItem = calendarViewModel::addFestivalBudgetItem,
+        onToggleFestivalBudgetItem = calendarViewModel::toggleFestivalBudgetItemPurchased,
+        onDeleteFestivalBudgetItem = calendarViewModel::deleteFestivalBudgetItem,
+        onAddFestivalGuest = calendarViewModel::addFestivalGuestRsvp,
+        onCycleFestivalGuestStatus = calendarViewModel::cycleFestivalGuestRsvpStatus,
+        onDeleteFestivalGuest = calendarViewModel::deleteFestivalGuestRsvp,
+        dailyQuizSet = dailyQuizSet,
+        quizProgress = quizProgress,
+        onSubmitQuizAnswer = calendarViewModel::submitDailyQuizAnswer,
         onOpenChoghadiyaHora = onOpenChoghadiyaHora,
         onOpenKundliMatching = onOpenKundliMatching
     )
@@ -447,6 +483,7 @@ private fun FestivalsTabRoute(
     onShowOdiaCalendarsChange: (Boolean) -> Unit,
     onOpenPrimaryTab: (AppTab) -> Unit,
     onTriggerLocationDetect: (Boolean) -> Unit,
+    onRunWithNotificationPermission: (() -> Unit) -> Unit,
     onOpenOtherLanguages: () -> Unit,
     onOpenAllLanguagesPanjikas: () -> Unit
 ) {
@@ -488,6 +525,15 @@ private fun FestivalsTabRoute(
     val resolvedLunarAnniversaries by calendarViewModel.resolvedLunarAnniversaries.collectAsStateWithLifecycle()
     val eventsState by calendarViewModel.eventsState.collectAsStateWithLifecycle()
     val personalEvents = (eventsState as? com.example.viewmodel.FirestoreUiState.Success)?.data.orEmpty()
+    val notificationsEnabled by calendarViewModel.notificationsEnabled.collectAsStateWithLifecycle()
+    val notificationLeadDays by calendarViewModel.notificationLeadDays.collectAsStateWithLifecycle()
+    val notificationHour by calendarViewModel.notificationHour.collectAsStateWithLifecycle()
+    val notificationMinute by calendarViewModel.notificationMinute.collectAsStateWithLifecycle()
+    val regionalOnlyAlerts by calendarViewModel.regionalOnlyAlerts.collectAsStateWithLifecycle()
+    val notificationReligions by calendarViewModel.notificationReligions.collectAsStateWithLifecycle()
+    val notificationSignificances by calendarViewModel.notificationSignificances.collectAsStateWithLifecycle()
+    val mutedHolidayAlertKeys by calendarViewModel.mutedHolidayAlertKeys.collectAsStateWithLifecycle()
+    val isCheckingAlerts by calendarViewModel.isCheckingAlerts.collectAsStateWithLifecycle()
 
     FestivalsScreen(
         language = language,
@@ -708,7 +754,44 @@ private fun FestivalsTabRoute(
             )
         },
         lunarAnniversaries = resolvedLunarAnniversaries,
-        personalEvents = personalEvents
+        personalEvents = personalEvents,
+        notificationsEnabled = notificationsEnabled,
+        notificationLeadDays = notificationLeadDays,
+        notificationHour = notificationHour,
+        notificationMinute = notificationMinute,
+        regionalOnlyAlerts = regionalOnlyAlerts,
+        notificationReligions = notificationReligions,
+        notificationSignificances = notificationSignificances,
+        mutedHolidayAlertKeys = mutedHolidayAlertKeys,
+        isCheckingAlerts = isCheckingAlerts,
+        nextUpcomingFestival = nextUpcomingFestival,
+        onToggleNotifications = { enabled ->
+            if (enabled) {
+                onRunWithNotificationPermission {
+                    calendarViewModel.updateNotificationSettings(enabled = true)
+                }
+            } else {
+                calendarViewModel.updateNotificationSettings(enabled = false)
+            }
+        },
+        onSelectNotificationLeadDays = { days ->
+            calendarViewModel.updateNotificationSettings(leadDays = days)
+        },
+        onSelectNotificationTime = calendarViewModel::setNotificationTime,
+        onToggleRegionalOnlyAlerts = { regionalOnly ->
+            calendarViewModel.updateNotificationSettings(regionalOnly = regionalOnly)
+        },
+        onToggleNotificationReligion = calendarViewModel::toggleNotificationReligion,
+        onSetNotificationReligions = calendarViewModel::setNotificationReligions,
+        onToggleNotificationSignificance = calendarViewModel::toggleNotificationSignificance,
+        onSetNotificationSignificances = calendarViewModel::setNotificationSignificances,
+        onToggleMutedHolidayAlert = calendarViewModel::toggleMutedHolidayAlert,
+        onUnmuteAllHolidayAlerts = calendarViewModel::unmuteAllHolidayAlerts,
+        onCheckAlertsNow = {
+            onRunWithNotificationPermission {
+                calendarViewModel.triggerImmediateFestivalAlertCheck()
+            }
+        }
     )
 }
 
@@ -1275,6 +1358,10 @@ private fun SettingsTabRoute(
     val notificationLeadDays by calendarViewModel.notificationLeadDays.collectAsStateWithLifecycle()
     val regionalOnlyAlerts by calendarViewModel.regionalOnlyAlerts.collectAsStateWithLifecycle()
     val notificationReligions by calendarViewModel.notificationReligions.collectAsStateWithLifecycle()
+    val notificationHour by calendarViewModel.notificationHour.collectAsStateWithLifecycle()
+    val notificationMinute by calendarViewModel.notificationMinute.collectAsStateWithLifecycle()
+    val notificationSignificances by calendarViewModel.notificationSignificances.collectAsStateWithLifecycle()
+    val mutedHolidayAlertKeys by calendarViewModel.mutedHolidayAlertKeys.collectAsStateWithLifecycle()
     val isCheckingAlerts by calendarViewModel.isCheckingAlerts.collectAsStateWithLifecycle()
     val nextUpcomingFestival by calendarViewModel.nextUpcomingFestival.collectAsStateWithLifecycle()
     val isSyncingCloud by calendarViewModel.isSyncingCloud.collectAsStateWithLifecycle()
@@ -1309,6 +1396,10 @@ private fun SettingsTabRoute(
         notificationLeadDays = notificationLeadDays,
         regionalOnlyAlerts = regionalOnlyAlerts,
         notificationReligions = notificationReligions,
+        notificationHour = notificationHour,
+        notificationMinute = notificationMinute,
+        notificationSignificances = notificationSignificances,
+        mutedHolidaysCount = mutedHolidayAlertKeys.size,
         isCheckingAlerts = isCheckingAlerts,
         nextUpcomingFestival = nextUpcomingFestival,
         isSignedIn = calendarViewModel.isSignedIn,
@@ -1335,11 +1426,15 @@ private fun SettingsTabRoute(
         onSelectNotificationLeadDays = { days ->
             calendarViewModel.updateNotificationSettings(leadDays = days)
         },
+        onSelectNotificationTime = calendarViewModel::setNotificationTime,
         onToggleRegionalOnlyAlerts = { regionalOnly ->
             calendarViewModel.updateNotificationSettings(regionalOnly = regionalOnly)
         },
         onToggleNotificationReligion = calendarViewModel::toggleNotificationReligion,
         onSetNotificationReligions = calendarViewModel::setNotificationReligions,
+        onToggleNotificationSignificance = calendarViewModel::toggleNotificationSignificance,
+        onSetNotificationSignificances = calendarViewModel::setNotificationSignificances,
+        onUnmuteAllHolidayAlerts = calendarViewModel::unmuteAllHolidayAlerts,
         onCheckAlertsNow = {
             onRunWithNotificationPermission {
                 calendarViewModel.triggerImmediateFestivalAlertCheck()

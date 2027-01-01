@@ -24,6 +24,7 @@ import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAdLoa
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class AdMobRuntimeStatus(
     val isSdkInitialized: Boolean = false,
@@ -52,9 +54,16 @@ data class AdMobRuntimeStatus(
 object BharatAdsManager {
     private const val TAG = "BharatAdsManager"
 
+    private val STALE_VARIATIONS_SEED_NAMES = setOf(
+        "variations_seed",
+        "variations_seed_new",
+        "variations_stamp"
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sdkInitStarted = AtomicBoolean(false)
     private val isShowingFullScreenAd = AtomicBoolean(false)
+    private val seedSanitized = AtomicBoolean(false)
 
     private val _status = MutableStateFlow(AdMobRuntimeStatus())
     val status: StateFlow<AdMobRuntimeStatus> = _status.asStateFlow()
@@ -72,6 +81,45 @@ object BharatAdsManager {
 
     fun initializeWithConsent(activity: Activity) {
         val appContext = activity.applicationContext
+        scope.launch {
+            if (seedSanitized.compareAndSet(false, true)) {
+                withContext(Dispatchers.IO) {
+                    sanitizeStaleWebViewSeedFiles(appContext)
+                }
+            }
+            if (activity.isFinishing || activity.isDestroyed) return@launch
+            runUmpAndStartAds(activity, appContext)
+        }
+    }
+
+    /**
+     * Removes corrupted or unsigned Chromium WebView variations_seed files in the app's
+     * dataDir before WebView-backed AdMob/UMP components initialize, preventing
+     * `variations_seed_loader.cc: Seed missing signature` failures from stale seed caches.
+     */
+    internal fun sanitizeStaleWebViewSeedFiles(context: Context): Int {
+        var deletedCount = 0
+        runCatching {
+            val dataDir = context.applicationContext?.dataDir ?: context.dataDir ?: return 0
+            val webViewDirs = dataDir.listFiles { file ->
+                file.isDirectory && (file.name == "app_webview" || file.name.startsWith("app_webview_"))
+            }.orEmpty()
+
+            webViewDirs.forEach { dir ->
+                STALE_VARIATIONS_SEED_NAMES.forEach { seedName ->
+                    val seedFile = File(dir, seedName)
+                    if (seedFile.isFile && seedFile.delete()) {
+                        deletedCount++
+                    }
+                }
+            }
+        }.onFailure { err ->
+            Log.d(TAG, "Skipped WebView variations seed cleanup: ${err.message}")
+        }
+        return deletedCount
+    }
+
+    private fun runUmpAndStartAds(activity: Activity, appContext: Context) {
         runCatching {
             val consentInformation = UserMessagingPlatform.getConsentInformation(activity)
             val params = ConsentRequestParameters.Builder()

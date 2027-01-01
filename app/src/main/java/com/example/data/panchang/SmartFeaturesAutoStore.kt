@@ -15,12 +15,16 @@ data class SmartFeaturesAutoState(
     val recommendedAartiId: String = "ganesh_aarti",
     val recommendedAartiTitle: String = "Ganesh Aarti · Sukhkarta Dukhharta",
     val upcomingLunarTithiAlertIso: String = "",
-    val upcomingLunarTithiSummary: String = ""
+    val upcomingLunarTithiSummary: String = "",
+    val cautionHeadline: String = "Clear · No Panchak/Bhadra/Gandmool",
+    val pitruPakshaSummary: String = "",
+    val dailyQuizSyncedIso: String = ""
 )
 
 /**
  * Persists daily auto-updated insights from AppDailyAutoSyncWorker for Personalized Day Score
- * (Tarabala/Chandrabala/Panchak/Bhadra), daily recommended Aarti, and Lunar Tithi alerts.
+ * (Tarabala/Chandrabala/Panchak/Bhadra), daily recommended Aarti, Lunar Tithi alerts,
+ * Panchak/Bhadra/Gandmool caution tracking, Pitru Paksha status, and Daily Quiz refreshes.
  */
 class SmartFeaturesAutoStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -33,7 +37,10 @@ class SmartFeaturesAutoStore(context: Context) {
         dateIso: String,
         personalScoreReport: PersonalizedDayScoreReport,
         recommendedTrack: DevotionalAartiTrack,
-        nextLunarAlertSummary: String = ""
+        nextLunarAlertSummary: String = "",
+        cautionHeadline: String = "Clear · No Panchak/Bhadra/Gandmool",
+        pitruPakshaSummary: String = "",
+        dailyQuizSyncedIso: String = dateIso
     ) {
         prefs.edit()
             .putString(KEY_LAST_DATE_ISO, dateIso)
@@ -45,6 +52,9 @@ class SmartFeaturesAutoStore(context: Context) {
             .putString(KEY_AARTI_ID, recommendedTrack.id)
             .putString(KEY_AARTI_TITLE, recommendedTrack.title)
             .putString(KEY_LUNAR_SUMMARY, nextLunarAlertSummary)
+            .putString(KEY_CAUTION_HEADLINE, cautionHeadline)
+            .putString(KEY_PITRU_SUMMARY, pitruPakshaSummary)
+            .putString(KEY_QUIZ_SYNCED_ISO, dailyQuizSyncedIso)
             .apply()
         _state.value = readState()
     }
@@ -54,6 +64,22 @@ class SmartFeaturesAutoStore(context: Context) {
 
     fun markLunarAlertDispatched(dateIso: String) {
         prefs.edit().putString(KEY_LUNAR_ALERT_DATE_ISO, dateIso).apply()
+        _state.value = readState()
+    }
+
+    fun wasCautionAlertDispatchedToday(dateIso: String): Boolean =
+        prefs.getString(KEY_CAUTION_ALERT_DATE_ISO, "") == dateIso
+
+    fun markCautionAlertDispatched(dateIso: String) {
+        prefs.edit().putString(KEY_CAUTION_ALERT_DATE_ISO, dateIso).apply()
+        _state.value = readState()
+    }
+
+    fun wasPitruAlertDispatchedToday(dateIso: String): Boolean =
+        prefs.getString(KEY_PITRU_ALERT_DATE_ISO, "") == dateIso
+
+    fun markPitruAlertDispatched(dateIso: String) {
+        prefs.edit().putString(KEY_PITRU_ALERT_DATE_ISO, dateIso).apply()
         _state.value = readState()
     }
 
@@ -67,7 +93,10 @@ class SmartFeaturesAutoStore(context: Context) {
         recommendedAartiId = prefs.getString(KEY_AARTI_ID, "ganesh_aarti").orEmpty(),
         recommendedAartiTitle = prefs.getString(KEY_AARTI_TITLE, "Ganesh Aarti · Sukhkarta Dukhharta").orEmpty(),
         upcomingLunarTithiAlertIso = prefs.getString(KEY_LUNAR_ALERT_DATE_ISO, "").orEmpty(),
-        upcomingLunarTithiSummary = prefs.getString(KEY_LUNAR_SUMMARY, "").orEmpty()
+        upcomingLunarTithiSummary = prefs.getString(KEY_LUNAR_SUMMARY, "").orEmpty(),
+        cautionHeadline = prefs.getString(KEY_CAUTION_HEADLINE, "Clear · No Panchak/Bhadra/Gandmool").orEmpty(),
+        pitruPakshaSummary = prefs.getString(KEY_PITRU_SUMMARY, "").orEmpty(),
+        dailyQuizSyncedIso = prefs.getString(KEY_QUIZ_SYNCED_ISO, "").orEmpty()
     )
 
     companion object {
@@ -82,5 +111,10 @@ class SmartFeaturesAutoStore(context: Context) {
         private const val KEY_AARTI_TITLE = "smart_aarti_title"
         private const val KEY_LUNAR_ALERT_DATE_ISO = "smart_lunar_alert_date_iso"
         private const val KEY_LUNAR_SUMMARY = "smart_lunar_summary"
+        private const val KEY_CAUTION_HEADLINE = "smart_caution_headline"
+        private const val KEY_CAUTION_ALERT_DATE_ISO = "smart_caution_alert_date_iso"
+        private const val KEY_PITRU_SUMMARY = "smart_pitru_summary"
+        private const val KEY_PITRU_ALERT_DATE_ISO = "smart_pitru_alert_date_iso"
+        private const val KEY_QUIZ_SYNCED_ISO = "smart_quiz_synced_iso"
     }
 }

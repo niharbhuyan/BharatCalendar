@@ -167,6 +167,33 @@ class PanchangAppWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_yoga_karana, snapshot.yogaKaranaLine)
 
+            if (snapshot.horaBadgeText.isNotBlank() || snapshot.panchakBhadraBadgeText.isNotBlank()) {
+                views.setTextViewText(R.id.widget_hora_pill, snapshot.horaBadgeText)
+                views.setTextViewText(R.id.widget_caution_pill, snapshot.panchakBhadraBadgeText)
+                views.setInt(
+                    R.id.widget_caution_pill,
+                    "setBackgroundResource",
+                    if (snapshot.isCautionActive) R.drawable.widget_rahu_bg else R.drawable.widget_muhurat_bg
+                )
+                views.setViewVisibility(
+                    R.id.widget_status_pills_row,
+                    if (layoutState.showYogaKarana) View.VISIBLE else View.GONE
+                )
+            } else {
+                views.setViewVisibility(R.id.widget_status_pills_row, View.GONE)
+            }
+
+            if (snapshot.liveProgressLabel.isNotBlank()) {
+                views.setTextViewText(R.id.widget_rahu_status_label, snapshot.liveProgressLabel)
+                views.setProgressBar(R.id.widget_rahu_progress, 100, snapshot.liveProgressPercent, false)
+                views.setViewVisibility(
+                    R.id.widget_rahu_progress_row,
+                    if (layoutState.showYogaKarana) View.VISIBLE else View.GONE
+                )
+            } else {
+                views.setViewVisibility(R.id.widget_rahu_progress_row, View.GONE)
+            }
+
             if (layoutState.showTimingsRow) {
                 views.setTextViewText(R.id.widget_abhijit_muhurat, snapshot.abhijitMuhuratLine)
                 views.setTextViewText(R.id.widget_rahu_kaal, snapshot.rahuKaalLine)

@@ -1031,9 +1031,11 @@ object HolidayDatabase {
         withinDays: Int,
         state: IndianState,
         regionalOnly: Boolean = false,
-        enabledReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet()
+        enabledReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet(),
+        enabledSignificances: Set<CulturalSignificance> = CulturalSignificance.entries.toSet(),
+        mutedHolidayKeys: Set<String> = emptySet()
     ): List<UpcomingHoliday> {
-        if (enabledReligions.isEmpty()) return emptyList()
+        if (enabledReligions.isEmpty() || enabledSignificances.isEmpty()) return emptyList()
         val safeDays = withinDays.coerceIn(0, 365)
         val cursor = (fromCalendar.clone() as java.util.Calendar).apply {
             set(java.util.Calendar.HOUR_OF_DAY, 0)
@@ -1057,6 +1059,8 @@ object HolidayDatabase {
         for (holiday in allHolidays) {
             if (holiday.year !in minYear..maxYear) continue
             if (holiday.religion !in enabledReligions) continue
+            if (holiday.significance !in enabledSignificances) continue
+            if (holiday.canonicalPreferenceKey() in mutedHolidayKeys) continue
             if (!holiday.isApplicableTo(state)) continue
             if (regionalOnly && state != IndianState.ALL_INDIA && holiday.isPanIndia()) continue
             val offset = offsetByDateKey[holiday.year * 10000 + holiday.month * 100 + holiday.day]
@@ -1071,12 +1075,16 @@ object HolidayDatabase {
         fromCalendar: java.util.Calendar,
         state: IndianState,
         regionalOnly: Boolean = false,
-        enabledReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet()
+        enabledReligions: Set<HolidayReligion> = HolidayReligion.entries.toSet(),
+        enabledSignificances: Set<CulturalSignificance> = CulturalSignificance.entries.toSet(),
+        mutedHolidayKeys: Set<String> = emptySet()
     ): UpcomingHoliday? = upcomingHolidaysWithinDays(
         fromCalendar = fromCalendar,
         withinDays = 365,
         state = state,
         regionalOnly = regionalOnly,
-        enabledReligions = enabledReligions
+        enabledReligions = enabledReligions,
+        enabledSignificances = enabledSignificances,
+        mutedHolidayKeys = mutedHolidayKeys
     ).firstOrNull()
 }

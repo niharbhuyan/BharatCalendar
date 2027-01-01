@@ -176,6 +176,146 @@ object FestivalNotificationHelper {
                 timedPushChannelName = "ଅଭିଜିତ ମୁହୂର୍ତ୍ତ ଓ ଶୁଭ ସମୟ ପୁଶ୍ ଆଲର୍ଟ",
                 personalEventChannelName = "ବ୍ୟକ୍ତିଗତ କାର୍ଯ୍ୟକ୍ରମ ସ୍ମାରକୀ"
             )
+            "ml" -> LocalizedFcmChannelLabels(
+                groupName = "ഉത്സവങ്ങളും ദിനപഞ്ചാംഗവും",
+                festivalChannelName = "ഉത്സവ ഓർമ്മപ്പെടുത്തലുകൾ",
+                festivalChannelDescription = "നിങ്ങളുടെ സംസ്ഥാനത്തിനും ഭാഷയ്ക്കും അനുസരിച്ച് ഉത്സവങ്ങളുടെയും പ്രാദേശിക അവധികളുടെയും അറിയിപ്പുകൾ.",
+                dailyPanchangChannelName = "ദൈനംദിന പഞ്ചാംഗം",
+                dailyPanchangChannelDescription = "തിഥി, നക്ഷത്രം, യോഗം, കരണം, അഭിജിത്ത് മുഹൂർത്തം, രാഹുകാലം എന്നിവയുടെ ദൈനംദിന വിവരങ്ങൾ.",
+                muhuratChannelName = "ശുഭ മുഹൂർത്ത ഓർമ്മപ്പെടുത്തലുകൾ",
+                timedPushChannelName = "അഭിജിത്ത് മുഹൂർത്ത അറിയിപ്പുകൾ",
+                personalEventChannelName = "വ്യക്തിഗത ഇവന്റ് ഓർമ്മപ്പെടുത്തലുകൾ"
+            )
+            "pa" -> LocalizedFcmChannelLabels(
+                groupName = "ਤਿਉਹਾਰ ਅਤੇ ਰੋਜ਼ਾਨਾ ਪੰਚਾਂਗ",
+                festivalChannelName = "ਤਿਉਹਾਰ ਯਾਦ-ਦਹਾਨੀਆਂ",
+                festivalChannelDescription = "ਤੁਹਾਡੇ ਰਾਜ ਅਤੇ ਭਾਸ਼ਾ ਦੇ ਅਨੁਸਾਰ ਆਉਣ ਵਾਲੇ ਤਿਉਹਾਰਾਂ ਅਤੇ ਖੇਤਰੀ ਛੁੱਟੀਆਂ ਦੀਆਂ ਸੂਚਨਾਵਾਂ।",
+                dailyPanchangChannelName = "ਰੋਜ਼ਾਨਾ ਪੰਚਾਂਗ",
+                dailyPanchangChannelDescription = "ਤਿਥੀ, ਨਛੱਤਰ, ਯੋਗ, ਕਰਣ, ਅਭਿਜਿਤ ਮੁਹੂਰਤ ਅਤੇ ਰਾਹੂਕਾਲ ਦੇ ਰੋਜ਼ਾਨਾ ਅੱਪਡੇਟ।",
+                muhuratChannelName = "ਸ਼ੁਭ ਮੁਹੂਰਤ ਯਾਦ-ਦਹਾਨੀਆਂ",
+                timedPushChannelName = "ਸ਼ੁਭ ਸਮੇਂ ਦੇ ਪੁਸ਼ ਅਲਰਟ",
+                personalEventChannelName = "ਨਿੱਜੀ ਪ੍ਰੋਗਰਾਮ ਯਾਦ-ਦਹਾਨੀਆਂ"
+            )
+            "as" -> LocalizedFcmChannelLabels(
+                groupName = "উৎসৱ আৰু দৈনিক পঞ্জিকা",
+                festivalChannelName = "উৎসৱ সোঁৱৰণী",
+                festivalChannelDescription = "আপোনাৰ ৰাজ্য আৰু ভাষা অনুসৰি আগন্তুক উৎসৱ আৰু আঞ্চলিক বন্ধৰ জাননী।",
+                dailyPanchangChannelName = "দৈনিক পঞ্জিকা আপডেট",
+                dailyPanchangChannelDescription = "তিথি, নক্ষত্ৰ, যোগ, কৰণ, অভিজিৎ মুহূৰ্ত আৰু ৰাহুকালৰ দৈনিক তথ্য।",
+                muhuratChannelName = "শুভ মুহূৰ্ত সোঁৱৰণী",
+                timedPushChannelName = "শুভ সময়ৰ পুশ্ব এলাৰ্ট",
+                personalEventChannelName = "ব্যক্তিগত অনুষ্ঠান সোঁৱৰণী"
+            )
+            "ur" -> LocalizedFcmChannelLabels(
+                groupName = "تہوار اور روزانہ پنچانگ",
+                festivalChannelName = "تہوار کی یاد دہانیاں",
+                festivalChannelDescription = "آپ کی ریاست اور زبان کے مطابق آنے والے تہواروں اور علاقائی تعطیلات کی اطلاعات۔",
+                dailyPanchangChannelName = "روزانہ پنچانگ",
+                dailyPanchangChannelDescription = "تتھی، نکشتر، یوگ، کرن، ابھیجیت مہورت اور راہو کال کی روزانہ تفصیل۔",
+                muhuratChannelName = "شُبھ مہورت یاد دہانیاں",
+                timedPushChannelName = "اچھے اوقات کے الرٹ",
+                personalEventChannelName = "ذاتی تقریبات کی یاد دہانیاں"
+            )
+            "ks" -> LocalizedFcmChannelLabels(
+                groupName = "تہوار تہ روزانہ پنچانگ",
+                festivalChannelName = "تہوار یاد دہانیاں",
+                festivalChannelDescription = "تُہٕنٛدِ ریاستہٕ تہٕ زبانِ مُطابق تہوار تہٕ تعطیلات ہٕنٛز اطلاعات۔",
+                dailyPanchangChannelName = "روزانہ پنچانگ",
+                dailyPanchangChannelDescription = "تتھی، نکشتر، راہو کال تہٕ شُبھ مہورت ہٕنٛز روزانہ جانکاری۔",
+                muhuratChannelName = "شُبھ مہورت الرٹ",
+                timedPushChannelName = "ابھیجیت مہورت الرٹ",
+                personalEventChannelName = "ذاتی پروگرام یاد دہانیاں"
+            )
+            "sd" -> LocalizedFcmChannelLabels(
+                groupName = "ميلو ۽ روزانو پنچانگ",
+                festivalChannelName = "تهوار ياد دهانيون",
+                festivalChannelDescription = "توهان جي رياست ۽ ٻولي موجب ايندڙ تهوارن ۽ موڪلن جا اطلاع.",
+                dailyPanchangChannelName = "روزانو پنچانگ",
+                dailyPanchangChannelDescription = "تٿي، نڪشتر، راھوڪال ۽ شبھ مهورت جا روزانا اپڊيٽ.",
+                muhuratChannelName = "شبھ مهورت الرٽ",
+                timedPushChannelName = "اڀيجيت مهورت الرٽ",
+                personalEventChannelName = "ذاتي تقريبون ياد دهانيون"
+            )
+            "mai" -> LocalizedFcmChannelLabels(
+                groupName = "पाबनि आ दैनिक पंचांग",
+                festivalChannelName = "पाबनि स्मरणपत्र",
+                festivalChannelDescription = "अहाँक राज्य आ भाषाक अनुसार आबयवला पाबनि आ क्षेत्रीय छुट्टीक सूचना।",
+                dailyPanchangChannelName = "दैनिक पंचांग",
+                dailyPanchangChannelDescription = "तिथि, नक्षत्र, योग, करण, अभिजित मुहूर्त आ राहुकालक दैनिक विवरण।",
+                muhuratChannelName = "शुभ मुहूर्त स्मरणपत्र",
+                timedPushChannelName = "शुभ समय अलर्ट",
+                personalEventChannelName = "व्यक्तिगत कार्यक्रम स्मरणपत्र"
+            )
+            "ne" -> LocalizedFcmChannelLabels(
+                groupName = "चाडपर्व र दैनिक पञ्चाङ्ग",
+                festivalChannelName = "चाडपर्व सूचना",
+                festivalChannelDescription = "तपाईंको राज्य र भाषाअनुसार आगामी चाडपर्व र बिदाका सूचनाहरू।",
+                dailyPanchangChannelName = "दैनिक पञ्चाङ्ग",
+                dailyPanchangChannelDescription = "दैनिक तिथि, नक्षत्र, योग, करण, अभिजित मुहूर्त र राहुकालको विवरण।",
+                muhuratChannelName = "शुभ मुहूर्त सूचना",
+                timedPushChannelName = "शुभ समय पुश अलर्ट",
+                personalEventChannelName = "व्यक्तिगत कार्यक्रम सूचना"
+            )
+            "kok" -> LocalizedFcmChannelLabels(
+                groupName = "सण आनी दिसाळें पंचांग",
+                festivalChannelName = "सण उगडासपत्रां",
+                festivalChannelDescription = "तुमच्या राज्य आनी भाशेप्रमाण येवपी सण आनी प्रादेशिक सुट्ट्यांच्यो सूचना.",
+                dailyPanchangChannelName = "दिसाळें पंचांग",
+                dailyPanchangChannelDescription = "तिथी, नक्षत्र, योग, करण, अभिजित मुहूर्त आनी राहुकाळाच्यो दिसाळ्यो म्हायती.",
+                muhuratChannelName = "शुभ मुहूर्त उगडास",
+                timedPushChannelName = "शुभ वेळ अलर्ट",
+                personalEventChannelName = "खाजगी कार्यावळ उगडास"
+            )
+            "doi" -> LocalizedFcmChannelLabels(
+                groupName = "त्योहार ते रोज़ाना पंचांग",
+                festivalChannelName = "त्योहार चेतावनियां",
+                festivalChannelDescription = "तुंदे राज्य ते भाशा दे मताबक औने आह्ले त्योहारें दी सूचना।",
+                dailyPanchangChannelName = "रोज़ाना पंचांग",
+                dailyPanchangChannelDescription = "तिथि, नक्षत्र, योग, करण, अभिजित मुहूर्त ते राहुकाल दा रोज़ाना ब्योरा।",
+                muhuratChannelName = "शुभ मुहूर्त चेतावनियां",
+                timedPushChannelName = "शुभ बेले दे अलर्ट",
+                personalEventChannelName = "निजी प्रोग्राम चेतावनियां"
+            )
+            "brx" -> LocalizedFcmChannelLabels(
+                groupName = "फोरबो आरो सानफ्रोमनि पंचांग",
+                festivalChannelName = "फोरबो गोसोखांथि",
+                festivalChannelDescription = "नोंथांनि राइजो आरो राव बादियै फोरबो आरो सुटिनि मिथिहोनाय।",
+                dailyPanchangChannelName = "सानफ्रोमनि पंचांग",
+                dailyPanchangChannelDescription = "तिथि, नक्षत्र, राहुकाल आरो मोजां मुहूर्तनि सानफ्रोमनि मिथिहोनाय।",
+                muhuratChannelName = "मोजां मुहूर्त अलर्ट",
+                timedPushChannelName = "अभिजित मुहूर्त अलर्ट",
+                personalEventChannelName = "गावनोनि हाबाफारि गोसोखांथि"
+            )
+            "sat" -> LocalizedFcmChannelLabels(
+                groupName = "ᱯᱚᱨᱚᱵᱽ ᱟᱨ ᱫᱤᱱᱟᱹᱢ ᱯᱟᱧᱡᱟᱝ",
+                festivalChannelName = "ᱯᱚᱨᱚᱵᱽ ᱩᱭᱦᱟᱹᱨ",
+                festivalChannelDescription = "ᱟᱢᱟᱜ ᱯᱚᱱᱚᱛ ᱟᱨ ᱯᱟᱹᱨᱥᱤ ᱞᱮᱠᱟᱛᱮ ᱦᱤᱡᱩᱜ ᱠᱟᱱ ᱯᱚᱨᱚᱵᱽ ᱟᱨ ᱪᱷᱩᱴᱤ ᱠᱷᱚᱵᱚᱨ᱾",
+                dailyPanchangChannelName = "ᱫᱤᱱᱟᱹᱢ ᱯᱟᱧᱡᱟᱝ",
+                dailyPanchangChannelDescription = "ᱛᱤᱛᱷᱤ, ᱱᱚᱠᱷᱚᱛᱨᱚ, ᱨᱟᱦᱩᱠᱟᱞ ᱟᱨ ᱥᱩᱵᱷ ᱢᱩᱦᱩᱨᱛᱚ ᱨᱮᱱᱟᱜ ᱫᱤᱱᱟᱹᱢ ᱠᱷᱚᱵᱚᱨ᱾",
+                muhuratChannelName = "ᱥᱩᱵᱷ ᱢᱩᱦᱩᱨᱛᱚ ᱩᱭᱦᱟᱹᱨ",
+                timedPushChannelName = "ᱥᱩᱵᱷ ᱚᱠᱛᱚ ᱟᱞᱟᱨᱴ",
+                personalEventChannelName = "ᱱᱤᱡᱮᱨ ᱠᱟᱹᱢᱤᱦᱚᱨᱟ ᱩᱭᱦᱟᱹᱨ"
+            )
+            "mni" -> LocalizedFcmChannelLabels(
+                groupName = "ꯀꯨꯝꯍꯩ ꯑꯃꯁꯨꯡ ꯅꯨꯃꯤꯠ ꯈꯨꯗꯤংগꯤ ꯄꯟꯆꯥꯡ",
+                festivalChannelName = "ꯀꯨꯝꯍꯩ ꯅꯤꯡꯁꯤꯡꯍꯜꯂꯤꯕꯥ",
+                festivalChannelDescription = "ꯅꯍꯥꯛꯀꯤ ꯁ꯭ꯇꯦꯠ ꯑꯃꯁꯨꯡ ꯂꯣꯟ ꯃꯇꯨꯡ ꯏꯟꯅꯥ ꯀꯨꯝꯍꯩ ꯑꯃꯁꯨꯡ ꯁꯨꯇꯤꯒꯤ ꯄꯥꯎ।",
+                dailyPanchangChannelName = "ꯅꯨꯃꯤꯠ ꯈꯨꯗꯤংগꯤ ꯄꯟꯆꯥꯡ",
+                dailyPanchangChannelDescription = "ꯇꯤꯊꯤ, ꯅꯛꯁꯇ꯭ꯔ, ꯔꯥꯍꯨꯀꯥꯜ ꯑꯃꯁꯨꯡ ꯁꯨꯚ ꯃꯨꯍꯨꯔꯇꯀꯤ ꯄꯥꯎ।",
+                muhuratChannelName = "ꯁꯨꯚ ꯃꯨꯍꯨꯔꯇ ꯅꯤꯡꯁꯤꯡ",
+                timedPushChannelName = "ꯁꯨꯚ ꯃꯇꯝꯒꯤ ꯑꯂꯥꯔ꯭ꯠ",
+                personalEventChannelName = "ꯂꯅꯥꯏ ꯊꯧꯔꯝ ꯅꯤꯡꯁꯤꯡ"
+            )
+            "sa" -> LocalizedFcmChannelLabels(
+                groupName = "उत्सवाः दैनिकपञ्चाङ्गं च",
+                festivalChannelName = "उत्सवसूचनाः",
+                festivalChannelDescription = "भवतः राज्यभाषानुसारं आगामीनां उत्सवानां क्षेत्रीयविरामाणां च सूचनाः।",
+                dailyPanchangChannelName = "दैनिकं पञ्चाङ्गम्",
+                dailyPanchangChannelDescription = "तिथिः, नक्षत्रम्, योगः, करणम्, अभिजिन्मुहूर्तः, राहुकालः च।",
+                muhuratChannelName = "शुभमुहूर्तसूचनाः",
+                timedPushChannelName = "अभिजिन्मुहूर्तसूचनाः",
+                personalEventChannelName = "व्यक्तिगतकार्यक्रमसूचनाः"
+            )
             else -> LocalizedFcmChannelLabels(
                 groupName = "Festivals & Daily Panchang (FCM)",
                 festivalChannelName = "Festival Reminders (FCM & Regional)",
@@ -381,22 +521,37 @@ object FestivalNotificationHelper {
         val monthStr = language.months.getOrElse(monthOneBased - 1) { "" }
         val yearStr = language.formatNumber(year, useNativeNumerals)
 
+        val fmtTime: (String) -> String = { raw ->
+            com.example.data.holidays.TraditionalPanchangLocalization.localizeTimeText(
+                rawTime = raw,
+                languageCode = language.code,
+                useNativeDigits = useNativeNumerals,
+                digitsFormatter = language::formatDigitsInText
+            )
+        }
         val tithiDisplay = "${panchang.tithiName} (${panchang.pakshaName})"
         val nakshatraDisplay = panchang.nakshatraName
+        val abhijitLocal = fmtTime(panchang.abhijitMuhurat)
+        val rahuLocal = fmtTime(panchang.rahuKaal)
+        val sunriseLocal = fmtTime(panchang.sunriseTime)
+        val sunsetLocal = fmtTime(panchang.sunsetTime)
 
         val title = "☀️ ${strings.panchangTitle} · $dayStr $monthStr $yearStr (${panchang.hinduMasaName})"
         val summaryLine =
-            "${strings.tithiLabel}: $tithiDisplay · ${strings.nakshatraLabel}: $nakshatraDisplay · ${strings.muhuratLabel}: ${panchang.abhijitMuhurat}"
+            "${strings.tithiLabel}: $tithiDisplay · ${strings.sunriseLabel}: $sunriseLocal · ${strings.rahuKaalLabel}: $rahuLocal"
 
+        val vsStr = language.formatNumber(panchang.vikramSamvat, useNativeNumerals)
+        val sakaStr = language.formatNumber(panchang.sakaSamvat, useNativeNumerals)
         val bigTextBody = buildString {
             appendLine("✨ ${strings.tithiLabel}: $tithiDisplay")
             appendLine("🌟 ${strings.nakshatraLabel}: $nakshatraDisplay")
             appendLine("🪐 ${strings.yogaLabel}: ${panchang.yogaName} · ${strings.karanaLabel}: ${panchang.karanaName}")
-            appendLine("🕰️ ${strings.muhuratLabel}: ${panchang.abhijitMuhurat} · ${strings.rahuKaalLabel}: ${panchang.rahuKaal}")
-            appendLine("🌅 ${strings.sunriseLabel}: ${panchang.sunriseTime} · ${strings.sunsetLabel}: ${panchang.sunsetTime}")
+            appendLine("🕰️ ${strings.muhuratLabel}: $abhijitLocal · ${strings.rahuKaalLabel}: $rahuLocal")
+            appendLine("🌅 ${strings.sunriseLabel}: $sunriseLocal · ${strings.sunsetLabel}: $sunsetLocal")
+            appendLine("📜 ${strings.vikramSamvatLabel} $vsStr · ${strings.sakaLabel} $sakaStr")
             if (todayFestivals.isNotEmpty()) {
                 val festTitles = todayFestivals.take(2).joinToString(", ") { it.localizedTitle(language.code) }
-                appendLine("🪔 Today: $festTitles")
+                appendLine("🪔 $festTitles")
             }
             append("📖 $almanacName · ${panchang.locationLabel}")
         }.trim()
